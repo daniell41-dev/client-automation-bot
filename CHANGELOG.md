@@ -9,6 +9,11 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 ### Nuevo
 - **Precios al mayor en la carga masiva (T-144).** La plantilla trae una columna "Precio desde N" por escalón del negocio; en archivos propios se reconocen "Precio 6", "Mayor 12"… y se pueden emparejar a mano. La vista previa muestra los precios al mayor. Si el archivo no trae esas columnas, los precios al mayor ya cargados no se tocan.
 
+## [1.13.1] — 2026-11-28
+
+### Arreglos
+- **Una foto ya no deja al cliente sin respuesta (T-160).** En la prueba con el catálogo de jeans, la IA leyó la marca de la etiqueta ("Carus"); como 113 de los 116 productos la nombran, la respuesta listaba 113 jeans, pasaba el máximo de 4.096 caracteres de WhatsApp y Meta la rechazaba entera: el cliente no recibía nada. Ahora una coincidencia que abarca casi todo el catálogo no cuenta y se ofrecen hasta 5 parecidos. Además, cualquier mensaje de más de 4.096 caracteres se manda en varias partes en vez de perderse.
+
 ## [1.13.0] — 2026-11-28
 
 ### Nuevo
