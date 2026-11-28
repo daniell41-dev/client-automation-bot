@@ -139,6 +139,7 @@ export default async function DetalleNegocioPage({
           ownerId={negocio.owner_id}
           whatsappId={negocio.whatsapp_phone_number_id ?? ""}
           plan={plan}
+          moneda={config.currency}
           clientes={clientes ?? []}
         />
       </Card>
