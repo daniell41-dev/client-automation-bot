@@ -202,6 +202,12 @@ export function ConfiguracionEditor({
   const [resumenDiario, setResumenDiario] = useState(initialResumenDiario?.activo === true);
   const [campoReferencia, setCampoReferencia] = useState(initialCatalogo?.campos?.referencia === true);
   const [campoDetalles, setCampoDetalles] = useState(initialCatalogo?.campos?.detalles === true);
+  // T-143: escalones al mayor (iguales para todo el catálogo). Como texto
+  // mientras se escribe; se convierten al guardar.
+  const [escalones, setEscalones] = useState<string[]>(initialCatalogo?.escalonesMayor?.map(String) ?? []);
+  const escalonesNum = escalones.map((e) => Number(e));
+  const escalonesValidos =
+    escalonesNum.every((n, i) => Number.isInteger(n) && n >= 2 && (i === 0 || n > escalonesNum[i - 1]));
   // T-106: apagado por defecto. Los textos vacíos usan los del sistema.
   const [seguimientos, setSeguimientos] = useState({
     activo: initialSeguimientos?.activo ?? false,
@@ -260,6 +266,7 @@ export function ConfiguracionEditor({
     catalogo: {
       ...initialCatalogo,
       campos: { ...initialCatalogo?.campos, referencia: campoReferencia, detalles: campoDetalles },
+      escalonesMayor: escalones.length > 0 ? escalonesNum : undefined,
     },
     resumenDiario: { activo: resumenDiario },
     seguimientos: {
@@ -374,6 +381,62 @@ export function ConfiguracionEditor({
             <Toggle checked={campoDetalles} onChange={setCampoDetalles} label={tc.referencias.detallesInterruptor} />
           </div>
           <p className="text-xs text-ink-soft">{tc.referencias.ayuda}</p>
+        </div>
+      </Card>
+
+      {/* T-143: precios al mayor por cantidad */}
+      <Card title={tc.preciosMayor.titulo} subtitle={tc.preciosMayor.subtitulo}>
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-semibold text-ink">{tc.preciosMayor.activar}</span>
+            <Toggle
+              checked={escalones.length > 0}
+              onChange={(on) => setEscalones(on ? ["6", "12"] : [])}
+              label={tc.preciosMayor.interruptor}
+            />
+          </div>
+          {escalones.length > 0 && (
+            <div className="space-y-2">
+              {escalones.map((e, i) => (
+                <div key={i} className="flex items-center gap-2 text-sm text-ink">
+                  <span>{tc.preciosMayor.desde}</span>
+                  <input
+                    type="number"
+                    min={2}
+                    inputMode="numeric"
+                    value={e}
+                    onChange={(ev) => setEscalones((xs) => xs.map((x, j) => (j === i ? ev.target.value : x)))}
+                    className="input-nexo w-24 px-3.5 py-2.5 text-sm text-ink"
+                    aria-label={`${tc.preciosMayor.desde} ${i + 1}`}
+                  />
+                  <span>{tc.preciosMayor.unidades}</span>
+                </div>
+              ))}
+              {!escalonesValidos && <p className="text-xs text-warn-ink">{tc.preciosMayor.errorOrden}</p>}
+              {/* Solo se quita el último: cada producto guarda sus precios en
+                  el orden de los escalones, y quitar uno del medio le
+                  correría los precios a todo el catálogo. */}
+              <div className="flex gap-4 text-sm font-semibold">
+                {escalones.length < 3 && (
+                  <button
+                    type="button"
+                    onClick={() => setEscalones((xs) => [...xs, String((Number(xs.at(-1)) || 0) + 6)])}
+                    className="text-primary hover:underline"
+                  >
+                    {tc.preciosMayor.agregar}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setEscalones((xs) => xs.slice(0, -1))}
+                  className="text-warn-ink hover:underline"
+                >
+                  {tc.preciosMayor.quitarUltimo}
+                </button>
+              </div>
+            </div>
+          )}
+          <p className="text-xs text-ink-soft">{tc.preciosMayor.ayuda}</p>
         </div>
       </Card>
 

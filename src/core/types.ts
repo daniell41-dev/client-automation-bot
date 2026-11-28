@@ -102,7 +102,7 @@ export interface Service {
    * `catalogo.escalonesMayor` (mismo orden). Sin declarar = siempre `price`.
    * Ver `engine/precios-mayor.ts`.
    */
-  preciosMayor?: number[];
+  preciosMayor?: (number | null)[];
   /**
    * Duración en minutos. Opcional desde T-21: una harina no dura nada. Solo
    * tiene sentido (y es obligatoria) en los ítems de modo "cita", que son los

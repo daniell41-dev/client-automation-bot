@@ -66,6 +66,13 @@ describe("precios por cantidad (T-142)", () => {
     expect(precioUnitario(soloSeis, config, 15)).toBe(30000);
   });
 
+  it("T-143: un escalón sin precio (null) se salta sin correr los demás", () => {
+    const soloDoce: Service = { ...jean, preciosMayor: [null, 27000] };
+    expect(precioUnitario(soloDoce, config, 8)).toBe(35000);
+    expect(precioUnitario(soloDoce, config, 12)).toBe(27000);
+    expect(businessConfigSchema.safeParse({ ...config, services: [soloDoce] }).success).toBe(true);
+  });
+
   it("sin escalones en el negocio, los precios al mayor del producto no cuentan", () => {
     const sinEscalones = { ...config, catalogo: { ...config.catalogo, escalonesMayor: undefined } };
     expect(precioUnitario(jean, sinEscalones, 20)).toBe(35000);

@@ -43,6 +43,22 @@ const inputCls =
  */
 const TIPOS_DETALLE = ["Talla", "Color", "Estilo"];
 
+/**
+ * T-143: los precios al mayor con el del escalón `i` cambiado. Se rellena con
+ * `null` hasta `largo` para que cada precio quede alineado con su escalón, y
+ * sin ningún precio se borra el campo (el producto vuelve a ser solo detal).
+ */
+function preciosConEscalon(
+  actuales: (number | null)[] | undefined,
+  largo: number,
+  i: number,
+  valor: number | null,
+): (number | null)[] | undefined {
+  const precios = Array.from({ length: largo }, (_, j) => actuales?.[j] ?? null);
+  precios[i] = valor;
+  return precios.some((p) => p !== null) ? precios : undefined;
+}
+
 /** "28, 30,30 , 32" → ["28", "30", "32"]: sin vacíos ni repetidas (sin importar mayúsculas). */
 function separarOpciones(texto: string): string[] {
   const vistas = new Set<string>();
@@ -177,6 +193,7 @@ export function CatalogoEditor({
   // ocultar Stock) — así ningún rubro ya cargado pierde un campo que ya usaba.
   const mostrarDuracion = catalogo?.campos?.duracion !== false;
   const mostrarStock = catalogo?.campos?.stock === true;
+  const escalonesMayor = catalogo?.escalonesMayor ?? [];
   const itemLabel = catalogItemLabel(rubro, catalogo);
 
   const agregar = () => {
@@ -354,6 +371,42 @@ export function CatalogoEditor({
                   <p className="mt-1 text-xs text-warn-ink">{fieldErrors.price}</p>
                 )}
               </div>
+              {/* T-143: un precio por escalón de Configuración, en el mismo orden. */}
+              {escalonesMayor.length > 0 && (
+                <div className="sm:col-span-2 rounded-xl border border-line p-3">
+                  <p className="mb-2 text-sm font-semibold text-ink">{tt.preciosMayor.titulo}</p>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {escalonesMayor.map((desde, i) => (
+                      <div key={desde}>
+                        <label className={labelCls}>{formato(tt.preciosMayor.desdeUnidades, { cantidad: desde })}</label>
+                        <div className="relative">
+                          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-ink-soft">
+                            $
+                          </span>
+                          <input
+                            className={`${inputCls} pl-7`}
+                            type="number"
+                            min={0}
+                            value={selected.preciosMayor?.[i] ?? ""}
+                            placeholder={formato(tt.preciosMayor.alDetal, { precio: precio.format(selected.price) })}
+                            onChange={(e) =>
+                              patchService(selected.id, {
+                                preciosMayor: preciosConEscalon(
+                                  selected.preciosMayor,
+                                  escalonesMayor.length,
+                                  i,
+                                  e.target.value === "" ? null : Number(e.target.value),
+                                ),
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs text-ink-soft">{tt.preciosMayor.ayuda}</p>
+                </div>
+              )}
               <div>
                 <label className={labelCls}>{tt.categoria}</label>
                 <input
