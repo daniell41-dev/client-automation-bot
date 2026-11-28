@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Nuevo
+- **Precios al mayor por cantidad (T-142, motor).** Cada producto puede tener precios por escalón (p. ej. de 6 a 11 y de 12 en adelante), iguales para todo el catálogo. Se cuentan las unidades de todo el pedido, de cualquier referencia; el resumen y el total los aplican solos y avisan "Precio al mayor". El asistente solo dice los precios al mayor a quien los pregunta. La dueña los podrá cargar desde el portal con T-143.
+
 ### Arreglos
 - **Subir un catálogo en PDF muy pesado ya no rompe la pantalla (T-157).** Con un PDF de más de 11 MB (el catálogo de un mayorista con fotos de todos sus productos), la petición no llegaba al servidor y Configuración mostraba "Algo salió mal". Ahora el portal revisa el tamaño al elegir el archivo y, si pasa el máximo (10 MB el PDF, 2 MB el QR), dice cuánto pesa y cómo achicarlo, sin enviarlo.
 

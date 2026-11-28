@@ -66,7 +66,7 @@ describe("T-104: el mismo producto en dos tallas son dos líneas", () => {
       { serviceId: "jean-102", cantidad: 6, variante: "30" },
       { serviceId: "jean-102", cantidad: 6, variante: "32" },
     ];
-    expect(totalCarrito(items, config.services)).toBe(12 * 35000);
+    expect(totalCarrito(items, config.services, config)).toBe(12 * 35000);
   });
 
   it("el inventario recibe UNA cantidad por producto (sumando las tallas)", () => {

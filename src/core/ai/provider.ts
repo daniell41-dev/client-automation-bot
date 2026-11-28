@@ -70,6 +70,8 @@ export interface AgentServiceSummary {
   variantes?: { nombre: string; opciones: string[] };
   /** T-123: varios detalles (talla, color, estilo). Ver `Service.detalles`. */
   detalles?: { nombre: string; opciones: string[] }[];
+  /** T-142: precios por cantidad ya resueltos (ver `engine/precios-mayor.ts`). */
+  preciosMayor?: { desde: number; precio: number }[];
 }
 
 /** Lo que el motor ya sabe del cliente antes de este turno. */

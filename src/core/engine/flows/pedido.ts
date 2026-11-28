@@ -8,6 +8,7 @@
 import type { BusinessConfig, CartItem, Service } from "@/core/types";
 import { detallesDe, etiquetaVariante, leerDetalles } from "@/core/engine/detalles";
 import { formatoPrecio } from "@/core/moneda";
+import { escalonAplicado, precioUnitario, unidadesPedido } from "@/core/engine/precios-mayor";
 
 /**
  * Formatea un precio según la moneda/locale del negocio. Duplicado a
@@ -196,10 +197,12 @@ export function faltaVariante(
  * cálculo — no debería pasar en un pedido en curso, pero un total mal es peor
  * que uno incompleto.
  */
-export function totalCarrito(items: CartItem[], services: Service[]): number {
+export function totalCarrito(items: CartItem[], services: Service[], config: Pick<BusinessConfig, "catalogo">): number {
+  // T-142: el precio de cada línea depende de las unidades de TODO el pedido.
+  const unidades = unidadesPedido(items);
   return items.reduce((total, item) => {
     const service = services.find((s) => s.id === item.serviceId);
-    return service ? total + service.price * item.cantidad : total;
+    return service ? total + precioUnitario(service, config, unidades) * item.cantidad : total;
   }, 0);
 }
 
@@ -215,6 +218,7 @@ export function resumenCarrito(
   /** T-52: con una entrega a domicilio cobrada, el resumen suma esa línea y el total la incluye. */
   entrega?: string,
 ): string {
+  const unidades = unidadesPedido(items);
   const lineas = items
     .map((item) => {
       const service = services.find((s) => s.id === item.serviceId);
@@ -222,13 +226,21 @@ export function resumenCarrito(
       // T-105: la nota va entre paréntesis en la misma línea, para que la
       // dueña la vea junto al producto que tiene que preparar distinto.
       const nota = item.nota ? ` (${item.nota})` : "";
-      return `${item.cantidad}x ${nombreItem(service, item.variante)}${nota} — ${formatPrice(config, service.price * item.cantidad)}`;
+      return `${item.cantidad}x ${nombreItem(service, item.variante)}${nota} — ${formatPrice(config, precioUnitario(service, config, unidades) * item.cantidad)}`;
     })
     .filter((l): l is string => l !== null);
   const domicilio = costoEntrega(config, entrega);
   if (domicilio > 0) lineas.push(`Domicilio — ${formatPrice(config, domicilio)}`);
   const total = totalPedido(items, services, config, entrega);
-  return [...lineas, `Total: ${formatPrice(config, total)}`].join("\n");
+  // T-142: si el pedido llegó a un escalón, se dice por qué bajó el precio:
+  // un total menor sin explicación hace dudar al cliente (y a la dueña).
+  const escalon = escalonAplicado(config, unidades);
+  const conMayor = items.some((item) => {
+    const service = services.find((s) => s.id === item.serviceId);
+    return service !== undefined && precioUnitario(service, config, unidades) !== service.price;
+  });
+  const aviso = escalon !== undefined && conMayor ? [`Precio al mayor (${unidades} unidades, desde ${escalon}) ✅`] : [];
+  return [...lineas, ...aviso, `Total: ${formatPrice(config, total)}`].join("\n");
 }
 
 /** T-52: cuánto se cobra por la entrega elegida (0 si no es a domicilio o el negocio no lo cobra). */
@@ -247,7 +259,7 @@ export function totalPedido(
   config: BusinessConfig,
   entrega: string | undefined,
 ): number {
-  return totalCarrito(items, services) + costoEntrega(config, entrega);
+  return totalCarrito(items, services, config) + costoEntrega(config, entrega);
 }
 
 /**
