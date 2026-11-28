@@ -49,6 +49,11 @@ export interface MapeoColumnas {
   propiedades?: { columnaNombre: string; columnaValor: string }[];
   /** Opciones como lista en una celda ("6, 8, 10"), con el nombre del detalle fijo (plantilla de Aurela). */
   listas?: { detalle: string; columna: string }[];
+  /**
+   * T-144: una columna por escalón al mayor del negocio, en el mismo orden
+   * que `catalogo.escalonesMayor` (`undefined` = ese escalón no viene).
+   */
+  preciosMayor?: (string | undefined)[];
 }
 
 export type FormatoArchivo = "tiendanube" | "aurela" | "otro";
@@ -106,6 +111,32 @@ export const MAPEO_AURELA: MapeoColumnas = {
   ],
 };
 
+/** T-144: "Precio desde 6": el encabezado de la plantilla para cada escalón al mayor. */
+export function encabezadoPrecioMayor(desde: number): string {
+  return `Precio desde ${desde}`;
+}
+
+/** La plantilla del negocio: con escalones al mayor, una columna de precio por escalón después de "Precio". */
+export function encabezadosPlantilla(escalones: number[] = []): string[] {
+  const i = ENCABEZADOS_PLANTILLA_AURELA.indexOf("Precio") + 1;
+  return [...ENCABEZADOS_PLANTILLA_AURELA.slice(0, i), ...escalones.map(encabezadoPrecioMayor), ...ENCABEZADOS_PLANTILLA_AURELA.slice(i)];
+}
+
+/**
+ * T-144: qué columna trae el precio de cada escalón. Se reconoce "Precio
+ * desde 6" (la plantilla) y lo que suelen escribir a mano: "Precio 6",
+ * "Mayor 6", "Precio x6". `undefined` si el archivo no trae ninguna: así la
+ * importación sabe que no debe tocar los precios al mayor cargados.
+ */
+function columnasPrecioMayor(encabezados: string[], escalones: number[]): (string | undefined)[] | undefined {
+  const columnas = escalones.map((d) =>
+    encabezados.find((h) =>
+      [`precio desde ${d}`, `precio ${d}`, `precio x${d}`, `precio x ${d}`, `mayor ${d}`, `precio mayor ${d}`, `desde ${d}`].includes(clave(h)),
+    ),
+  );
+  return columnas.some(Boolean) ? columnas : undefined;
+}
+
 export const ENCABEZADOS_PLANTILLA_AURELA = [
   "Referencia",
   "Nombre",
@@ -160,10 +191,17 @@ export function sugerirMapeo(encabezados: string[]): Partial<MapeoColumnas> {
   return sugerido;
 }
 
-export function mapeoDeFormato(formato: FormatoArchivo, encabezados: string[]): Partial<MapeoColumnas> {
+export function mapeoDeFormato(
+  formato: FormatoArchivo,
+  encabezados: string[],
+  /** T-144: escalones al mayor del negocio, para encontrar sus columnas. */
+  escalones: number[] = [],
+): Partial<MapeoColumnas> {
+  // Tienda Nube no tiene precios por cantidad: su exportación no los trae.
   if (formato === "tiendanube") return MAPEO_TIENDANUBE;
-  if (formato === "aurela") return MAPEO_AURELA;
-  return sugerirMapeo(encabezados);
+  const base = formato === "aurela" ? MAPEO_AURELA : sugerirMapeo(encabezados);
+  const preciosMayor = columnasPrecioMayor(encabezados, escalones);
+  return preciosMayor ? { ...base, preciosMayor } : base;
 }
 
 /* ------------------------------------------------------------------ */
@@ -285,6 +323,14 @@ export function leerProductos(
       for (const op of valor(fila, l.columna).split(/[,;/|]/)) agregarOpcion(detallesFila, l.detalle, op);
     }
 
+    // T-144: celda vacía = ese escalón al detal; texto que no es precio, aviso y al detal.
+    const preciosMayor = (mapeo.preciosMayor ?? []).map((columna) => {
+      const texto = valor(fila, columna);
+      if (texto === "") return null;
+      const p = leerPrecio(texto);
+      if (p === null) avisos.push({ fila: numero, mensaje: `"${texto}" no es un precio al mayor de ${referencia}; ese escalón queda al detal.` });
+      return p;
+    });
     const precioNormal = leerPrecio(valor(fila, mapeo.precio));
     const promo = leerPrecio(valor(fila, mapeo.precioPromocional));
     const precio = opciones.usarPrecioPromocional && promo !== null && promo > 0 ? promo : precioNormal;
@@ -331,6 +377,7 @@ export function leerProductos(
         ...(categoria && { categoria }),
         ...(disponible !== undefined && { disponible }),
         ...(stock !== undefined && Number.isInteger(stock) && stock >= 0 && { stock }),
+        ...(preciosMayor.some((p) => p !== null) && { preciosMayor }),
       },
     });
   });
@@ -366,7 +413,8 @@ export interface ResumenImportacion {
 }
 
 /** Lo que el archivo puede cambiar de un producto existente. El resto (modo, palabras clave, notas) es de la dueña. */
-const CAMPOS_IMPORTADOS = ["name", "description", "price", "categoria", "disponible", "stock", "detalles"] as const;
+const CAMPOS_BASE = ["name", "description", "price", "categoria", "disponible", "stock", "detalles"] as const;
+type CampoImportado = (typeof CAMPOS_BASE)[number] | "preciosMayor";
 
 /**
  * Agrega los productos nuevos y actualiza los existentes por referencia. Lo
@@ -376,7 +424,14 @@ const CAMPOS_IMPORTADOS = ["name", "description", "price", "categoria", "disponi
 export function combinarCatalogo(
   actual: Service[],
   importados: Service[],
+  /**
+   * T-144: el archivo traía columnas de precios al mayor. Sin ellas, los
+   * precios al mayor cargados a mano se respetan: subir la lista de siempre
+   * no puede borrarlos. Con ellas, el archivo manda (vacío = al detal).
+   */
+  { conPreciosMayor = false }: { conPreciosMayor?: boolean } = {},
 ): { catalogo: Service[]; resumen: ResumenImportacion } {
+  const CAMPOS_IMPORTADOS: readonly CampoImportado[] = conPreciosMayor ? [...CAMPOS_BASE, "preciosMayor"] : CAMPOS_BASE;
   const resumen: ResumenImportacion = { nuevos: 0, actualizados: 0, sinCambios: 0, noIncluidos: 0 };
   const porReferencia = new Map(importados.map((p) => [clave(p.referencia ?? ""), p]));
   const usados = new Set<string>();

@@ -197,7 +197,10 @@ export async function importarProductos(_prev: ActionState, formData: FormData):
   const actual = parseBusinessConfig(negocio?.config);
   if (!actual) return { error: tt.negocioNoEncontradoO2 };
 
-  const { catalogo, resumen } = combinarCatalogo(actual.services, importados.data);
+  // T-144: solo si el archivo traía columnas de mayor; si no, se respetan los cargados a mano.
+  const { catalogo, resumen } = combinarCatalogo(actual.services, importados.data, {
+    conPreciosMayor: formData.get("conPreciosMayor") === "1",
+  });
   const config = parseBusinessConfig({
     ...actual,
     services: catalogo,

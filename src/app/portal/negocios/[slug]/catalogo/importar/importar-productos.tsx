@@ -15,7 +15,7 @@ import { useMemo, useState } from "react";
 import { ArrowLeft, Download, FileUp } from "lucide-react";
 import { parsearCsv, type TablaCsv } from "@/core/catalogo/csv";
 import {
-  ENCABEZADOS_PLANTILLA_AURELA,
+  encabezadosPlantilla,
   combinarCatalogo,
   detectarFormato,
   leerProductos,
@@ -66,12 +66,17 @@ function decodificar(bytes: ArrayBuffer): string {
   }
 }
 
-/** La plantilla con `;` y BOM: así Excel en español la abre en columnas y con tildes. */
-function descargarPlantilla() {
+/**
+ * La plantilla con `;` y BOM: así Excel en español la abre en columnas y con
+ * tildes. T-144: con escalones al mayor trae una columna de precio por
+ * escalón (el ejemplo de la correa la deja vacía: se vende solo al detal).
+ */
+function descargarPlantilla(escalones: number[]) {
+  const mayor = (precio: number) => escalones.map((_, i) => String(precio - (i + 1) * 10000));
   const filas = [
-    ENCABEZADOS_PLANTILLA_AURELA,
-    ["B203", "Jean bota campana azul hielo", "99900", "Bota Campana", "Tiro alto, 3 pinzas", "6, 8, 10, 12, 14, 16", "", "", "Sí"],
-    ["C10", "Correa de cuero", "35000", "Accesorios", "Cuero genuino", "", "Negro, Café", "12", "Sí"],
+    encabezadosPlantilla(escalones),
+    ["B203", "Jean bota campana azul hielo", "99900", ...mayor(99900), "Bota Campana", "Tiro alto, 3 pinzas", "6, 8, 10, 12, 14, 16", "", "", "Sí"],
+    ["C10", "Correa de cuero", "35000", ...escalones.map(() => ""), "Accesorios", "Cuero genuino", "", "Negro, Café", "12", "Sí"],
   ];
   const csv = "﻿" + filas.map((f) => f.map((c) => (/[;"\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(";")).join("\r\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -85,12 +90,15 @@ function descargarPlantilla() {
 export function ImportarProductos({
   slug,
   catalogoActual,
+  escalonesMayor,
   currency,
   locale,
   respaldo,
 }: {
   slug: string;
   catalogoActual: Service[];
+  /** T-144: escalones al mayor del negocio (vacío = no vende al mayor). */
+  escalonesMayor: number[];
   currency: string;
   locale: string;
   respaldo: { fecha: string; cantidad: number } | null;
@@ -128,7 +136,7 @@ export function ImportarProductos({
     setArchivo(file.name);
     setTabla(t);
     setFormato(f);
-    setMapeo(mapeoDeFormato(f, t.encabezados));
+    setMapeo(mapeoDeFormato(f, t.encabezados, escalonesMayor));
     setUsarPromo(false);
   };
 
@@ -160,7 +168,7 @@ export function ImportarProductos({
           </label>
           <button
             type="button"
-            onClick={descargarPlantilla}
+            onClick={() => descargarPlantilla(escalonesMayor)}
             className="inline-flex items-center gap-2 rounded-[10px] border border-line px-4 py-2 text-sm font-semibold text-ink hover:bg-surface-3"
           >
             <Download className="h-4 w-4" />{tt.descargarPlantilla}</button>
@@ -188,6 +196,32 @@ export function ImportarProductos({
                   className={inputCls}
                   value={(mapeo[campo] as string | undefined) ?? ""}
                   onChange={(e) => setMapeo((m) => ({ ...m, [campo]: e.target.value || undefined }))}
+                >
+                  <option value="">{tt.noUsar}</option>
+                  {tabla.encabezados.map((h) => (
+                    <option key={h} value={h}>
+                      {h}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+            {/* T-144: una columna por escalón al mayor del negocio. */}
+            {escalonesMayor.map((desde, i) => (
+              <div key={`mayor-${desde}`}>
+                <label className={labelCls} htmlFor={`map-mayor-${i}`}>
+                  {conDatos(tt.preciosMayor.campo, { cantidad: desde })}
+                </label>
+                <select
+                  id={`map-mayor-${i}`}
+                  className={inputCls}
+                  value={mapeo.preciosMayor?.[i] ?? ""}
+                  onChange={(e) =>
+                    setMapeo((m) => {
+                      const preciosMayor = escalonesMayor.map((_, j) => (j === i ? e.target.value || undefined : m.preciosMayor?.[j]));
+                      return { ...m, preciosMayor: preciosMayor.some(Boolean) ? preciosMayor : undefined };
+                    })
+                  }
                 >
                   <option value="">{tt.noUsar}</option>
                   {tabla.encabezados.map((h) => (
@@ -270,7 +304,17 @@ export function ImportarProductos({
                       <td className="py-1.5 pr-3 font-semibold">{p.referencia}</td>
                       <td className="py-1.5 pr-3">{p.name}</td>
                       <td className="py-1.5 pr-3">{p.categoria}</td>
-                      <td className="py-1.5 pr-3 whitespace-nowrap">{precio.format(p.price)}</td>
+                      <td className="py-1.5 pr-3 whitespace-nowrap">
+                        {precio.format(p.price)}
+                        {/* T-144: los precios al mayor leídos, para revisarlos antes de importar. */}
+                        {escalonesMayor.map((desde, i) =>
+                          typeof p.preciosMayor?.[i] === "number" ? (
+                            <span key={desde} className="block text-xs text-ink-mid">
+                              {conDatos(tt.preciosMayor.desde, { cantidad: desde, precio: precio.format(p.preciosMayor[i]) })}
+                            </span>
+                          ) : null,
+                        )}
+                      </td>
                       <td className="py-1.5 text-ink-mid">{p.detalles?.map((d) => `${d.nombre}: ${d.opciones.join(", ")}`).join(" · ")}</td>
                     </tr>
                   ))}
@@ -287,6 +331,8 @@ export function ImportarProductos({
             <ActionForm action={importarProductos} submitLabel={`Importar ${lectura.productos.length} productos`} className="mt-5 space-y-3">
               <input type="hidden" name="slug" value={slug} />
               <input type="hidden" name="productos" value={JSON.stringify(lectura.productos)} />
+              {/* T-144: sin columnas de mayor, los precios al mayor cargados no se tocan. */}
+              <input type="hidden" name="conPreciosMayor" value={mapeo.preciosMayor?.some(Boolean) ? "1" : "0"} />
               <p className="text-xs text-ink-soft">{tt.podraDeshacerEstaImportacion}</p>
             </ActionForm>
           )}

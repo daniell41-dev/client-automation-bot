@@ -481,7 +481,7 @@
       "elegirArchivoCsv": "Elegir archivo (CSV)",
       "descargarPlantilla": " Descargar plantilla",
       "filas": " filas",
-      "columnasQueSeLeen": "Columnas que se leen: referencia, nombre, precio, categoría, descripción, tallas, colores, unidades disponibles y disponible. Las demás (costos, proveedores, medidas) se ignoran y nunca se guardan.",
+      "columnasQueSeLeen": "Columnas que se leen: referencia, nombre, precio, precios al mayor (\"Precio desde 6\"…), categoría, descripción, tallas, colores, unidades disponibles y disponible. Las demás (costos, proveedores, medidas) se ignoran y nunca se guardan. Si el archivo no trae precios al mayor, los que ya cargó no se tocan.",
       "queColumnaEsCada": "¿Qué columna es cada cosa?",
       "noReconocimosElFormato": "No reconocimos el formato del archivo. Revise lo que adivinamos y corrija si hace falta.",
       "noUsar": "— No usar —",
@@ -529,7 +529,11 @@
         "sinCambios": "Sin cambios",
         "conError": "Filas con error"
       },
-      "deshacerDetalle": "Vuelve el menú a como estaba antes de importar ({n} productos, {fecha})."
+      "deshacerDetalle": "Vuelve el menú a como estaba antes de importar ({n} productos, {fecha}).",
+      "preciosMayor": {
+        "campo": "Precio desde {cantidad} unidades",
+        "desde": "desde {cantidad}: {precio}"
+      }
     },
     "rubro": {
       "etiquetas": {
