@@ -9,6 +9,7 @@
 import { z } from "zod";
 import type { BusinessConfig } from "@/core/types";
 import { OPCIONES_PRIMERO_MIN, OPCIONES_SEGUNDO_MIN } from "@/core/engine/seguimientos-opciones";
+import { MONEDAS_EXTRA } from "@/core/moneda";
 
 /**
  * Exportado (T-12): el editor de Catálogo del portal valida el mismo objeto
@@ -25,6 +26,8 @@ export const serviceSchema = z
     // T-143: `null` = ese escalón sin precio (la dueña llenó el de 12 y no el
     // de 6): el índice tiene que seguir alineado con `escalonesMayor`.
     preciosMayor: z.array(z.number().nonnegative("El precio al mayor no puede ser negativo.").nullable()).max(5).optional(),
+    // T-163: precio en otra moneda, puesto por la dueña (nunca calculado).
+    preciosMoneda: z.partialRecord(z.enum(MONEDAS_EXTRA), z.number().positive("El precio tiene que ser mayor que cero.")).optional(),
     // T-21: opcional — una harina no dura nada. La regla de "cuándo SÍ es
     // obligatoria" está en el superRefine de abajo.
     durationMinutes: z.number().positive().optional(),
@@ -250,6 +253,8 @@ export const businessConfigSchema = z.object({
   name: z.string().min(1),
   rubro: z.string().optional(),
   currency: z.string().min(1),
+  // T-163: otras monedas que acepta (hasta 3: con la principal, las 4 posibles).
+  monedasExtra: z.array(z.enum(MONEDAS_EXTRA)).max(3).optional(),
   locale: z.string().optional(),
   services: servicesSchema,
   // T-21: tiene que estar declarado acá o Zod lo descarta EN SILENCIO al

@@ -19,7 +19,7 @@ import { Card, EmptyState, SearchInput, Toggle } from "@/components/ui";
 import { PhonePreview } from "@/components/phone-preview";
 import { catalogCopy, catalogItemLabel, rubroVisual } from "@/components/rubro-visual";
 import { formato, textos } from "@/textos";
-import { formatoPrecio } from "@/core/moneda";
+import { formatoPrecio, simboloMoneda } from "@/core/moneda";
 
 /** T-131+: textos de esta pantalla en `src/textos/es.json` (portal.catalogo). */
 const tt = textos.portal.catalogo;
@@ -91,6 +91,7 @@ export function CatalogoEditor({
   catalogo,
   initialServices,
   currency,
+  monedasExtra = [],
   locale,
   botName,
   botActivo,
@@ -101,6 +102,8 @@ export function CatalogoEditor({
   catalogo?: CatalogoConfig;
   initialServices: Service[];
   currency: string;
+  /** T-163: otras monedas que acepta el negocio (cada producto pone su precio). */
+  monedasExtra?: string[];
   locale: string;
   botName: string;
   botActivo: boolean;
@@ -354,10 +357,11 @@ export function CatalogoEditor({
                 <label className={labelCls}>{tt.precio}</label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-ink-soft">
-                    $
+                    {/* T-163: "Bs." en un negocio en bolívares, no "$". */}
+                    {simboloMoneda(currency)}
                   </span>
                   <input
-                    className={`${inputCls} pl-7 ${fieldErrors.price ? "border-warn-ink" : ""}`}
+                    className={`${inputCls} ${simboloMoneda(currency).length > 1 ? "pl-12" : "pl-7"} ${fieldErrors.price ? "border-warn-ink" : ""}`}
                     type="number"
                     min={0}
                     value={selected.price}
@@ -381,10 +385,10 @@ export function CatalogoEditor({
                         <label className={labelCls}>{formato(tt.preciosMayor.desdeUnidades, { cantidad: desde })}</label>
                         <div className="relative">
                           <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-ink-soft">
-                            $
+                            {simboloMoneda(currency)}
                           </span>
                           <input
-                            className={`${inputCls} pl-7`}
+                            className={`${inputCls} ${simboloMoneda(currency).length > 1 ? "pl-12" : "pl-7"}`}
                             type="number"
                             min={0}
                             value={selected.preciosMayor?.[i] ?? ""}
@@ -405,6 +409,38 @@ export function CatalogoEditor({
                     ))}
                   </div>
                   <p className="mt-2 text-xs text-ink-soft">{tt.preciosMayor.ayuda}</p>
+                </div>
+              )}
+              {/* T-163: un precio por cada otra moneda que acepta el negocio. Los pone la dueña. */}
+              {monedasExtra.length > 0 && (
+                <div className="sm:col-span-2 rounded-xl border border-line p-3">
+                  <p className="mb-2 text-sm font-semibold text-ink">{tt.otrasMonedas.titulo}</p>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {monedasExtra.map((m) => (
+                      <div key={m}>
+                        <label className={labelCls}>{formato(tt.otrasMonedas.precioEn, { moneda: m })}</label>
+                        <div className="relative">
+                          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-ink-soft">
+                            {simboloMoneda(m)}
+                          </span>
+                          <input
+                            className={`${inputCls} ${simboloMoneda(m).length > 1 ? "pl-14" : "pl-7"}`}
+                            type="number"
+                            min={0}
+                            step="any"
+                            value={selected.preciosMoneda?.[m] ?? ""}
+                            onChange={(e) => {
+                              const resto = Object.fromEntries(Object.entries(selected.preciosMoneda ?? {}).filter(([k]) => k !== m));
+                              const valor = e.target.value === "" ? undefined : Number(e.target.value);
+                              const nuevos = valor && valor > 0 ? { ...resto, [m]: valor } : resto;
+                              patchService(selected.id, { preciosMoneda: Object.keys(nuevos).length > 0 ? nuevos : undefined });
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs text-ink-soft">{tt.otrasMonedas.ayuda}</p>
                 </div>
               )}
               <div>

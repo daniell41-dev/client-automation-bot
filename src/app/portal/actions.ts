@@ -23,7 +23,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { errorLlaveWompi, type CampoWompi } from "@/core/payments/wompi-llaves";
 import { motivoConfigInvalida, parseBusinessConfig, servicesSchema } from "@/core/config-schema";
 import { combinarCatalogo, MAX_FILAS_IMPORTACION } from "@/core/catalogo/importar";
-import { esMonedaPrincipal } from "@/core/moneda";
+import { esMonedaPrincipal, monedasExtraDe } from "@/core/moneda";
 import { invalidateBusinessCache } from "@/businesses/business-cache";
 import { cerrarCitaCumplida } from "@/core/engine/appointment-lifecycle";
 import { fromRow, toRow } from "@/core/storage/adapters/supabase/leads";
@@ -88,6 +88,8 @@ const PATCH_KEYS = [
   "direccion",
   // T-162: la moneda del negocio, elegida por la dueña en Configuración.
   "currency",
+  // T-163: otras monedas que acepta (cada producto pone su precio en ellas).
+  "monedasExtra",
   "personas",
   "messages",
   "pedidos",
@@ -141,6 +143,13 @@ export async function guardarConfigParcial(
   }
   for (const key of PATCH_KEYS) {
     if (key in patch) merged[key] = patch[key];
+  }
+
+  // T-163: las extras nunca repiten la principal (si la dueña cambió la
+  // moneda principal a una que estaba marcada como extra, se saca de extras).
+  if (Array.isArray(merged.monedasExtra)) {
+    const extras = monedasExtraDe(String(merged.currency), merged.monedasExtra as string[]);
+    merged.monedasExtra = extras.length > 0 ? extras : undefined;
   }
 
   const config = parseBusinessConfig(merged);

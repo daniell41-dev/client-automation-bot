@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esMonedaPrincipal, formatoPrecio, MONEDAS_PRINCIPALES } from "@/core/moneda";
+import { esMonedaPrincipal, formatoPrecio, MONEDAS_PRINCIPALES, monedasExtraDe, simboloMoneda } from "@/core/moneda";
 
 const sinNbsp = (t: string) => t.replace(/ /g, " ");
 
@@ -28,5 +28,21 @@ describe("monedas principales (T-162)", () => {
 
   it("los dólares se escriben con US$ para no confundirlos con pesos", () => {
     expect(formatoPrecio(10, "USD", "es-CO").replace(/\u00a0/g, " ")).toBe("US$ 10");
+  });
+});
+
+describe("monedas extra (T-163)", () => {
+  it("USDT se escribe «10 USDT» (no es una moneda oficial)", () => {
+    expect(formatoPrecio(10, "USDT")).toBe("10 USDT");
+  });
+
+  it("las extras no repiten la principal ni inventan monedas", () => {
+    expect(monedasExtraDe("VES", ["USD", "VES", "USDT", "USD", "EUR"])).toEqual(["USD", "USDT"]);
+    expect(monedasExtraDe("COP", undefined)).toEqual([]);
+  });
+
+  it("el símbolo del campo de precio", () => {
+    expect(simboloMoneda("VES")).toBe("Bs.");
+    expect(simboloMoneda("COP")).toBe("$");
   });
 });

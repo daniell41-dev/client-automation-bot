@@ -7,6 +7,7 @@ import { createUserClient } from "@/lib/supabase/server";
 import { parseBusinessConfig } from "@/core/config-schema";
 import { CatalogoEditor } from "./catalogo-editor";
 import { textos } from "@/textos";
+import { monedasExtraDe } from "@/core/moneda";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,7 @@ export default async function CatalogoPage({
       catalogo={config.catalogo}
       initialServices={config.services}
       currency={config.currency}
+      monedasExtra={monedasExtraDe(config.currency, config.monedasExtra)}
       locale={config.locale ?? "es-CO"}
       botName={config.personas?.whatsapp?.name ?? textos.portal.asistentePorDefecto}
       botActivo={config.botActivo !== false}

@@ -100,7 +100,9 @@
         "nombre": "Nombre",
         "rubro": "Rubro",
         "direccion": "Dirección",
-        "direccionEjemplo": "San Martín 480, Centro"
+        "direccionEjemplo": "San Martín 480, Centro",
+        "otrasMonedas": "Otras monedas que acepta",
+        "ayudaOtrasMonedas": "Si acepta pagos en otra moneda, márquela y ponga el precio en esa moneda a cada producto en el Catálogo. Usted decide los precios: el sistema nunca convierte."
       },
       "whatsapp": {
         "titulo": "WhatsApp conectado",
@@ -478,6 +480,11 @@
         "desdeUnidades": "Desde {cantidad} unidades",
         "alDetal": "Al detal: {precio}",
         "ayuda": "Vacío = ese escalón se cobra al detal. Los escalones se cambian en Configuración."
+      },
+      "otrasMonedas": {
+        "titulo": "Precio en otras monedas",
+        "precioEn": "Precio en {moneda}",
+        "ayuda": "Usted pone el precio en cada moneda (el sistema no convierte). Vacío = este producto no se puede pagar en esa moneda. Las monedas se eligen en Configuración."
       }
     },
     "importar": {
