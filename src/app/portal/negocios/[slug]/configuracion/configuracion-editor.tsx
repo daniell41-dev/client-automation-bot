@@ -8,7 +8,7 @@
  * precio).
  */
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import type { FormEvent } from "react";
 import { Sparkles } from "lucide-react";
 import type { BotAIConfig, BusinessConfig, CuentaPago, PersonaConfig, TipoCuentaPago } from "@/core/types";
@@ -19,6 +19,7 @@ import {
   actualizarWompi,
   guardarCatalogoPdf,
   guardarConfigParcial,
+  prepararSubidaCatalogo,
   quitarCatalogoPdf,
   quitarQrPago,
   subirQrPago,
@@ -35,7 +36,8 @@ import {
 } from "@/core/engine/seguimientos";
 import { Card, Pill, Segmented, Toggle } from "@/components/ui";
 import { formato, textos } from "@/textos";
-import { MAX_CATALOGO_PDF_BYTES, MAX_QR_BYTES, motivoArchivoMuyGrande } from "@/lib/archivo-subida";
+import { avisoArchivoPesado, MAX_CATALOGO_PDF_BYTES, MAX_QR_BYTES, motivoArchivoMuyGrande } from "@/lib/archivo-subida";
+import { createBrowserSupabase } from "@/lib/supabase/browser";
 
 const labelCls = "mb-1.5 block text-sm font-semibold text-ink";
 
@@ -114,6 +116,7 @@ function SelectorImagen({
   accept = "image/png,image/jpeg,image/webp",
   etiqueta = textos.comun.elegirImagen,
   maxBytes = MAX_QR_BYTES,
+  avisar,
 }: {
   name: string;
   /** T-121: el mismo selector sirve para el PDF del catálogo. */
@@ -121,9 +124,12 @@ function SelectorImagen({
   etiqueta?: string;
   /** T-157: tope del bucket; un archivo más grande ni se manda (ver `src/lib/archivo-subida.ts`). */
   maxBytes?: number;
+  /** T-158: aviso que NO bloquea (un PDF pesado pero dentro del tope). */
+  avisar?: (bytes: number) => string | null;
 }) {
   const [archivo, setArchivo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   return (
     <div className="space-y-1.5">
       <label className="flex min-w-0 cursor-pointer items-center gap-3 rounded-[10px] border border-dashed border-line-input px-3 py-2.5 text-sm transition-colors hover:bg-surface-3">
@@ -146,6 +152,7 @@ function SelectorImagen({
               setArchivo(elegido?.name ?? null);
             }
             setError(motivo);
+            setAviso(!motivo && elegido && avisar ? avisar(elegido.size) : null);
           }}
         />
         <span className="shrink-0 font-semibold text-primary">{etiqueta}</span>
@@ -156,7 +163,85 @@ function SelectorImagen({
           {error}
         </p>
       )}
+      {aviso && <p className="rounded-[10px] bg-warn-bg px-3 py-2 text-xs text-warn-ink">{aviso}</p>}
     </div>
+  );
+}
+
+/**
+ * T-158: el formulario del catálogo en PDF. A diferencia de `ActionForm`, el
+ * archivo NO viaja dentro de la Server Action: primero se pide un permiso
+ * firmado, el navegador sube el PDF directo al bucket y recién después se
+ * guarda, mandando solo la ruta. Un catálogo de 24 MB pasaba el límite de las
+ * Server Actions y la pantalla terminaba en "Algo salió mal".
+ */
+function FormCatalogoPdf({
+  slug,
+  submitLabel,
+  children,
+}: {
+  slug: string;
+  submitLabel: string;
+  children: React.ReactNode;
+}) {
+  const [state, formAction, guardando] = useActionState<ActionState, FormData>(guardarCatalogoPdf, {});
+  const [subiendo, setSubiendo] = useState(false);
+  const [errorSubida, setErrorSubida] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+
+  async function enviar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setErrorSubida(null);
+    const datos = new FormData(e.currentTarget);
+    const archivo = datos.get("catalogo");
+    datos.delete("catalogo");
+    if (archivo instanceof File && archivo.size > 0) {
+      setSubiendo(true);
+      try {
+        const permiso = await prepararSubidaCatalogo(slug, archivo.size);
+        if ("error" in permiso) {
+          setErrorSubida(permiso.error);
+          return;
+        }
+        const supabase = createBrowserSupabase();
+        const subida = supabase
+          ? await supabase.storage
+              .from("catalogos")
+              .uploadToSignedUrl(permiso.ruta, permiso.token, archivo, { contentType: "application/pdf" })
+          : { error: new Error("sin supabase") };
+        if (subida.error) {
+          setErrorSubida(tc.catalogoPdf.errorSubida);
+          return;
+        }
+        datos.set("rutaSubida", permiso.ruta);
+        datos.set("nombreSubido", archivo.name);
+      } catch {
+        setErrorSubida(tc.catalogoPdf.errorSubida);
+        return;
+      } finally {
+        setSubiendo(false);
+      }
+    }
+    startTransition(() => formAction(datos));
+  }
+
+  const ocupado = subiendo || guardando;
+  const error = errorSubida ?? state.error;
+  return (
+    <form onSubmit={enviar} className="space-y-3">
+      {children}
+      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {!error && state.ok && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">{state.ok}</p>}
+      <div className="flex justify-end">
+        <button
+          type="submit"
+          disabled={ocupado}
+          className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
+        >
+          {subiendo ? tc.catalogoPdf.subiendo : guardando ? textos.comun.guardando : submitLabel}
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -781,16 +866,13 @@ export function ConfiguracionEditor({
               </ActionForm>
             </div>
           )}
-          <ActionForm
-            action={guardarCatalogoPdf}
-            submitLabel={catalogoPdf ? tc.catalogoPdf.guardar : tc.catalogoPdf.subir}
-            className="space-y-3"
-          >
+          <FormCatalogoPdf slug={slug} submitLabel={catalogoPdf ? tc.catalogoPdf.guardar : tc.catalogoPdf.subir}>
             <input type="hidden" name="slug" value={slug} />
             <SelectorImagen
               name="catalogo"
               accept="application/pdf"
               maxBytes={MAX_CATALOGO_PDF_BYTES}
+              avisar={avisoArchivoPesado}
               etiqueta={catalogoPdf ? tc.catalogoPdf.cambiarPdf : tc.catalogoPdf.elegirPdf}
             />
             <p className="rounded-[10px] bg-warn-bg px-3 py-2 text-xs text-warn-ink">{tc.catalogoPdf.avisoPublico}</p>
@@ -817,7 +899,7 @@ export function ConfiguracionEditor({
               {tc.catalogoPdf.enviarAlSaludar}
             </label>
             <p className="text-xs text-ink-soft">{tc.catalogoPdf.ayudaApagado}</p>
-          </ActionForm>
+          </FormCatalogoPdf>
         </div>
       </Card>
 
