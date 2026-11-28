@@ -22,7 +22,9 @@ export const serviceSchema = z
     description: z.string(),
     price: z.number().nonnegative("El precio no puede ser negativo."),
     // T-142: un precio por escalón de `catalogo.escalonesMayor`.
-    preciosMayor: z.array(z.number().nonnegative("El precio al mayor no puede ser negativo.")).max(5).optional(),
+    // T-143: `null` = ese escalón sin precio (la dueña llenó el de 12 y no el
+    // de 6): el índice tiene que seguir alineado con `escalonesMayor`.
+    preciosMayor: z.array(z.number().nonnegative("El precio al mayor no puede ser negativo.").nullable()).max(5).optional(),
     // T-21: opcional — una harina no dura nada. La regla de "cuándo SÍ es
     // obligatoria" está en el superRefine de abajo.
     durationMinutes: z.number().positive().optional(),

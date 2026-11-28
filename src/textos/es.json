@@ -219,6 +219,18 @@
         "ayudaInformacion": "Con esto el asistente responde preguntas que no están en el catálogo (medios de pago, horarios especiales, etc.).",
         "cambiosProductos": "Aceptar cambios en los productos",
         "ayudaCambiosProductos": "El cliente puede pedir “sin arroz” o “sin salsa”: el asistente lo anota en el pedido y usted lo ve en el aviso y en el panel. No cambia el precio."
+      },
+      "preciosMayor": {
+        "titulo": "Precios al mayor",
+        "subtitulo": "Cobre menos por unidad cuando el pedido es grande. Se cuentan todas las unidades del pedido, aunque sean de referencias distintas. El asistente solo dice estos precios a quien pregunte por el precio al mayor.",
+        "interruptor": "Vender al mayor por cantidad",
+        "activar": "Vender al mayor",
+        "desde": "Desde",
+        "unidades": "unidades",
+        "agregar": "+ Agregar escalón",
+        "quitarUltimo": "Quitar el último",
+        "ayuda": "El precio de cada producto en cada escalón se pone en el Catálogo. Un producto sin precio al mayor se cobra siempre al detal. Se guarda con el botón de abajo.",
+        "errorOrden": "Los escalones van de menor a mayor, sin repetir, y desde 2 unidades."
       }
     },
     "inicio": {
@@ -450,6 +462,12 @@
       "vistaPrevia": {
         "verMasOpciones": "Ver más opciones",
         "hablarConAlguien": "Hablar con alguien"
+      },
+      "preciosMayor": {
+        "titulo": "Precios al mayor",
+        "desdeUnidades": "Desde {cantidad} unidades",
+        "alDetal": "Al detal: {precio}",
+        "ayuda": "Vacío = ese escalón se cobra al detal. Los escalones se cambian en Configuración."
       }
     },
     "importar": {
