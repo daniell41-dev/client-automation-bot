@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Nuevo
+- **Moneda del negocio (T-162).** Antes todos los negocios nacían en pesos colombianos y no había dónde cambiarlo. Ahora se elige pesos, bolívares o dólares al crear el negocio en el back office, y se puede cambiar después ahí o en Configuración → Datos del negocio. Cambiar la moneda no convierte los precios (el sistema nunca calcula tasas): la dueña los revisa en el Catálogo, y el portal se lo recuerda.
+
 ## [1.14.1] — 2026-11-28
 
 ### Arreglos

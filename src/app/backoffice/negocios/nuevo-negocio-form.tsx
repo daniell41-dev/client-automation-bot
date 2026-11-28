@@ -18,6 +18,7 @@ import { NOMBRE_PLAN, PLAN_POR_DEFECTO, PLANES, type PlanId } from "@/core/plane
 import { ActionForm } from "@/components/action-form";
 import { Segmented } from "@/components/ui";
 import { textos } from "@/textos";
+import { MONEDAS_PRINCIPALES } from "@/core/moneda";
 
 /** T-131+: textos de esta pantalla en `src/textos/es.json` (backoffice.nuevoNegocio). */
 const tt = textos.backoffice.nuevoNegocio;
@@ -149,6 +150,17 @@ export function NuevoNegocioForm({
             className={inputCls}
             placeholder={tt.phoneNumberIdDe}
           />
+        </div>
+        <div>
+          {/* T-162: antes todos los negocios nacían en pesos. */}
+          <label className={labelCls}>{textos.comun.moneda}</label>
+          <select name="moneda" defaultValue="COP" className={inputCls}>
+            {MONEDAS_PRINCIPALES.map((m) => (
+              <option key={m} value={m}>
+                {textos.comun.monedas[m]}
+              </option>
+            ))}
+          </select>
         </div>
         <div>
           <label className={labelCls}>{tt.plan}</label>

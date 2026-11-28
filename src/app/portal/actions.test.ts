@@ -120,6 +120,17 @@ describe("guardarConfigParcial — rechaza un patch inválido sin escribir en la
 
     expect(result.error).toBe("Los cambios no son JSON válido.");
   });
+
+  it("T-162: una moneda que no está soportada (USDT no es moneda del negocio)", async () => {
+    createUserClientMock.mockResolvedValue(fakeSupabaseConConfig(esteticaBella));
+
+    const result = await guardarConfigParcial(
+      {},
+      formData({ slug: "estetica-bella", patch: JSON.stringify({ currency: "USDT" }) }),
+    );
+
+    expect(result.error).toContain("moneda");
+  });
 });
 
 /**

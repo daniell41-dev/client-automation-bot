@@ -13,6 +13,7 @@ import { actualizarNegocioSchema } from "@/app/backoffice/negocio-schema";
 import { NOMBRE_PLAN, PLANES, type PlanId } from "@/core/planes";
 import { ActionForm } from "@/components/action-form";
 import { textos } from "@/textos";
+import { esMonedaPrincipal, MONEDAS_PRINCIPALES } from "@/core/moneda";
 
 /** T-131+: textos de esta pantalla en `src/textos/es.json` (backoffice.negocio). */
 const tt = textos.backoffice.negocio;
@@ -32,6 +33,7 @@ export function EditarNegocioForm({
   ownerId,
   whatsappId,
   plan,
+  moneda,
   clientes,
 }: {
   negocioId: string;
@@ -39,6 +41,8 @@ export function EditarNegocioForm({
   ownerId: string;
   whatsappId: string;
   plan: PlanId;
+  /** T-162: la moneda actual del negocio. */
+  moneda: string;
   clientes: ClienteOption[];
 }) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -108,6 +112,17 @@ export function EditarNegocioForm({
               </option>
             ))}
           </select>
+        </div>
+        <div>
+          <label className={labelCls}>{textos.comun.moneda}</label>
+          <select name="moneda" defaultValue={esMonedaPrincipal(moneda) ? moneda : "COP"} className={inputCls}>
+            {MONEDAS_PRINCIPALES.map((m) => (
+              <option key={m} value={m}>
+                {textos.comun.monedas[m]}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1.5 text-xs text-ink-soft">{textos.comun.ayudaMoneda}</p>
         </div>
       </div>
     </ActionForm>

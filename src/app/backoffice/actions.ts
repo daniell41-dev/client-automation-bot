@@ -84,6 +84,7 @@ export async function crearNegocio(
     rubro_id: String(formData.get("rubro_id") ?? ""),
     whatsapp_phone_number_id: String(formData.get("whatsapp_phone_number_id") ?? "").trim(),
     plan: planDe(formData.get("plan")),
+    moneda: formData.get("moneda") || undefined,
   });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? tt.datosInvalidos };
@@ -95,6 +96,7 @@ export async function crearNegocio(
     rubro_id: rubroId,
     whatsapp_phone_number_id: whatsapp,
     plan,
+    moneda,
   } = parsed.data;
 
   const supabase = await createUserClient();
@@ -110,7 +112,8 @@ export async function crearNegocio(
   }
 
   // Nace Pausado: el admin lo activa cuando el negocio esté listo para atender.
-  const config: BusinessConfig = { ...template, slug, name: nombre, botActivo: false };
+  // T-162: la moneda la elige el admin al crear (antes todos nacían en pesos).
+  const config: BusinessConfig = { ...template, slug, name: nombre, botActivo: false, currency: moneda ?? template.currency };
 
   const { data: negocio, error } = await supabase
     .from("negocios")
@@ -166,11 +169,12 @@ export async function actualizarNegocio(
     owner_id: String(formData.get("owner_id") ?? ""),
     whatsapp_phone_number_id: String(formData.get("whatsapp_phone_number_id") ?? "").trim(),
     plan: planDe(formData.get("plan")),
+    moneda: formData.get("moneda") || undefined,
   });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? tt.datosInvalidos };
   }
-  const { id, nombre, owner_id: ownerId, whatsapp_phone_number_id: whatsapp, plan } = parsed.data;
+  const { id, nombre, owner_id: ownerId, whatsapp_phone_number_id: whatsapp, plan, moneda } = parsed.data;
 
   const supabase = await createUserClient();
   const { data: actual } = await supabase
@@ -181,7 +185,7 @@ export async function actualizarNegocio(
   const config = parseBusinessConfig(actual?.config);
   if (!actual || !config) return { error: tt.negocioNoEncontradoO };
 
-  const nuevaConfig: BusinessConfig = { ...config, name: nombre };
+  const nuevaConfig: BusinessConfig = { ...config, name: nombre, currency: moneda ?? config.currency };
 
   const { error } = await supabase
     .from("negocios")

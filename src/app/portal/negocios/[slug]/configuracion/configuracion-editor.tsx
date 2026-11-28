@@ -38,6 +38,7 @@ import { Card, Pill, Segmented, Toggle } from "@/components/ui";
 import { formato, textos } from "@/textos";
 import { avisoArchivoPesado, MAX_CATALOGO_PDF_BYTES, MAX_QR_BYTES, motivoArchivoMuyGrande } from "@/lib/archivo-subida";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
+import { esMonedaPrincipal, MONEDAS_PRINCIPALES, type MonedaPrincipal } from "@/core/moneda";
 
 const labelCls = "mb-1.5 block text-sm font-semibold text-ink";
 
@@ -251,6 +252,7 @@ export function ConfiguracionEditor({
   rubro,
   whatsappId,
   direccion: direccionInicial,
+  moneda: monedaInicial,
   notifyPhoneNumber: notifyPhoneNumberInicial,
   persona,
   personas,
@@ -268,6 +270,8 @@ export function ConfiguracionEditor({
   rubro: string;
   whatsappId: string;
   direccion: string;
+  /** T-162: la moneda del negocio (la dueña la puede cambiar). */
+  moneda: string;
   notifyPhoneNumber: string;
   persona: PersonaConfig;
   personas: BusinessConfig["personas"];
@@ -304,6 +308,7 @@ export function ConfiguracionEditor({
     diasSinEnvio: initialSeguimientos?.diasSinEnvio ?? [],
   });
   const [direccion, setDireccion] = useState(direccionInicial);
+  const [moneda, setMoneda] = useState<MonedaPrincipal>(esMonedaPrincipal(monedaInicial) ? monedaInicial : "COP");
   const [notifyPhoneNumber, setNotifyPhoneNumber] = useState(notifyPhoneNumberInicial);
   const [wompiEnabled, setWompiEnabled] = useState(initialPagos?.wompi?.enabled ?? false);
   // T-39: cuánto le llega por WhatsApp en un día de muchos pedidos.
@@ -344,6 +349,7 @@ export function ConfiguracionEditor({
   const nuevaPersona = { ...persona, name: botName, tone: TONOS[tono] };
   const patch = {
     direccion: direccion || undefined,
+    currency: moneda,
     notifyPhoneNumber: notifyPhoneNumber.trim() || undefined,
     avisos: { modo: modoAviso, cadaMinutos: minutosResumen },
     // Se copia el bloque entero: `guardarConfigParcial` reemplaza la clave y
@@ -426,6 +432,24 @@ export function ConfiguracionEditor({
               onChange={(e) => setDireccion(e.target.value)}
               placeholder={tc.datosNegocio.direccionEjemplo}
             />
+          </div>
+          <div>
+            <label className={labelCls}>{textos.comun.moneda}</label>
+            <select
+              className={inputCls}
+              value={moneda}
+              onChange={(e) => setMoneda(e.target.value as MonedaPrincipal)}
+            >
+              {MONEDAS_PRINCIPALES.map((m) => (
+                <option key={m} value={m}>
+                  {textos.comun.monedas[m]}
+                </option>
+              ))}
+            </select>
+            {/* T-162: el sistema nunca convierte: los precios los pone la dueña. */}
+            {moneda !== monedaInicial && (
+              <p className="mt-1.5 rounded-[10px] bg-warn-bg px-3 py-2 text-xs text-warn-ink">{textos.comun.ayudaMoneda}</p>
+            )}
           </div>
         </div>
       </Card>
