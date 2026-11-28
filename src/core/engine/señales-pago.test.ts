@@ -329,3 +329,54 @@ describe("calcularSeñalesPago — normalización (T-33)", () => {
     expect(señales.map((s) => s.tipo)).toEqual(["destino_no_coincide"]);
   });
 });
+
+describe("calcularSeñalesPago — moneda del pedido (T-165)", () => {
+  const usd = { total: 10, moneda: "USD" };
+  const sinNbsp = (t: string | undefined) => t?.replace(/\u00a0/g, " ");
+
+  it("comprobante en la misma moneda y por el total: nada que avisar", () => {
+    const señales = calcularSeñalesPago(comprobante({ monto: 10, moneda: "USD" }), usd, {}, "584125550101", ahora);
+    expect(señales.some((s) => s.tipo === "monto_distinto" || s.tipo === "moneda_distinta")).toBe(false);
+  });
+
+  it("dólares y USDT se toman como la misma moneda (el modelo los confunde y la dueña cobra igual)", () => {
+    const señales = calcularSeñalesPago(comprobante({ monto: 10, moneda: "USDT" }), usd, {}, "584125550101", ahora);
+    expect(señales.some((s) => s.tipo === "monto_distinto" || s.tipo === "moneda_distinta")).toBe(false);
+  });
+
+  it("comprobante en otra moneda: avisa la moneda distinta con los dos montos, y no un «monto distinto» sin sentido", () => {
+    const señales = calcularSeñalesPago(comprobante({ monto: 3850, moneda: "VES" }), usd, {}, "584125550101", ahora);
+    expect(señales.some((s) => s.tipo === "monto_distinto")).toBe(false);
+    const s = señales.find((x) => x.tipo === "moneda_distinta");
+    expect(s?.nivel).toBe("media");
+    expect(sinNbsp(s?.detalle)).toBe("El comprobante está en Bs. 3.850 y el pedido es en US$ 10: revise en qué moneda le pagaron.");
+  });
+
+  it("con la moneda del pedido, el monto distinto se escribe con su moneda y sus centavos", () => {
+    const señales = calcularSeñalesPago(comprobante({ monto: 9.5, moneda: "USD" }), usd, {}, "584125550101", ahora);
+    expect(sinNbsp(señales.find((s) => s.tipo === "monto_distinto")?.detalle)).toBe("El comprobante dice US$ 9,50, el pedido es US$ 10.");
+  });
+
+  it("centavos que suman bien no disparan «monto distinto» por un error de redondeo", () => {
+    const señales = calcularSeñalesPago(
+      comprobante({ monto: 0.2, moneda: "USDT" }),
+      { total: 0.3, pagadoAntes: 0.1, moneda: "USDT" },
+      {},
+      "584125550101",
+      ahora,
+    );
+    expect(señales.some((s) => s.tipo === "monto_distinto")).toBe(false);
+  });
+
+  it("sin moneda en el comprobante, se compara solo el monto", () => {
+    const señales = calcularSeñalesPago(comprobante({ monto: 10, moneda: undefined }), usd, {}, "584125550101", ahora);
+    expect(señales).toEqual([]);
+  });
+
+  it("sin moneda del pedido (negocio de una sola moneda) no se compara la moneda, como antes de T-165", () => {
+    // Un Nequi muestra "$": si el modelo lo lee como USD, un negocio en pesos
+    // no debe recibir una alarma falsa.
+    const señales = calcularSeñalesPago(comprobante({ monto: 45000, moneda: "USD" }), { total: 45000 }, {}, "573000000000", ahora);
+    expect(señales.some((s) => s.tipo === "moneda_distinta")).toBe(false);
+  });
+});

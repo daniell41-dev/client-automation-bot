@@ -33,7 +33,7 @@ import type { ILLMProvider } from "@/core/ai/provider";
 import type { PaymentReceiptDescription } from "@/core/ai/payment-receipt-schema";
 import type { CalendarApi } from "@/core/storage/adapters/google/calendar";
 import { createLead, interpretableOptions, respond } from "@/core/engine/responder";
-import { calcularSeñalesPago, type Señal } from "@/core/engine/señales-pago";
+import { calcularSeñalesPago, redondearCentavos, type Señal } from "@/core/engine/señales-pago";
 import { enAtencionHumana, mensajeAlCliente, pideHablarConPersona, textoAvisoDuena } from "@/core/engine/atencion-humana";
 import { cuentasDeConfig, destinosDePago, normalizarReferencia, textoCuentasPago } from "@/core/engine/datos-pago";
 import { cuentaDelPago, describirCuenta } from "@/core/engine/cuenta-del-pago";
@@ -63,7 +63,7 @@ import {
 import { DEFAULT_PEDIDO_CONFIRMADO, DEFAULT_PEDIDO_RECHAZADO } from "@/core/engine/responder";
 import { DEFAULT_TIMEZONE } from "@/core/timezone";
 import { render } from "@/core/engine/templating";
-import { formatoPrecio } from "@/core/moneda";
+import { formatoPrecio, monedasExtraDe } from "@/core/moneda";
 import { productosDeImagen, type ResultadoImagen } from "@/core/catalogo/por-imagen";
 import { listaDeProductos } from "@/core/catalogo/lista";
 import { detallesDe } from "@/core/engine/detalles";
@@ -458,6 +458,10 @@ async function handlePaymentReceiptMessage(
   const enMoneda = configDePago(config, lead.monedaPago);
   const total = abierto?.total ?? totalPedido(lead.items ?? [], enMoneda.services, enMoneda, lead.entrega);
   const pagadoAntes = abierto?.montoPagado ?? 0;
+  // T-165: la moneda del comprobante solo se compara en negocios que cobran
+  // en varias; en los de una sola, un "$" mal leído sería una alarma falsa.
+  const monedaPedido =
+    monedasExtraDe(config.currency, config.monedasExtra).length > 0 ? (abierto?.moneda ?? enMoneda.currency) : undefined;
 
   let señales: Señal[] = [];
   let comprobanteCreado: { id: string } | undefined;
@@ -466,7 +470,7 @@ async function handlePaymentReceiptMessage(
       const previos = await comprobantes.listar(negocio);
       señales = calcularSeñalesPago(
         descripcion,
-        { total, pagadoAntes },
+        { total, pagadoAntes, moneda: monedaPedido },
         {
           destinos: destinosDePago(config.pagos),
           cuentas: cuentasDeConfig(config.pagos),
@@ -520,10 +524,12 @@ async function handlePaymentReceiptMessage(
   // T-66: se suma lo que dice este comprobante. Uno con referencia repetida
   // no suma: es la misma transferencia mandada otra vez (o un pantallazo
   // reciclado), y contarla dos veces haría creer que ya no falta nada.
+  // T-165: un pago en otra moneda tampoco suma: 3.850 bolívares contados
+  // como dólares harían creer que pagó de más. Lo decide la dueña.
   let faltante: number | undefined;
-  const repetido = señales.some((s) => s.tipo === "referencia_repetida");
-  if (pedido && pedidos && descripcion.monto !== undefined && !repetido) {
-    const pagado = pagadoAntes + descripcion.monto;
+  const noSuma = señales.some((s) => s.tipo === "referencia_repetida" || s.tipo === "moneda_distinta");
+  if (pedido && pedidos && descripcion.monto !== undefined && !noSuma) {
+    const pagado = redondearCentavos(pagadoAntes + descripcion.monto);
     try {
       await pedidos.registrarPago(pedido.id, pagado);
       pedido.montoPagado = pagado;
@@ -532,7 +538,7 @@ async function handlePaymentReceiptMessage(
     }
     // Solo si quedó guardado: si no, el segundo comprobante no tendría
     // contra qué sumarse y "pedir el resto" terminaría en "monto distinto".
-    if (pedido.montoPagado === pagado && pagado < total) faltante = total - pagado;
+    if (pedido.montoPagado === pagado && pagado < total) faltante = redondearCentavos(total - pagado);
   }
 
   if (notifier && config.notifyPhoneNumber) {
@@ -1119,7 +1125,8 @@ function lineaComprobante(config: BusinessConfig, descripcion: PaymentReceiptDes
     "Comprobante:",
     descripcion.banco,
     descripcion.referencia ? `ref ${descripcion.referencia}` : null,
-    descripcion.monto !== undefined ? formatPrice(config, descripcion.monto) : null,
+    // T-165: en la moneda que trae el comprobante, que puede no ser la del pedido.
+    descripcion.monto !== undefined ? formatoPrecio(descripcion.monto, descripcion.moneda ?? config.currency, config.locale) : null,
     descripcion.fechaISO ?? null,
   ].filter(Boolean);
   return partes.join(" ");

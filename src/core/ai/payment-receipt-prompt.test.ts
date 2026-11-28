@@ -10,6 +10,14 @@ describe("buildPaymentReceiptPrompt", () => {
     expect(prompt).toMatch(/no opinas|nunca verifica|no verificas/);
     expect(prompt).toContain("json");
   });
+
+  it("T-165: acepta dólares y USDT (Zelle, Binance) y avisa que el $ de Nequi son pesos", () => {
+    const prompt = buildPaymentReceiptPrompt();
+    expect(prompt).toContain('"COP"|"VES"|"USD"|"USDT"');
+    expect(prompt).toContain("Binance");
+    expect(prompt).toContain("Zelle");
+    expect(prompt).toMatch(/Nequi[\s\S]*pesos/);
+  });
 });
 
 describe("parsePaymentReceipt", () => {
@@ -57,6 +65,26 @@ describe("parsePaymentReceipt", () => {
       legible: "completo",
     });
     expect(parsePaymentReceipt(raw)?.moneda).toBe("VES");
+  });
+
+  it("T-165: parsea un pago de Binance en USDT y uno de Zelle en dólares, con centavos", () => {
+    const binance = parsePaymentReceipt(JSON.stringify({ banco: "Binance", monto: 10.5, moneda: "USDT", legible: "completo" }));
+    expect(binance?.moneda).toBe("USDT");
+    expect(binance?.monto).toBe(10.5);
+    expect(parsePaymentReceipt(JSON.stringify({ banco: "Zelle", monto: 10, moneda: "USD", legible: "parcial" }))?.moneda).toBe("USD");
+  });
+
+  it("T-165: una moneda escrita a la venezolana («Bs.») se entiende como bolívares", () => {
+    expect(parsePaymentReceipt(JSON.stringify({ monto: 3850, moneda: "Bs.", legible: "parcial" }))?.moneda).toBe("VES");
+  });
+
+  it("T-165: una moneda desconocida no tumba la lectura: el comprobante llega a la dueña sin la moneda", () => {
+    // Antes, un "EUR" (o un "USD" cuando solo se aceptaban COP/VES) hacía
+    // fallar el parseo entero y al cliente le llegaba "no pude leer bien".
+    const r = parsePaymentReceipt(JSON.stringify({ referencia: "X1", monto: 10, moneda: "EUR", legible: "completo" }));
+    expect(r).not.toBeNull();
+    expect(r?.moneda).toBeUndefined();
+    expect(r?.referencia).toBe("X1");
   });
 
   it("una captura ilegible no trae ningún dato aprovechable", () => {

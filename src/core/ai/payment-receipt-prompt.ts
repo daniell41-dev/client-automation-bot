@@ -31,7 +31,7 @@ export function buildPaymentReceiptPrompt(): string {
     "Devuelve ÚNICAMENTE un JSON con esta forma exacta, sin texto alrededor ni",
     "bloques de markdown. Todos los campos son opcionales salvo \"legible\" —",
     "si no se alcanza a leer un dato, omítelo, nunca lo inventes:",
-    '{"banco": string opcional, "referencia": string opcional, "monto": number opcional, "moneda": "COP"|"VES" opcional, "fechaISO": string ISO 8601 opcional, "telefonoDestino": string opcional, "nombreDestino": string opcional, "bancoDestino": string opcional, "cuentaDestino": string opcional, "documentoDestino": string opcional, "legible": "completo"|"parcial"|"ilegible"}',
+    '{"banco": string opcional, "referencia": string opcional, "monto": number opcional, "moneda": "COP"|"VES"|"USD"|"USDT" opcional, "fechaISO": string ISO 8601 opcional, "telefonoDestino": string opcional, "nombreDestino": string opcional, "bancoDestino": string opcional, "cuentaDestino": string opcional, "documentoDestino": string opcional, "legible": "completo"|"parcial"|"ilegible"}',
     "",
     // T-153: con varias cuentas, la dueña necesita saber a cuál llegó la plata.
     '"banco" es el banco o la app DESDE donde se pagó (el del cliente). Los datos',
@@ -40,6 +40,13 @@ export function buildPaymentReceiptPrompt(): string {
     'viene enmascarado), "telefonoDestino" (celular que recibe, en Pago Móvil o',
     'billeteras), "nombreDestino" y "documentoDestino" (cédula o RIF de quien',
     "recibe). Si el comprobante no muestra el destino, omite esos campos.",
+    "",
+    // T-165: negocios que cobran en varias monedas. El "$" de las apps
+    // colombianas son pesos: leerlo como dólares haría saltar una alarma falsa.
+    '"moneda": "VES" para bolívares (Bs., Pago Móvil, bancos venezolanos);',
+    '"USD" para dólares (Zelle, PayPal, o si dice USD/US$); "USDT" para pagos',
+    'en USDT (Binance, cripto); "COP" para pesos colombianos (el "$" de Nequi,',
+    "Daviplata o Bancolombia son pesos). Si no se ve con claridad, omítela.",
     "",
     '"legible" es "ilegible" si la imagen no permite leer nada aprovechable,',
     '"parcial" si se lee algo pero no todos los datos, "completo" si se leen',
