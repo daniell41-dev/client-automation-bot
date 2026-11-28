@@ -35,6 +35,7 @@ import {
 } from "@/core/engine/seguimientos";
 import { Card, Pill, Segmented, Toggle } from "@/components/ui";
 import { formato, textos } from "@/textos";
+import { MAX_CATALOGO_PDF_BYTES, MAX_QR_BYTES, motivoArchivoMuyGrande } from "@/lib/archivo-subida";
 
 const labelCls = "mb-1.5 block text-sm font-semibold text-ink";
 
@@ -112,25 +113,50 @@ function SelectorImagen({
   name,
   accept = "image/png,image/jpeg,image/webp",
   etiqueta = textos.comun.elegirImagen,
+  maxBytes = MAX_QR_BYTES,
 }: {
   name: string;
   /** T-121: el mismo selector sirve para el PDF del catálogo. */
   accept?: string;
   etiqueta?: string;
+  /** T-157: tope del bucket; un archivo más grande ni se manda (ver `src/lib/archivo-subida.ts`). */
+  maxBytes?: number;
 }) {
   const [archivo, setArchivo] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   return (
-    <label className="flex min-w-0 cursor-pointer items-center gap-3 rounded-[10px] border border-dashed border-line-input px-3 py-2.5 text-sm transition-colors hover:bg-surface-3">
-      <input
-        type="file"
-        name={name}
-        accept={accept}
-        className="sr-only"
-        onChange={(e) => setArchivo(e.target.files?.[0]?.name ?? null)}
-      />
-      <span className="shrink-0 font-semibold text-primary">{etiqueta}</span>
-      <span className="min-w-0 truncate text-ink-soft">{archivo ?? textos.comun.ningunArchivoElegido}</span>
-    </label>
+    <div className="space-y-1.5">
+      <label className="flex min-w-0 cursor-pointer items-center gap-3 rounded-[10px] border border-dashed border-line-input px-3 py-2.5 text-sm transition-colors hover:bg-surface-3">
+        <input
+          type="file"
+          name={name}
+          accept={accept}
+          className="sr-only"
+          onChange={(e) => {
+            const elegido = e.target.files?.[0];
+            const motivo = elegido
+              ? motivoArchivoMuyGrande(elegido.size, maxBytes, accept.includes("pdf") ? "pdf" : "imagen")
+              : null;
+            if (motivo) {
+              // Se vacía el campo: así el formulario no manda el archivo
+              // gigante y la dueña no termina en "Algo salió mal".
+              e.target.value = "";
+              setArchivo(null);
+            } else {
+              setArchivo(elegido?.name ?? null);
+            }
+            setError(motivo);
+          }}
+        />
+        <span className="shrink-0 font-semibold text-primary">{etiqueta}</span>
+        <span className="min-w-0 truncate text-ink-soft">{archivo ?? textos.comun.ningunArchivoElegido}</span>
+      </label>
+      {error && (
+        <p role="alert" className="rounded-[10px] bg-red-50 px-3 py-2 text-xs text-red-700">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -701,6 +727,7 @@ export function ConfiguracionEditor({
             <SelectorImagen
               name="catalogo"
               accept="application/pdf"
+              maxBytes={MAX_CATALOGO_PDF_BYTES}
               etiqueta={catalogoPdf ? tc.catalogoPdf.cambiarPdf : tc.catalogoPdf.elegirPdf}
             />
             <p className="rounded-[10px] bg-warn-bg px-3 py-2 text-xs text-warn-ink">{tc.catalogoPdf.avisoPublico}</p>

@@ -11,6 +11,8 @@
  */
 
 import { revalidatePath } from "next/cache";
+// T-157: los mismos topes que revisa el navegador antes de mandar el archivo (y que los buckets).
+import { MAX_CATALOGO_PDF_BYTES, MAX_QR_BYTES } from "@/lib/archivo-subida";
 import { createUserClient, getUserRole } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { errorLlaveWompi, type CampoWompi } from "@/core/payments/wompi-llaves";
@@ -434,7 +436,6 @@ export async function actualizarWompi(
 
 const BUCKET_QR = "pagos-qr";
 const TIPOS_QR: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
-const MAX_QR_BYTES = 2 * 1024 * 1024; // mismo tope que el bucket (migración 0022)
 
 /** Ruta dentro del bucket a partir de la URL pública, para borrar el QR anterior. */
 function rutaQr(url: string | undefined): string | null {
@@ -519,7 +520,6 @@ export async function quitarQrPago(_prev: ActionState, formData: FormData): Prom
 // ── T-121: catálogo en PDF ───────────────────────────────────────────────────
 
 const BUCKET_CATALOGOS = "catalogos";
-const MAX_CATALOGO_BYTES = 10 * 1024 * 1024; // mismo tope que el bucket (migración 0031)
 
 /** Ruta dentro del bucket a partir de la URL pública, para borrar el PDF anterior. */
 function rutaCatalogo(url: string | undefined): string | null {
@@ -556,7 +556,7 @@ export async function guardarCatalogoPdf(_prev: ActionState, formData: FormData)
     if (archivo.type !== "application/pdf" || !(await esPdf(archivo))) {
       return { error: tt.elCatalogoTieneQue };
     }
-    if (archivo.size > MAX_CATALOGO_BYTES) {
+    if (archivo.size > MAX_CATALOGO_PDF_BYTES) {
       return { error: tt.elPdfPesaMas };
     }
   }

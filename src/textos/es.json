@@ -3,6 +3,9 @@
     "guardando": "Guardando…",
     "guardarCambios": "Guardar cambios",
     "ningunArchivoElegido": "Ninguna elegida",
+    "archivoMuyGrande": "El archivo pesa {pesa} MB y el máximo es {max} MB. {consejo}",
+    "consejoPdfGrande": "Comprímalo con un compresor de PDF en línea o expórtelo con menos calidad de imagen, y vuelva a subirlo.",
+    "consejoImagenGrande": "Tómele una captura más pequeña o comprímala, y vuelva a subirla.",
     "elegirImagen": "Elegir imagen",
     "formulario": {
       "guardando": "Guardando…",
