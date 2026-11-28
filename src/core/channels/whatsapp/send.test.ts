@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   aplanarParametro,
+  MAX_TEXTO,
+  partirTexto,
   buildSendRequest,
   buildTemplateRequest,
   esVentanaCerrada,
@@ -381,5 +383,34 @@ describe("buildSendRequest — documento (T-121)", () => {
   it("sin texto no manda un pie vacío", () => {
     const body = JSON.parse(buildSendRequest(opts, { to: "573001112233", text: "", documento }).init.body as string);
     expect(body.document.caption).toBeUndefined();
+  });
+});
+
+describe("T-160: textos de más de 4.096 caracteres", () => {
+  it("partirTexto corta por línea y no pierde nada", () => {
+    const lineas = Array.from({ length: 200 }, (_, i) => `${i + 1}. B${1000 + i} · Skinny 2 pinzas moldeador azul claro · $ 129.900`);
+    const texto = lineas.join("\n");
+    const partes = partirTexto(texto);
+    expect(partes.length).toBeGreaterThan(1);
+    for (const p of partes) expect(p.length).toBeLessThanOrEqual(MAX_TEXTO);
+    expect(partes.join("\n")).toBe(texto);
+  });
+
+  it("una línea sola larguísima también se corta", () => {
+    const partes = partirTexto("x".repeat(9000));
+    expect(partes.map((p) => p.length)).toEqual([4096, 4096, 808]);
+  });
+
+  it("el canal manda varias partes en vez de que Meta rechace el mensaje entero", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({ ok: true } as Response);
+    const channel = new WhatsAppChannel({ ...opts, fetchImpl });
+    const texto = Array.from({ length: 150 }, (_, i) => `Línea ${i} con bastante texto para llenar el mensaje`).join("\n");
+    await channel.send({ to: "573001112233", text: texto, options: ["Sí", "No"] });
+    expect(fetchImpl.mock.calls.length).toBeGreaterThan(1);
+    for (const [, init] of fetchImpl.mock.calls) {
+      const body = JSON.parse((init as RequestInit).body as string);
+      const cuerpo = body.text?.body ?? body.interactive?.body?.text ?? "";
+      expect(cuerpo.length).toBeLessThanOrEqual(MAX_TEXTO);
+    }
   });
 });

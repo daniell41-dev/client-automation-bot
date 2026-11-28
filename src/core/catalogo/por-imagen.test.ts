@@ -75,6 +75,18 @@ describe("productosDeImagen: no se ve la referencia", () => {
   });
 });
 
+describe("productosDeImagen: T-160, una marca que está en todo el catálogo no elige nada", () => {
+  it("la etiqueta dice «Carus» y todos los productos la nombran: se buscan parecidos, nunca la lista entera", () => {
+    const conMarca = catalogo.map((s) => ({ ...s, description: "Jeans Carus, horma perfecta" }));
+    const r = productosDeImagen(
+      foto({ marca: "Carus", textoVisible: ["REF:0090"], atributos: ["skinny", "azul claro"] }),
+      conMarca,
+    );
+    expect(r.tipo).toBe("parecidos");
+    expect("productos" in r && r.productos.length).toBeLessThanOrEqual(5);
+  });
+});
+
 describe("productosDeImagen: catálogos sin referencias siguen como antes", () => {
   const repuestos: Service[] = [
     { id: "a", name: "Filtro de aceite Toyota", description: "", price: 1, categoria: "Aceite", keywords: ["fa-2201"] },

@@ -158,6 +158,36 @@ const MAX_BOTONES_PLANTILLA = 2;
 const MAX_TITULO_BOTON = 20;
 const MAX_CUERPO_INTERACTIVO = 1024;
 
+/** Lo máximo que Meta acepta en `text.body`. */
+export const MAX_TEXTO = 4096;
+
+/**
+ * T-160: parte un texto largo en pedazos que WhatsApp acepta, cortando por
+ * párrafo o por línea para que no queden palabras partidas. Una línea sola
+ * más larga que el tope (rarísimo) se corta donde caiga.
+ */
+export function partirTexto(texto: string, max = MAX_TEXTO): string[] {
+  if (texto.length <= max) return [texto];
+  const partes: string[] = [];
+  let actual = "";
+  for (const linea of texto.split("\n")) {
+    const candidato = actual ? `${actual}\n${linea}` : linea;
+    if (candidato.length <= max) {
+      actual = candidato;
+      continue;
+    }
+    if (actual) partes.push(actual.trimEnd());
+    let resto = linea;
+    while (resto.length > max) {
+      partes.push(resto.slice(0, max));
+      resto = resto.slice(max);
+    }
+    actual = resto;
+  }
+  if (actual.trim()) partes.push(actual.trimEnd());
+  return partes;
+}
+
 /**
  * T-31: los botones solo se usan si el cuerpo entra en el límite de un
  * mensaje interactivo. Si no entra, Meta rechazaría el mensaje entero; se
@@ -266,6 +296,21 @@ export class WhatsAppChannel implements ChannelAdapter {
   constructor(private readonly opts: WhatsAppChannelOptions) {}
 
   async send(message: OutgoingMessage): Promise<void> {
+    // T-160: Meta rechaza un texto de más de 4.096 caracteres con un 400 y el
+    // mensaje se pierde entero (pasó con una lista de 113 jeans). Mejor
+    // mandarlo en varias partes; los botones y la plantilla van con la última.
+    if (!message.documento && !message.imagenUrl && message.text.length > MAX_TEXTO) {
+      const partes = partirTexto(message.text);
+      for (const [i, parte] of partes.entries()) {
+        const ultima = i === partes.length - 1;
+        await this.send({
+          ...message,
+          text: parte,
+          ...(!ultima && { options: undefined, botones: undefined, plantillaParams: undefined }),
+        });
+      }
+      return;
+    }
     const fetchImpl = this.opts.fetchImpl ?? fetch;
     if (this.opts.forzarPlantilla && this.opts.plantilla && (message.plantillaParams?.length ?? 0) > 0) {
       const plantilla = buildTemplateRequest(
