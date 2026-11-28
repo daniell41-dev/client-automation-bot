@@ -56,6 +56,7 @@ import {
   respuestaDetalleInvalido,
 } from "@/core/engine/detalles";
 import { modoDelItem } from "@/core/engine/modo-item";
+import { preciosMayorDe } from "@/core/engine/precios-mayor";
 import {
   agregarAlCarrito,
   anotarCambio,
@@ -150,6 +151,7 @@ function buildAgentInput(
       variantes: s.variantes,
       // T-123: ya resueltos (incluye `variantes` viejas como un solo detalle).
       ...(detallesDe(s).length > 0 && { detalles: detallesDe(s) }),
+      ...(preciosMayorDe(s, config).length > 0 && { preciosMayor: preciosMayorDe(s, config) }),
     })),
     ...(busqueda && {
       catalogoParcial: {

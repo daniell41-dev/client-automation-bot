@@ -22,6 +22,7 @@
  */
 
 import type { BusinessConfig } from "@/core/types";
+import { preciosMayorDe } from "@/core/engine/precios-mayor";
 
 export type MotivoBloqueo = "precio_inventado" | "descuento_inventado" | "filtra_instrucciones";
 
@@ -80,7 +81,10 @@ export function revisarRespuestaIA(texto: string, config: BusinessConfig, permit
   const permitidos = new Set<number>();
   for (const s of config.services ?? []) {
     if (s.disponible === false) continue;
-    for (let n = 1; n <= MAX_UNIDADES; n++) permitidos.add(s.price * n);
+    // T-142: también los precios al mayor (unitarios y por cantidad).
+    for (const precio of [s.price, ...preciosMayorDe(s, config).map((e) => e.precio)]) {
+      for (let n = 1; n <= MAX_UNIDADES; n++) permitidos.add(precio * n);
+    }
   }
   const domicilio = config.pedidos?.costoDomicilio;
   if (domicilio !== undefined) permitidos.add(domicilio);

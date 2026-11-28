@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Nuevo
+- **Precios al mayor por cantidad (T-142, motor).** Cada producto puede tener precios por escalón (p. ej. de 6 a 11 y de 12 en adelante), iguales para todo el catálogo. Se cuentan las unidades de todo el pedido, de cualquier referencia; el resumen y el total los aplican solos y avisan "Precio al mayor". El asistente solo dice los precios al mayor a quien los pregunta. La dueña los podrá cargar desde el portal con T-143.
+
 ## [1.12.0] — 2026-11-27
 
 ### Nuevo
