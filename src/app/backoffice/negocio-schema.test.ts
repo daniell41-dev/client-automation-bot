@@ -87,3 +87,12 @@ describe("actualizarNegocioSchema", () => {
     expect(result.success).toBe(false);
   });
 });
+
+describe("moneda del negocio (T-162)", () => {
+  it("acepta pesos, bolívares y dólares; sin moneda también vale (queda la del rubro)", () => {
+    for (const moneda of ["COP", "VES", "USD", undefined]) {
+      expect(crearNegocioSchema.safeParse({ ...validoCrear, moneda }).success).toBe(true);
+    }
+    expect(crearNegocioSchema.safeParse({ ...validoCrear, moneda: "USDT" }).success).toBe(false);
+  });
+});

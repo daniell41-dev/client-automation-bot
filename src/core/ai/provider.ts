@@ -72,6 +72,8 @@ export interface AgentServiceSummary {
   detalles?: { nombre: string; opciones: string[] }[];
   /** T-142: precios por cantidad ya resueltos (ver `engine/precios-mayor.ts`). */
   preciosMayor?: { desde: number; precio: number }[];
+  /** T-163: el precio en otras monedas que acepta el negocio, puesto por la dueña. */
+  otrosPrecios?: { moneda: string; precio: number }[];
 }
 
 /** Lo que el motor ya sabe del cliente antes de este turno. */

@@ -23,6 +23,7 @@
 
 import type { BusinessConfig } from "@/core/types";
 import { preciosMayorDe } from "@/core/engine/precios-mayor";
+import { otrosPreciosDe } from "@/core/moneda";
 
 export type MotivoBloqueo = "precio_inventado" | "descuento_inventado" | "filtra_instrucciones";
 
@@ -34,11 +35,26 @@ const MAX_UNIDADES = 20;
 /**
  * Montos escritos como dinero: "$18.000", "$ 18.000", "18.000 pesos",
  * "18000 COP". Un número suelto ("2 hamburguesas", "a las 5") no es dinero.
+ * T-163: también bolívares y dólares ("Bs. 3.850", "10 USD", "10,5 USDT",
+ * "US$ 10"): sin esto, un precio inventado en otra moneda pasaba sin revisar.
  */
-const DINERO = /\$\s?(\d{1,3}(?:[.,]\d{3})+|\d+)|(\d{1,3}(?:[.,]\d{3})+|\d{4,})\s?(?:pesos|cop)\b/gi;
+const CIFRA = String.raw`\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?`;
+const DINERO = new RegExp(
+  String.raw`(?:\$|\bbs\.?|\busdt?\b)\s?(${CIFRA})|(\d{1,3}(?:[.,]\d{3})+|\d{4,})\s?(?:pesos|cop)\b|(${CIFRA})\s?(?:usdt?|d[oó]lares|bs\b\.?|bol[ií]vares)`,
+  "gi",
+);
+
+/** "3.850" → 3850; "10,5" → 10.5; "1.234,50" → 1234.5 (los decimales son 1 o 2 cifras al final). */
+function aNumero(cifra: string): number {
+  const decimal = cifra.match(/[.,](\d{1,2})$/);
+  const entera = (decimal ? cifra.slice(0, -decimal[0].length) : cifra).replace(/[.,]/g, "");
+  return redondear(Number(decimal ? `${entera}.${decimal[1]}` : entera));
+}
+
+const redondear = (n: number) => Math.round(n * 100) / 100;
 
 function montos(texto: string): number[] {
-  return [...texto.matchAll(DINERO)].map((m) => Number((m[1] ?? m[2]).replace(/[.,]/g, "")));
+  return [...texto.matchAll(DINERO)].map((m) => aNumero(m[1] ?? m[2] ?? m[3]));
 }
 
 /**
@@ -82,8 +98,10 @@ export function revisarRespuestaIA(texto: string, config: BusinessConfig, permit
   for (const s of config.services ?? []) {
     if (s.disponible === false) continue;
     // T-142: también los precios al mayor (unitarios y por cantidad).
-    for (const precio of [s.price, ...preciosMayorDe(s, config).map((e) => e.precio)]) {
-      for (let n = 1; n <= MAX_UNIDADES; n++) permitidos.add(precio * n);
+    // T-163: y los precios en otras monedas que puso la dueña.
+    const precios = [s.price, ...preciosMayorDe(s, config).map((e) => e.precio), ...otrosPreciosDe(s, config).map((o) => o.precio)];
+    for (const precio of precios) {
+      for (let n = 1; n <= MAX_UNIDADES; n++) permitidos.add(redondear(precio * n));
     }
   }
   const domicilio = config.pedidos?.costoDomicilio;

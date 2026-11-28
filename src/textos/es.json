@@ -3,6 +3,13 @@
     "guardando": "Guardando…",
     "guardarCambios": "Guardar cambios",
     "ningunArchivoElegido": "Ninguna elegida",
+    "moneda": "Moneda",
+    "monedas": {
+      "COP": "Pesos colombianos (COP)",
+      "VES": "Bolívares (Bs)",
+      "USD": "Dólares (USD)"
+    },
+    "ayudaMoneda": "Cambiar la moneda no convierte los precios: revíselos en el Catálogo.",
     "archivoMuyGrande": "El archivo pesa {pesa} MB y el máximo es {max} MB. {consejo}",
     "consejoPdfGrande": "Comprímalo con un compresor de PDF en línea o expórtelo con menos calidad de imagen, y vuelva a subirlo.",
     "consejoImagenGrande": "Tómele una captura más pequeña o comprímala, y vuelva a subirla.",
@@ -93,7 +100,9 @@
         "nombre": "Nombre",
         "rubro": "Rubro",
         "direccion": "Dirección",
-        "direccionEjemplo": "San Martín 480, Centro"
+        "direccionEjemplo": "San Martín 480, Centro",
+        "otrasMonedas": "Otras monedas que acepta",
+        "ayudaOtrasMonedas": "Si acepta pagos en otra moneda, márquela y ponga el precio en esa moneda a cada producto en el Catálogo. Usted decide los precios: el sistema nunca convierte."
       },
       "whatsapp": {
         "titulo": "WhatsApp conectado",
@@ -471,6 +480,11 @@
         "desdeUnidades": "Desde {cantidad} unidades",
         "alDetal": "Al detal: {precio}",
         "ayuda": "Vacío = ese escalón se cobra al detal. Los escalones se cambian en Configuración."
+      },
+      "otrasMonedas": {
+        "titulo": "Precio en otras monedas",
+        "precioEn": "Precio en {moneda}",
+        "ayuda": "Usted pone el precio en cada moneda (el sistema no convierte). Vacío = este producto no se puede pagar en esa moneda. Las monedas se eligen en Configuración."
       }
     },
     "importar": {
@@ -1577,7 +1591,8 @@
       "cambiosDelCatalogoGuardados": "Cambios del catálogo guardados.",
       "catalogoQuitadoElAsistente": "Catálogo quitado. El asistente ya no lo envía.",
       "noSePudoGuardarMotivo": "No se pudo guardar: {motivo}",
-      "cambiosNoCumplenForma": "los cambios no cumplen la forma esperada."
+      "cambiosNoCumplenForma": "los cambios no cumplen la forma esperada.",
+      "monedaNoValida": "Esa moneda no está disponible. Elija pesos, bolívares o dólares."
     },
     "primerNegocio": {
       "noAutorizado": "No autorizado.",

@@ -51,6 +51,8 @@ export default async function ConfiguracionPage({
       rubro={(negocio.rubros as unknown as { nombre: string } | null)?.nombre ?? textos.comun.negocio}
       whatsappId={negocio.whatsapp_phone_number_id ?? ""}
       direccion={config.direccion ?? ""}
+      moneda={config.currency}
+      monedasExtra={config.monedasExtra ?? []}
       notifyPhoneNumber={config.notifyPhoneNumber ?? ""}
       persona={
         config.personas?.whatsapp ?? {

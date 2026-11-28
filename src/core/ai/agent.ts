@@ -72,6 +72,7 @@ import {
   quitarDelCarrito,
   resumenCarrito,
 } from "@/core/engine/flows/pedido";
+import { otrosPreciosDe } from "@/core/moneda";
 
 /** T-105: respuesta cuando el negocio apagó los cambios en los productos. */
 const SIN_CAMBIOS = "Por ahora preparamos los productos tal como están en el catálogo, no puedo anotar cambios 🙏";
@@ -152,6 +153,7 @@ function buildAgentInput(
       // T-123: ya resueltos (incluye `variantes` viejas como un solo detalle).
       ...(detallesDe(s).length > 0 && { detalles: detallesDe(s) }),
       ...(preciosMayorDe(s, config).length > 0 && { preciosMayor: preciosMayorDe(s, config) }),
+      ...(otrosPreciosDe(s, config).length > 0 && { otrosPrecios: otrosPreciosDe(s, config) }),
     })),
     ...(busqueda && {
       catalogoParcial: {

@@ -12,7 +12,7 @@
 
 import { foldAccents } from "@/core/engine/text-normalize";
 import type { BusinessConfig, Service } from "@/core/types";
-import { formatoPrecio } from "@/core/moneda";
+import { formatoPrecio, otrosPreciosDe } from "@/core/moneda";
 
 /** Con menos productos, "lo que se repite" no dice nada: se deja el nombre entero. */
 const MIN_PRODUCTOS = 10;
@@ -63,9 +63,12 @@ function formatPrice(config: BusinessConfig, price: number): string {
 export function listaDeProductos(productos: Service[], config: BusinessConfig): string {
   return productos
     .map((s, i) =>
-      [`${i + 1}. ${s.referencia ? `${s.referencia} · ` : ""}${nombreCorto(s, config.services)}`, formatPrice(config, s.price)].join(
-        " · ",
-      ),
+      [
+        `${i + 1}. ${s.referencia ? `${s.referencia} · ` : ""}${nombreCorto(s, config.services)}`,
+        formatPrice(config, s.price),
+        // T-163: los precios en otras monedas que puso la dueña, al lado.
+        ...otrosPreciosDe(s, config).map((o) => formatoPrecio(o.precio, o.moneda, config.locale)),
+      ].join(" · "),
     )
     .join("\n");
 }

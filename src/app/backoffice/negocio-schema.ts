@@ -11,6 +11,7 @@
 import { z } from "zod";
 import { SLUG_RE } from "@/core/config-schema";
 import { PLANES } from "@/core/planes";
+import { MONEDAS_PRINCIPALES } from "@/core/moneda";
 import { textos } from "@/textos";
 
 /** T-131+: textos de esta pantalla en `src/textos/es.json` (acciones.negocioSchema). */
@@ -24,6 +25,8 @@ export const crearNegocioSchema = z.object({
   whatsapp_phone_number_id: z.string().optional(),
   // T-127: los tres planes de `core/planes.ts` (columna `negocios.plan`).
   plan: z.enum(PLANES),
+  // T-162: sin moneda en el formulario, queda la de la plantilla del rubro.
+  moneda: z.enum(MONEDAS_PRINCIPALES).optional(),
 });
 
 export const actualizarNegocioSchema = z.object({
@@ -32,4 +35,5 @@ export const actualizarNegocioSchema = z.object({
   owner_id: z.string().min(1, tt.elijaUnClienteDueno),
   whatsapp_phone_number_id: z.string().optional(),
   plan: z.enum(PLANES),
+  moneda: z.enum(MONEDAS_PRINCIPALES).optional(),
 });

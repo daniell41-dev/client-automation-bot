@@ -104,6 +104,13 @@ export interface Service {
    */
   preciosMayor?: (number | null)[];
   /**
+   * T-163: el precio en otras monedas que acepta el negocio
+   * (`BusinessConfig.monedasExtra`), puesto por la dueña: `{ USD: 10, USDT: 10 }`.
+   * El sistema nunca convierte; sin precio en una moneda, ese producto no se
+   * puede pagar en ella.
+   */
+  preciosMoneda?: Partial<Record<string, number>>;
+  /**
    * Duración en minutos. Opcional desde T-21: una harina no dura nada. Solo
    * tiene sentido (y es obligatoria) en los ítems de modo "cita", que son los
    * únicos que ocupan un tramo de agenda y crean un evento de calendario.
@@ -439,6 +446,11 @@ export interface BusinessConfig {
   rubro?: string;
   /** Código de moneda (p. ej. "COP"). */
   currency: string;
+  /**
+   * T-163: otras monedas en que el negocio acepta pagos (además de
+   * `currency`). Cada producto pone su precio en ellas en `Service.preciosMoneda`.
+   */
+  monedasExtra?: string[];
   /** Locale para formatear precios (p. ej. "es-CO"). */
   locale?: string;
   /** Catálogo de servicios. */

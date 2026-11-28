@@ -111,3 +111,28 @@ describe("T-98: modo guiado — la IA solo cambia el tono del mensaje del sistem
     expect(reformulacionSegura(borrador, "Son $41.000 y el domicilio va de regalo", config)).toBe(false);
   });
 });
+
+describe("T-163: precios en bolívares, dólares y USDT", () => {
+  const netflix = {
+    name: "Streaming VE",
+    currency: "VES",
+    monedasExtra: ["USD", "USDT"],
+    services: [{ id: "netflix", name: "Netflix", description: "", price: 3850, preciosMoneda: { USD: 10, USDT: 10.5 } }],
+  } as unknown as BusinessConfig;
+
+  it("los precios que puso la dueña pasan, en cualquiera de sus monedas", () => {
+    expect(revisarRespuestaIA("Netflix cuesta Bs. 3.850, o 10 USD, o 10,5 USDT.", netflix).ok).toBe(true);
+    expect(revisarRespuestaIA("Son US$ 10.", netflix).ok).toBe(true);
+    expect(revisarRespuestaIA("Dos perfiles: 20 USD.", netflix).ok).toBe(true);
+  });
+
+  it("un precio inventado en otra moneda se bloquea (antes no se revisaba)", () => {
+    expect(revisarRespuestaIA("Netflix cuesta 8 USD.", netflix)).toEqual({ ok: false, motivos: ["precio_inventado"] });
+    expect(revisarRespuestaIA("Le queda en Bs. 3.000.", netflix)).toEqual({ ok: false, motivos: ["precio_inventado"] });
+  });
+
+  it("si la dueña quita una moneda, su precio viejo ya no vale", () => {
+    const sinUsdt = { ...netflix, monedasExtra: ["USD"] } as unknown as BusinessConfig;
+    expect(revisarRespuestaIA("Son 10,5 USDT.", sinUsdt).ok).toBe(false);
+  });
+});
