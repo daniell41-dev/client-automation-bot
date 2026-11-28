@@ -233,6 +233,13 @@ async function handleImageMessage(
   // el cliente confirma) o lo de antes. En el historial queda qué productos
   // eran, para que el siguiente "6 de la talla 10" sepa de cuál habla.
   const resultado = productosDeImagen(descripcion, config.services);
+  // T-160: una línea por foto, para saber qué vio y qué encontró si algo
+  // sale raro (sin datos del cliente: solo el negocio y el resultado).
+  console.log(
+    `[Visión] ${config.slug}: ${resultado.tipo}` +
+      ("productos" in resultado ? ` (${resultado.productos.length})` : "") +
+      ` · texto=${JSON.stringify(descripcion.textoVisible.slice(0, 5))}`,
+  );
   const texto = responderImagen(resultado, config);
   const vistos =
     resultado.tipo === "referencia" || resultado.tipo === "parecidos"

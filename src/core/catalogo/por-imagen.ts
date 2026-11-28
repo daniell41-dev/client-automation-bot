@@ -78,8 +78,13 @@ export function productosDeImagen(descripcion: ImageDescription, catalogo: Servi
   const conReferencia = porReferencia(textos, disponibles);
   if (conReferencia.length > 0) return { tipo: "referencia", productos: conReferencia.slice(0, MAX_EN_LISTA) };
 
+  // T-160: si "lo de antes" encuentra demasiados, no eligió nada. Pasó con
+  // la marca: la etiqueta del jean decía "Carus" y 113 de los 116 productos
+  // la nombran, así que la respuesta listaba 113 jeans, pasaba los 4.096
+  // caracteres que admite WhatsApp, Meta la rechazaba y el cliente se quedaba
+  // sin respuesta. Igual que una palabra genérica en la búsqueda: se ignora.
   const fuertes = buscarProducto({ ...descripcion, textoVisible: textos, categoria: undefined }, catalogo);
-  if (fuertes.length > 0) return { tipo: "legado", productos: fuertes };
+  if (fuertes.length > 0 && fuertes.length <= MAX_PARECIDOS) return { tipo: "legado", productos: fuertes };
 
   if (disponibles.some((s) => s.referencia)) {
     const consulta = [...(descripcion.atributos ?? []), descripcion.tipoProducto, descripcion.categoria ?? "", ...textos].join(" ");
@@ -90,6 +95,6 @@ export function productosDeImagen(descripcion: ImageDescription, catalogo: Servi
   }
 
   const porCategoria = buscarProducto({ ...descripcion, textoVisible: [], marca: undefined }, catalogo);
-  if (porCategoria.length > 0) return { tipo: "legado", productos: porCategoria };
+  if (porCategoria.length > 0) return { tipo: "legado", productos: porCategoria.slice(0, MAX_PARECIDOS) };
   return { tipo: "ninguno" };
 }
