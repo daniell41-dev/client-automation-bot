@@ -6,6 +6,8 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.15.0] — 2026-11-28
+
 ### Nuevo
 - **Precios en otras monedas (T-163).** En Configuración → Datos del negocio, la dueña marca qué otras monedas acepta (pesos, bolívares, dólares o USDT), y en el Catálogo pone a cada producto su precio en esas monedas: el sistema nunca convierte. El asistente dice esos precios tal cual y la lista de productos los muestra al lado ("Bs. 3.850 · US$ 10 · 10 USDT"). El filtro de seguridad ahora también revisa montos en bolívares, dólares y USDT: un precio inventado en otra moneda se bloquea. Los precios al mayor quedan solo en la moneda principal.
 - **Moneda del negocio (T-162).** Antes todos los negocios nacían en pesos colombianos y no había dónde cambiarlo. Ahora se elige pesos, bolívares o dólares al crear el negocio en el back office, y se puede cambiar después ahí o en Configuración → Datos del negocio. Cambiar la moneda no convierte los precios (el sistema nunca calcula tasas): la dueña los revisa en el Catálogo, y el portal se lo recuerda.
