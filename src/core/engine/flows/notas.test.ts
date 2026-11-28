@@ -17,7 +17,7 @@ describe("T-105: notas de cambio en el carrito", () => {
   it("anota el cambio en el producto y no cambia el total", () => {
     const items = anotarCambio([{ serviceId: "bistec", cantidad: 1 }], "bistec", "sin salsa");
     expect(items).toEqual([{ serviceId: "bistec", cantidad: 1, nota: "sin salsa" }]);
-    expect(totalCarrito(items, config.services)).toBe(20000);
+    expect(totalCarrito(items, config.services, config)).toBe(20000);
   });
 
   it("la nota nueva reemplaza la anterior, y vacía la quita", () => {

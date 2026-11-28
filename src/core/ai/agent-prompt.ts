@@ -9,6 +9,7 @@ import type { AgentTurnInput } from "@/core/ai/provider";
 import { agentResponseSchema, type AgentResponse } from "@/core/ai/agent-schema";
 import { TRATO_AL_CLIENTE } from "@/core/ai/trato";
 import { detallesParaPrompt } from "@/core/engine/detalles";
+import { precioSegunUnidades, unidadesPedido } from "@/core/engine/precios-mayor";
 import { formatoPrecio } from "@/core/moneda";
 
 /** Formatea un precio según la moneda/locale del negocio (igual criterio que el motor). */
@@ -40,7 +41,11 @@ function buildCatalogBlock(input: AgentTurnInput): string {
           : detalles.length === 1
             ? ` ${detallesParaPrompt(detalles)} [TIENE OPCIONES: pregunta cuál y manda "variante" en guardar_cantidad, una acción por cada opción]`
             : "";
-      return `- id="${s.id}" | ${s.name}${categoria}: ${s.description}. Precio: ${formatPrice(input, s.price)}.${duracion}${ref}${opciones}${camino}`;
+      // T-142: el mayor va marcado como reservado: el negocio solo lo da a quien lo pregunta.
+      const mayor = s.preciosMayor?.length
+        ? ` Al mayor: ${s.preciosMayor.map((e) => `desde ${e.desde} und. ${formatPrice(input, e.precio)}`).join(", ")} [SOLO si el cliente pregunta por precio al mayor o por cantidad; se cuentan TODAS las unidades del pedido, de cualquier referencia, y el sistema lo aplica solo al total].`
+        : "";
+      return `- id="${s.id}" | ${s.name}${categoria}: ${s.description}. Precio: ${formatPrice(input, s.price)}.${mayor}${duracion}${ref}${opciones}${camino}`;
     })
     .join("\n");
 }
@@ -144,9 +149,11 @@ function buildCarritoTexto(input: AgentTurnInput): string | null {
   if (!input.lead.items?.length) return null;
   // T-105: con la nota, la IA sabe qué cambios ya están anotados y manda la nota completa al sumar otro.
   const lineas = input.lead.items.map((i) => `${i.cantidad}x ${i.nombre}${i.nota ? ` (${i.nota})` : ""}`).join(", ");
+  // T-142: mismo cálculo que el motor (precio según las unidades de todo el pedido).
+  const unidades = unidadesPedido(input.lead.items);
   const total = input.lead.items.reduce((sum, item) => {
     const service = input.services.find((s) => s.id === item.servicioId);
-    return service ? sum + service.price * item.cantidad : sum;
+    return service ? sum + precioSegunUnidades(service.price, service.preciosMayor ?? [], unidades) * item.cantidad : sum;
   }, 0);
   return `carrito: ${lineas} — Total: ${formatPrice(input, total)}`;
 }

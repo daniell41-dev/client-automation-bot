@@ -9,6 +9,7 @@
 import type { Channel, OutgoingMessage } from "@/core/types";
 import type { ChannelAdapter } from "@/core/channels/channel";
 import type { WhatsAppUsageRepository } from "@/core/storage/whatsapp-usage-repository";
+import { idDeDocumento, olvidarDocumento } from "@/core/channels/whatsapp/media-documento";
 
 export interface WhatsAppChannelOptions {
   phoneNumberId: string;
@@ -47,6 +48,12 @@ export interface WhatsAppChannelOptions {
    * lo entregó, así que esperar el rechazo para reintentar no sirve.
    */
   forzarPlantilla?: boolean;
+  /**
+   * T-159: subir el documento (el catálogo en PDF) a Meta una vez y mandarlo
+   * por id, en vez de que Meta lo baje del link en cada envío. Solo lo
+   * activa el webhook, que es por donde sale el catálogo.
+   */
+  subirDocumentos?: boolean;
 }
 
 export interface SendRequest {
@@ -164,6 +171,8 @@ function usaBotones(message: OutgoingMessage): boolean {
 export function buildSendRequest(
   opts: WhatsAppChannelOptions,
   message: OutgoingMessage,
+  /** T-159: id de Meta del documento ya subido; sin él, va el link. */
+  documentoId?: string,
 ): SendRequest {
   const version = opts.apiVersion ?? "v21.0";
   const url = `https://graph.facebook.com/${version}/${opts.phoneNumberId}/messages`;
@@ -185,7 +194,7 @@ export function buildSendRequest(
           to: message.to,
           type: "document",
           document: {
-            link: message.documento.url,
+            ...(documentoId ? { id: documentoId } : { link: message.documento.url }),
             filename: message.documento.nombreArchivo,
             ...(message.text && { caption: message.text.slice(0, MAX_CUERPO_INTERACTIVO) }),
           },
@@ -273,8 +282,26 @@ export class WhatsAppChannel implements ChannelAdapter {
       await this.medir({ plantillas: 1 });
       return;
     }
-    const { url, init } = buildSendRequest(this.opts, message);
-    const res = await fetchImpl(url, init);
+    const documentoId =
+      message.documento && this.opts.subirDocumentos
+        ? await idDeDocumento({
+            phoneNumberId: this.opts.phoneNumberId,
+            accessToken: this.opts.accessToken,
+            apiVersion: this.opts.apiVersion,
+            fetchImpl,
+            url: message.documento.url,
+            nombreArchivo: message.documento.nombreArchivo,
+          })
+        : null;
+    const { url, init } = buildSendRequest(this.opts, message, documentoId ?? undefined);
+    let res = await fetchImpl(url, init);
+    if (!res.ok && documentoId && message.documento) {
+      // T-159: Meta rechazó el id (venció, o lo borraron): se olvida y se
+      // manda con el link, como antes. El cliente no se queda sin catálogo.
+      olvidarDocumento(this.opts.phoneNumberId, message.documento.url);
+      const conLink = buildSendRequest(this.opts, message);
+      res = await fetchImpl(conLink.url, conLink.init);
+    }
     if (res.ok) {
       await this.medir({ enviados: 1 });
       return;

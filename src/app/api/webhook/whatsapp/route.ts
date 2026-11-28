@@ -206,6 +206,8 @@ export async function processWebhookPayload(payload: unknown): Promise<void> {
             accessToken,
             plantilla: plantillaAviso,
             medidor: { negocio: negocioUso, repo: usoWhatsapp },
+            // T-159: el catálogo en PDF se sube a Meta una vez y se manda por id.
+            subirDocumentos: true,
           })
         : undefined;
 

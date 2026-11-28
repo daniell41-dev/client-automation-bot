@@ -21,6 +21,10 @@ export const serviceSchema = z
     name: z.string().min(1, "El nombre es obligatorio."),
     description: z.string(),
     price: z.number().nonnegative("El precio no puede ser negativo."),
+    // T-142: un precio por escalón de `catalogo.escalonesMayor`.
+    // T-143: `null` = ese escalón sin precio (la dueña llenó el de 12 y no el
+    // de 6): el índice tiene que seguir alineado con `escalonesMayor`.
+    preciosMayor: z.array(z.number().nonnegative("El precio al mayor no puede ser negativo.").nullable()).max(5).optional(),
     // T-21: opcional — una harina no dura nada. La regla de "cuándo SÍ es
     // obligatoria" está en el superRefine de abajo.
     durationMinutes: z.number().positive().optional(),
@@ -113,6 +117,13 @@ const catalogoSchema = z.object({
     .optional(),
   // T-22.2: entero no negativo — 0 es válido (avisar recién cuando se agota).
   stockMinimo: z.number().int().nonnegative().optional(),
+  // T-142: estrictamente crecientes y desde 2 unidades: "desde 1" sería el
+  // detal, y dos escalones iguales dejarían un precio que nunca se cobra.
+  escalonesMayor: z
+    .array(z.number().int().min(2, "Un escalón al mayor empieza desde 2 unidades."))
+    .max(5, "Máximo 5 escalones.")
+    .refine((e) => e.every((n, i) => i === 0 || n > e[i - 1]), "Los escalones van de menor a mayor, sin repetir.")
+    .optional(),
 });
 
 /** El catálogo completo: al menos un producto/servicio (igual regla que `businessConfigSchema`). */

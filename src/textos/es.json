@@ -3,6 +3,10 @@
     "guardando": "Guardando…",
     "guardarCambios": "Guardar cambios",
     "ningunArchivoElegido": "Ninguna elegida",
+    "archivoMuyGrande": "El archivo pesa {pesa} MB y el máximo es {max} MB. {consejo}",
+    "consejoPdfGrande": "Comprímalo con un compresor de PDF en línea o expórtelo con menos calidad de imagen, y vuelva a subirlo.",
+    "consejoImagenGrande": "Tómele una captura más pequeña o comprímala, y vuelva a subirla.",
+    "avisoPdfPesado": "Su catálogo pesa {pesa} MB. Se puede subir, pero a sus clientes les tardará en descargar y les gastará datos. Si lo comprime por debajo de 10 MB, les llega más rápido.",
     "elegirImagen": "Elegir imagen",
     "formulario": {
       "guardando": "Guardando…",
@@ -179,11 +183,13 @@
         "subir": "Subir catálogo",
         "cambiarPdf": "Cambiar PDF",
         "elegirPdf": "Elegir PDF",
-        "avisoPublico": "⚠️ El PDF queda público: cualquiera con el link lo puede abrir. No suba documentos privados, solo su catálogo. Solo PDF, hasta 10 MB.",
+        "avisoPublico": "⚠️ El PDF queda público: cualquiera con el link lo puede abrir. No suba documentos privados, solo su catálogo. Solo PDF, hasta 30 MB (mejor por debajo de 10 MB).",
         "nombreVisible": "Nombre que ve el cliente",
         "nombreEjemplo": "Catálogo Jeans 2026.pdf",
         "enviarAlSaludar": "Enviar el catálogo al saludar",
-        "ayudaApagado": "Apagado, el asistente igual lo manda cuando el cliente pide \"el catálogo\"."
+        "ayudaApagado": "Apagado, el asistente igual lo manda cuando el cliente pide \"el catálogo\".",
+        "subiendo": "Subiendo catálogo…",
+        "errorSubida": "No se pudo subir el PDF. Revise su conexión e intente de nuevo."
       },
       "wompi": {
         "titulo": "Pagos con Wompi",
@@ -216,6 +222,18 @@
         "ayudaInformacion": "Con esto el asistente responde preguntas que no están en el catálogo (medios de pago, horarios especiales, etc.).",
         "cambiosProductos": "Aceptar cambios en los productos",
         "ayudaCambiosProductos": "El cliente puede pedir “sin arroz” o “sin salsa”: el asistente lo anota en el pedido y usted lo ve en el aviso y en el panel. No cambia el precio."
+      },
+      "preciosMayor": {
+        "titulo": "Precios al mayor",
+        "subtitulo": "Cobre menos por unidad cuando el pedido es grande. Se cuentan todas las unidades del pedido, aunque sean de referencias distintas. El asistente solo dice estos precios a quien pregunte por el precio al mayor.",
+        "interruptor": "Vender al mayor por cantidad",
+        "activar": "Vender al mayor",
+        "desde": "Desde",
+        "unidades": "unidades",
+        "agregar": "+ Agregar escalón",
+        "quitarUltimo": "Quitar el último",
+        "ayuda": "El precio de cada producto en cada escalón se pone en el Catálogo. Un producto sin precio al mayor se cobra siempre al detal. Se guarda con el botón de abajo.",
+        "errorOrden": "Los escalones van de menor a mayor, sin repetir, y desde 2 unidades."
       }
     },
     "inicio": {
@@ -447,6 +465,12 @@
       "vistaPrevia": {
         "verMasOpciones": "Ver más opciones",
         "hablarConAlguien": "Hablar con alguien"
+      },
+      "preciosMayor": {
+        "titulo": "Precios al mayor",
+        "desdeUnidades": "Desde {cantidad} unidades",
+        "alDetal": "Al detal: {precio}",
+        "ayuda": "Vacío = ese escalón se cobra al detal. Los escalones se cambian en Configuración."
       }
     },
     "importar": {
@@ -1540,7 +1564,7 @@
       "laImagenPesaMas": "La imagen pesa más de 2 MB. Pruebe con una captura más pequeña.",
       "noSePudoSubir": "No se pudo subir el QR: {message}",
       "elCatalogoTieneQue": "El catálogo tiene que ser un archivo PDF.",
-      "elPdfPesaMas": "El PDF pesa más de 10 MB. Pruebe exportándolo con menos calidad de imagen.",
+      "elPdfPesaMas": "El PDF pesa más de 30 MB. Comprímalo o expórtelo con menos calidad de imagen, y vuelva a subirlo.",
       "elijaElPdfDel": "Elija el PDF del catálogo.",
       "catalogoPdf": "Catálogo.pdf",
       "noSePudoSubir2": "No se pudo subir el catálogo: {message}",

@@ -98,6 +98,12 @@ export interface Service {
   /** Precio en la moneda de la config. */
   price: number;
   /**
+   * T-142: precio unitario al mayor, uno por cada escalón de
+   * `catalogo.escalonesMayor` (mismo orden). Sin declarar = siempre `price`.
+   * Ver `engine/precios-mayor.ts`.
+   */
+  preciosMayor?: (number | null)[];
+  /**
    * Duración en minutos. Opcional desde T-21: una harina no dura nada. Solo
    * tiene sentido (y es obligatoria) en los ítems de modo "cita", que son los
    * únicos que ocupan un tramo de agenda y crean un evento de calendario.
@@ -175,6 +181,12 @@ export interface CatalogoConfig {
    * default razonable (ver `DEFAULT_STOCK_MINIMO` en `handle.ts`).
    */
   stockMinimo?: number;
+  /**
+   * T-142: desde cuántas unidades del pedido (sumando todas las referencias)
+   * se cobra al mayor, p. ej. `[6, 12]`. Iguales para todo el catálogo; cada
+   * producto pone su precio de cada escalón en `Service.preciosMayor`.
+   */
+  escalonesMayor?: number[];
 }
 
 /** Una regla rápida del bot: si el mensaje contiene una keyword, responde exacto. */

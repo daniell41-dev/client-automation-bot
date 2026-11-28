@@ -11,6 +11,13 @@
  */
 
 import { revalidatePath } from "next/cache";
+// T-157: los mismos topes que revisa el navegador antes de mandar el archivo (y que los buckets).
+import {
+  MAX_CATALOGO_PDF_BYTES,
+  MAX_QR_BYTES,
+  rutaCatalogoValida,
+  totalDeContentRange,
+} from "@/lib/archivo-subida";
 import { createUserClient, getUserRole } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { errorLlaveWompi, type CampoWompi } from "@/core/payments/wompi-llaves";
@@ -434,7 +441,6 @@ export async function actualizarWompi(
 
 const BUCKET_QR = "pagos-qr";
 const TIPOS_QR: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
-const MAX_QR_BYTES = 2 * 1024 * 1024; // mismo tope que el bucket (migración 0022)
 
 /** Ruta dentro del bucket a partir de la URL pública, para borrar el QR anterior. */
 function rutaQr(url: string | undefined): string | null {
@@ -519,7 +525,6 @@ export async function quitarQrPago(_prev: ActionState, formData: FormData): Prom
 // ── T-121: catálogo en PDF ───────────────────────────────────────────────────
 
 const BUCKET_CATALOGOS = "catalogos";
-const MAX_CATALOGO_BYTES = 10 * 1024 * 1024; // mismo tope que el bucket (migración 0031)
 
 /** Ruta dentro del bucket a partir de la URL pública, para borrar el PDF anterior. */
 function rutaCatalogo(url: string | undefined): string | null {
@@ -529,13 +534,51 @@ function rutaCatalogo(url: string | undefined): string | null {
 }
 
 /**
- * El navegador manda el `type` según la extensión: un .exe renombrado a .pdf
- * pasaría. Mirar los primeros bytes ("%PDF-") es barato y evita que el bucket
- * público sirva otra cosa con el nombre del negocio encima.
+ * T-158: permiso firmado para que el navegador suba el PDF DIRECTO al bucket.
+ * El archivo ya no pasa por este servidor: así no choca con el límite de las
+ * Server Actions (un catálogo de 24 MB rompía la pantalla) ni ocupa la
+ * memoria del VPS. El permiso sirve para UNA ruta de este negocio; lo que
+ * llegue ahí se revisa de nuevo en `guardarCatalogoPdf` antes de usarlo.
  */
-async function esPdf(archivo: File): Promise<boolean> {
-  const cabecera = new Uint8Array(await archivo.slice(0, 5).arrayBuffer());
-  return String.fromCharCode(...cabecera) === "%PDF-";
+export async function prepararSubidaCatalogo(
+  slug: string,
+  bytes: number,
+): Promise<{ ruta: string; token: string } | { error: string }> {
+  const me = await getUserRole();
+  if (!me) return { error: tt.noAutorizado };
+  if (!Number.isFinite(bytes) || bytes <= 0) return { error: tt.elijaElPdfDel };
+  if (bytes > MAX_CATALOGO_PDF_BYTES) return { error: tt.elPdfPesaMas };
+
+  // Con el cliente de la dueña: RLS solo le deja ver SUS negocios.
+  const supabase = await createUserClient();
+  const { data: negocio } = await supabase.from("negocios").select("id").eq("slug", slug).maybeSingle();
+  if (!negocio) return { error: tt.negocioNoEncontradoO };
+
+  const admin = createAdminClient();
+  if (!admin) return { error: tt.faltaConfigurarSupabaseEn };
+  // Nombre nuevo en cada subida: WhatsApp cachea por URL, y con el mismo
+  // nombre el cliente podría recibir el catálogo viejo.
+  const ruta = `${negocio.id as string}/catalogo-${Date.now()}.pdf`;
+  const { data, error } = await admin.storage.from(BUCKET_CATALOGOS).createSignedUploadUrl(ruta);
+  if (error || !data) return { error: formato(tt.noSePudoSubir2, { message: error?.message ?? "" }) };
+  return { ruta, token: data.token };
+}
+
+/**
+ * T-158: lo que el navegador subió, ¿es un PDF dentro del tope? Se pide solo
+ * el principio del archivo (5 bytes): alcanza para ver "%PDF-" y el
+ * `Content-Range` trae el tamaño total, sin bajar 24 MB al servidor.
+ */
+async function revisarPdfSubido(url: string): Promise<boolean> {
+  try {
+    const res = await fetch(url, { headers: { Range: "bytes=0-4" }, cache: "no-store" });
+    if (!res.ok) return false;
+    const cabecera = new Uint8Array(await res.arrayBuffer()).slice(0, 5);
+    const total = totalDeContentRange(res.headers.get("content-range")) ?? Number(res.headers.get("content-length"));
+    return String.fromCharCode(...cabecera) === "%PDF-" && total > 0 && total <= MAX_CATALOGO_PDF_BYTES;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -550,28 +593,24 @@ export async function guardarCatalogoPdf(_prev: ActionState, formData: FormData)
   const slug = String(formData.get("slug") ?? "");
   if (!slug) return { error: tt.faltaElNegocio };
   const enviarAlSaludar = formData.get("enviarAlSaludar") === "on";
-  const archivo = formData.get("catalogo");
-  const hayArchivo = archivo instanceof File && archivo.size > 0;
-  if (hayArchivo) {
-    if (archivo.type !== "application/pdf" || !(await esPdf(archivo))) {
-      return { error: tt.elCatalogoTieneQue };
-    }
-    if (archivo.size > MAX_CATALOGO_BYTES) {
-      return { error: tt.elPdfPesaMas };
-    }
-  }
+  // T-158: el PDF ya lo subió el navegador (ver `prepararSubidaCatalogo`);
+  // aquí llega solo la ruta, junto con el nombre original del archivo.
+  const rutaSubida = String(formData.get("rutaSubida") ?? "").trim();
+  const nombreSubido = String(formData.get("nombreSubido") ?? "").trim();
+  const hayArchivo = rutaSubida !== "";
 
   const supabase = await createUserClient();
   const { data: negocio } = await supabase.from("negocios").select("id, config").eq("slug", slug).maybeSingle();
   const actual = parseBusinessConfig(negocio?.config);
   if (!negocio || !actual) return { error: tt.negocioNoEncontradoO };
   if (!hayArchivo && !actual.catalogoPdf) return { error: tt.elijaElPdfDel };
+  if (hayArchivo && !rutaCatalogoValida(rutaSubida, negocio.id as string)) return { error: tt.elCatalogoTieneQue };
 
   // El nombre lo ve el cliente en el chat: si la dueña no escribió uno, se
   // usa el del archivo que subió (o el que ya tenía).
   const nombreArchivo =
     String(formData.get("nombreArchivo") ?? "").trim() ||
-    (hayArchivo ? archivo.name : actual.catalogoPdf?.nombreArchivo) ||
+    (hayArchivo ? nombreSubido : actual.catalogoPdf?.nombreArchivo) ||
     tt.catalogoPdf;
 
   const admin = createAdminClient();
@@ -579,14 +618,14 @@ export async function guardarCatalogoPdf(_prev: ActionState, formData: FormData)
 
   let url = actual.catalogoPdf?.url;
   if (hayArchivo) {
-    // Nombre nuevo en cada subida: WhatsApp cachea por URL, y con el mismo
-    // nombre el cliente podría recibir el catálogo viejo.
-    const ruta = `${negocio.id as string}/catalogo-${Date.now()}.pdf`;
-    const { error } = await admin.storage
-      .from(BUCKET_CATALOGOS)
-      .upload(ruta, archivo, { contentType: "application/pdf", upsert: false });
-    if (error) return { error: formato(tt.noSePudoSubir2, { message: error.message }) };
-    url = admin.storage.from(BUCKET_CATALOGOS).getPublicUrl(ruta).data.publicUrl;
+    url = admin.storage.from(BUCKET_CATALOGOS).getPublicUrl(rutaSubida).data.publicUrl;
+    // El bucket ya solo acepta "application/pdf" y hasta 30 MB, pero ese
+    // tipo lo declara el navegador: se mira el contenido de verdad. Si no es
+    // un PDF, se borra para que el bucket público no sirva otra cosa.
+    if (!(await revisarPdfSubido(url))) {
+      await admin.storage.from(BUCKET_CATALOGOS).remove([rutaSubida]);
+      return { error: tt.elCatalogoTieneQue };
+    }
   }
 
   const config = parseBusinessConfig({ ...actual, catalogoPdf: { url, nombreArchivo, enviarAlSaludar } });

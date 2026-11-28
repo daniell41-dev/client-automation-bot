@@ -58,12 +58,12 @@ describe("totalCarrito", () => {
       { serviceId: "harina", cantidad: 2 },
       { serviceId: "aceite", cantidad: 1 },
     ];
-    expect(totalCarrito(items, services)).toBe(2 * 5000 + 1 * 12000);
+    expect(totalCarrito(items, services, config)).toBe(2 * 5000 + 1 * 12000);
   });
 
   it("ignora una línea cuyo Service ya no existe en el catálogo", () => {
     const items: CartItem[] = [{ serviceId: "no-existe", cantidad: 5 }];
-    expect(totalCarrito(items, services)).toBe(0);
+    expect(totalCarrito(items, services, config)).toBe(0);
   });
 });
 

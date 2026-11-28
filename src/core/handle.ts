@@ -67,6 +67,7 @@ import { formatoPrecio } from "@/core/moneda";
 import { productosDeImagen, type ResultadoImagen } from "@/core/catalogo/por-imagen";
 import { listaDeProductos } from "@/core/catalogo/lista";
 import { detallesDe } from "@/core/engine/detalles";
+import { precioUnitario, preguntaPorMayor, respuestaPreciosMayor, unidadesPedido, vendeAlMayor } from "@/core/engine/precios-mayor";
 
 /**
  * Lo mínimo que necesita `handleIncoming` para avisarle a la dueña por
@@ -268,6 +269,8 @@ async function crearPedidoDelCarrito(
   stockReservado: boolean,
 ): Promise<Pedido | undefined> {
   if (!pedidos || !lead.items?.length) return undefined;
+  // T-142: el precio guardado es el que se cobró (al mayor si el pedido llegó al escalón).
+  const unidades = unidadesPedido(lead.items);
   const items = lead.items.flatMap((item) => {
     const service = config.services.find((s) => s.id === item.serviceId);
     return service
@@ -276,7 +279,7 @@ async function crearPedidoDelCarrito(
             serviceId: item.serviceId,
             nombre: nombreItem(service, item.variante),
             cantidad: item.cantidad,
-            precioUnitario: service.price,
+            precioUnitario: precioUnitario(service, config, unidades),
             ...(item.variante !== undefined && { variante: item.variante }),
             ...(item.nota !== undefined && { nota: item.nota }),
           },
@@ -688,6 +691,25 @@ export async function handleIncoming(
   // Para canales sin persona propia (ej. "mock"), se usa la de whatsapp como fallback.
   const persona = config.personas?.[message.channel] ?? config.personas?.whatsapp;
   const modoAgente = config.ai?.enabled !== false && (config.ai?.modo ?? "agente") === "agente";
+
+  // T-142: "¿y al por mayor?" en el modo guiado. El motor no tiene un paso
+  // para eso, y los precios al mayor solo se dan a quien los pide; con IA,
+  // el agente los tiene en el prompt y contesta en contexto. No toca el
+  // estado del lead: si estaba armando un pedido, sigue donde iba.
+  if (!modoAgente && message.text && preguntaPorMayor(message.text) && vendeAlMayor(config)) {
+    const lead = existing ?? createLead(message, now);
+    lead.lastInboundAt = message.timestamp;
+    lead.updatedAt = now.toISOString();
+    await repo.save(lead);
+    const respuesta = respuestaPreciosMayor(config, (precio) => formatPrice(config, precio));
+    if (sessionRepo) {
+      const sesion = await getOrCreateSession(sessionRepo, message, false);
+      sesion.history.push({ role: "user", text: message.text, timestamp: message.timestamp });
+      sesion.history.push({ role: "assistant", text: respuesta, timestamp: now.toISOString() });
+      await sessionRepo.save(sesion);
+    }
+    return { messages: [{ to: message.from, text: respuesta }], modo: "guiado" };
+  }
 
   let result: ReturnType<typeof respond> | null = null;
   let usedAgent = false;
