@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Arreglos
+- **Una foto ya no deja al cliente sin respuesta (T-160).** En la prueba con el catálogo de jeans, la IA leyó la marca de la etiqueta ("Carus"); como 113 de los 116 productos la nombran, la respuesta listaba 113 jeans, pasaba el máximo de 4.096 caracteres de WhatsApp y Meta la rechazaba entera: el cliente no recibía nada. Ahora una coincidencia que abarca casi todo el catálogo no cuenta y se ofrecen hasta 5 parecidos. Además, cualquier mensaje de más de 4.096 caracteres se manda en varias partes en vez de perderse.
+
 ## [1.13.0] — 2026-11-28
 
 ### Nuevo
