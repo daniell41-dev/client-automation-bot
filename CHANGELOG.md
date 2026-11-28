@@ -6,6 +6,8 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.14.1] — 2026-11-28
+
 ### Arreglos
 - **La respuesta a una foto dice qué referencia leyó (T-161).** Si la foto trae una referencia que no es del catálogo (en la prueba, "REF:0134" de un PDF de otra colección), el asistente respondía "No alcanzo a ver la referencia", con la referencia bien visible. Ahora dice "Veo la referencia 0134 en la imagen, pero no la encuentro en nuestro catálogo" y ofrece lo más parecido, o pide confirmar la referencia.
 
