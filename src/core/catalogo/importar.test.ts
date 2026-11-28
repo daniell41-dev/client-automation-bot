@@ -11,7 +11,9 @@ import {
   combinarCatalogo,
   detectarFormato,
   leerPrecio,
+  encabezadosPlantilla,
   leerProductos,
+  mapeoDeFormato,
   sugerirMapeo,
 } from "@/core/catalogo/importar";
 import type { Service } from "@/core/types";
@@ -184,5 +186,79 @@ describe("combinarCatalogo", () => {
     const conChoque: Service[] = [{ id: "ref-x102", name: "Otro", description: "", price: 1 }];
     const { catalogo } = combinarCatalogo(conChoque, [importados[1]]);
     expect(catalogo.map((s) => s.id)).toEqual(["ref-x102", "ref-x102-2"]);
+  });
+});
+
+describe("precios al mayor en la importación (T-144)", () => {
+  const escalones = [6, 12];
+
+  it("la plantilla del negocio trae una columna por escalón, después de Precio", () => {
+    expect(encabezadosPlantilla(escalones).slice(0, 5)).toEqual([
+      "Referencia",
+      "Nombre",
+      "Precio",
+      "Precio desde 6",
+      "Precio desde 12",
+    ]);
+    expect(encabezadosPlantilla()).not.toContain("Precio desde 6");
+  });
+
+  const csv = [
+    "Referencia;Nombre;Precio;Precio desde 6;Precio desde 12",
+    "B1;Jean clásico;35.000;30.000;27.000",
+    "B2;Jean bota;40000;;31000",
+    "B3;Correa;15000;;",
+    "B4;Gorra;12000;a convenir;10000",
+  ].join("\n");
+  const { encabezados, filas } = parsearCsv(csv);
+  const mapeo = mapeoDeFormato(detectarFormato(encabezados), encabezados, escalones);
+  const r = leerProductos(encabezados, filas, { ...MAPEO_AURELA, ...mapeo });
+  const de = (ref: string) => r.productos.find((p) => p.referencia === ref);
+
+  it("reconoce las columnas por escalón y lee cada precio en su lugar", () => {
+    expect(mapeo.preciosMayor).toEqual(["Precio desde 6", "Precio desde 12"]);
+    expect(de("B1")?.preciosMayor).toEqual([30000, 27000]);
+  });
+
+  it("una celda vacía deja ese escalón al detal sin correr el siguiente", () => {
+    expect(de("B2")?.preciosMayor).toEqual([null, 31000]);
+  });
+
+  it("sin ningún precio al mayor, el producto no lleva el campo", () => {
+    expect(de("B3")).not.toHaveProperty("preciosMayor");
+  });
+
+  it("un precio al mayor que no es número avisa y queda al detal", () => {
+    expect(de("B4")?.preciosMayor).toEqual([null, 10000]);
+    expect(r.avisos.some((a) => a.mensaje.includes("a convenir"))).toBe(true);
+  });
+
+  it("reconoce los encabezados que se escriben a mano", () => {
+    expect(mapeoDeFormato("otro", ["Ref", "Producto", "Precio", "Precio 6", "Mayor 12"], escalones).preciosMayor).toEqual([
+      "Precio 6",
+      "Mayor 12",
+    ]);
+  });
+
+  it("sin columnas de mayor (o sin escalones), el mapeo no las menciona", () => {
+    expect(mapeoDeFormato("aurela", ["Referencia", "Nombre", "Precio"], escalones)).not.toHaveProperty("preciosMayor");
+    expect(mapeoDeFormato("aurela", encabezados, [])).not.toHaveProperty("preciosMayor");
+  });
+
+  const actual: Service[] = [
+    { id: "jean", name: "Jean", description: "", price: 35000, referencia: "B1", preciosMayor: [30000, 27000] },
+  ];
+
+  it("subir la lista sin columnas de mayor NO borra los precios al mayor cargados", () => {
+    const sinMayor: Service[] = [{ id: "ref-b1", name: "Jean", description: "", price: 36000, referencia: "B1" }];
+    const { catalogo } = combinarCatalogo(actual, sinMayor);
+    expect(catalogo[0]).toMatchObject({ price: 36000, preciosMayor: [30000, 27000] });
+  });
+
+  it("con columnas de mayor, el archivo manda (y vacías las quita)", () => {
+    const nuevos: Service[] = [{ ...actual[0], preciosMayor: [29000, 26000] }];
+    expect(combinarCatalogo(actual, nuevos, { conPreciosMayor: true }).catalogo[0].preciosMayor).toEqual([29000, 26000]);
+    const vacios: Service[] = [{ id: "ref-b1", name: "Jean", description: "", price: 35000, referencia: "B1" }];
+    expect(combinarCatalogo(actual, vacios, { conPreciosMayor: true }).catalogo[0]).not.toHaveProperty("preciosMayor");
   });
 });
