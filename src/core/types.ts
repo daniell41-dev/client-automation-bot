@@ -267,6 +267,11 @@ export interface CuentaPago {
   titular?: string;
   /** Cédula o NIT del titular; algunos bancos lo piden para inscribir la cuenta. */
   documento?: string;
+  /**
+   * T-164: qué moneda recibe esta cuenta (Banesco → VES, Binance → USDT). Sin
+   * declarar = la moneda principal del negocio.
+   */
+  moneda?: string;
 }
 
 /**
@@ -716,6 +721,12 @@ export interface Lead {
    * dueña). La dueña lo reactiva antes desde Conversaciones.
    */
   atencionHumanaDesde?: string;
+  /**
+   * T-164: en qué moneda paga el pedido en curso (solo en negocios con varias
+   * monedas). `null` = se borró al terminar el pedido: así el siguiente
+   * vuelve a preguntar (ver el adaptador de Supabase).
+   */
+  monedaPago?: string | null;
   notes?: string;
   /**
    * T-120: el primer anuncio/publicación por el que llegó. No lo borra el

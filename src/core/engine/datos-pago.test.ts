@@ -103,3 +103,26 @@ describe("cuentasDeConfig (T-45)", () => {
     expect(cuentasDeConfig(undefined)).toEqual([]);
   });
 });
+
+describe("textoCuentasPago con moneda (T-164)", () => {
+  const pagos = {
+    cuentas: [
+      { entidad: "Banesco", tipo: "corriente" as const, numero: "0134 0000 88888 9991234" },
+      { entidad: "Binance", tipo: "billetera" as const, numero: "pagos@ejemplo.com", moneda: "USDT" },
+      { entidad: "Zelle", tipo: "billetera" as const, numero: "zelle@ejemplo.com", moneda: "USD" },
+    ],
+  };
+
+  it("solo las cuentas que reciben la moneda elegida (sin moneda = la principal)", () => {
+    const usdt = textoCuentasPago(pagos, { moneda: "USDT", principal: "VES" });
+    expect(usdt).toContain("Binance");
+    expect(usdt).not.toContain("Banesco");
+    const bs = textoCuentasPago(pagos, { moneda: "VES", principal: "VES" });
+    expect(bs).toContain("Banesco");
+    expect(bs).not.toContain("Zelle");
+  });
+
+  it("si ninguna cuenta recibe esa moneda, van todas (el cliente siempre tiene dónde pagar)", () => {
+    expect(textoCuentasPago(pagos, { moneda: "COP", principal: "VES" })).toContain("Banesco");
+  });
+});

@@ -214,6 +214,8 @@ const pagosSchema = z.object({
         numero: z.string().trim().min(1).max(60),
         titular: z.string().max(80).optional(),
         documento: z.string().max(30).optional(),
+        // T-164: la moneda que recibe la cuenta (sin declarar = la principal).
+        moneda: z.enum(MONEDAS_EXTRA).optional(),
       }),
     )
     .max(6)

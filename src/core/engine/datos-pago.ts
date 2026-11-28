@@ -52,8 +52,18 @@ function textoCuenta(cuenta: CuentaPago): string {
  * por bloque; sin ellas, el formato viejo de `datosPago` (un solo Nequi), así
  * los negocios configurados antes de T-45 siguen funcionando sin tocarlos.
  */
-export function textoCuentasPago(pagos: PagosConfig | undefined): string {
-  const cuentas = (pagos?.cuentas ?? []).filter((c) => c.numero.trim());
+export function textoCuentasPago(
+  pagos: PagosConfig | undefined,
+  /**
+   * T-164: solo las cuentas que reciben la moneda en que paga el cliente (una
+   * cuenta sin moneda recibe la principal). Si ninguna la recibe, van todas:
+   * mejor que el cliente vea todas las cuentas a que no tenga dónde pagar.
+   */
+  filtro?: { moneda: string; principal: string },
+): string {
+  const todas = (pagos?.cuentas ?? []).filter((c) => c.numero.trim());
+  const deLaMoneda = filtro ? todas.filter((c) => (c.moneda ?? filtro.principal) === filtro.moneda) : todas;
+  const cuentas = deLaMoneda.length > 0 ? deLaMoneda : todas;
   if (cuentas.length > 0) return cuentas.map(textoCuenta).join("\n\n");
   return textoDatosPago(pagos?.datosPago);
 }

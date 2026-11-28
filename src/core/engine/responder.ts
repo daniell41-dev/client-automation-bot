@@ -558,6 +558,7 @@ export function respond(
       // T-21: "pedir de nuevo" es un PEDIDO NUEVO, no un agregado al que ya
       // se entregó — el carrito viejo no debe colarse en este.
       lead.items = undefined;
+      if (lead.monedaPago) lead.monedaPago = null; // T-164: pedido nuevo, se vuelve a preguntar
       const info = render(config.messages.serviceInfo, serviceVars(nuevoServicio, config));
       const next = nextAfterName();
       reply(joinParts(info, next.text), next.options);

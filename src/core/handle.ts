@@ -68,6 +68,7 @@ import { productosDeImagen, type ResultadoImagen } from "@/core/catalogo/por-ima
 import { listaDeProductos } from "@/core/catalogo/lista";
 import { detallesDe } from "@/core/engine/detalles";
 import { precioUnitario, preguntaPorMayor, respuestaPreciosMayor, unidadesPedido, vendeAlMayor } from "@/core/engine/precios-mayor";
+import { configDePago } from "@/core/engine/moneda-pago";
 
 /**
  * Lo mínimo que necesita `handleIncoming` para avisarle a la dueña por
@@ -288,6 +289,9 @@ async function crearPedidoDelCarrito(
   stockReservado: boolean,
 ): Promise<Pedido | undefined> {
   if (!pedidos || !lead.items?.length) return undefined;
+  // T-164: el pedido queda en la moneda que eligió el cliente, con los precios
+  // de la dueña en esa moneda (total, precios por línea y `moneda`).
+  config = configDePago(config, lead.monedaPago);
   // T-142: el precio guardado es el que se cobró (al mayor si el pedido llegó al escalón).
   const unidades = unidadesPedido(lead.items);
   const items = lead.items.flatMap((item) => {
@@ -451,7 +455,8 @@ async function handlePaymentReceiptMessage(
   // comprobantes anteriores (pagó una parte y la dueña le pidió el resto).
   // Su total es la copia congelada al confirmar: manda sobre el carrito.
   const abierto = pedidos ? await pedidos.abiertoDeLead(lead.id).catch(() => null) : null;
-  const total = abierto?.total ?? totalPedido(lead.items ?? [], config.services, config, lead.entrega);
+  const enMoneda = configDePago(config, lead.monedaPago);
+  const total = abierto?.total ?? totalPedido(lead.items ?? [], enMoneda.services, enMoneda, lead.entrega);
   const pagadoAntes = abierto?.montoPagado ?? 0;
 
   let señales: Señal[] = [];
@@ -931,8 +936,10 @@ export async function handleIncoming(
           // T-24.4: reemplaza el disparador de SÍ/NO plano — no se avisa a la
           // dueña todavía, se le pide el comprobante al cliente. Recién cuando
           // llega la foto (`handlePaymentReceiptMessage`) se le avisa a ella.
-          const resumenPedido = resumenCarrito(lead.items!, config.services, config, lead.entrega);
-          const datosPago = textoCuentasPago(config.pagos);
+          // T-164: total en la moneda elegida y solo las cuentas que reciben esa moneda.
+          const enMoneda = configDePago(config, lead.monedaPago);
+          const resumenPedido = resumenCarrito(lead.items!, enMoneda.services, enMoneda, lead.entrega);
+          const datosPago = textoCuentasPago(config.pagos, { moneda: enMoneda.currency, principal: config.currency });
           const plantillaPedir =
             config.messages.pedirComprobante ??
             (datosPago ? DEFAULT_PEDIR_COMPROBANTE_CON_DATOS : DEFAULT_PEDIR_COMPROBANTE);
@@ -1154,6 +1161,8 @@ async function notifyOwner(
     faltante?: number;
   } = {},
 ): Promise<void> {
+  // T-164: el aviso muestra el pedido en la moneda en que lo va a pagar el cliente.
+  config = configDePago(config, lead.monedaPago);
   const pideResto = Boolean(opciones.pidiendoAprobacion && opciones.pedido && (opciones.faltante ?? 0) > 0);
   const service = config.services.find((s) => s.id === lead.serviceId);
   // T-21: un carrito (varios productos posibles) se resume aparte — no tiene
@@ -1456,7 +1465,8 @@ export async function handleOwnerApproval(
   }
 
   // 3. Aplicar la decisión al lead, al pedido y al comprobante.
-  const resumen = resumenCarrito(lead.items ?? [], config.services, config, lead.entrega);
+  const enMonedaDecision = configDePago(config, lead.monedaPago);
+  const resumen = resumenCarrito(lead.items ?? [], enMonedaDecision.services, enMonedaDecision, lead.entrega);
   const nombreVars = { nombre: lead.name ?? "" };
   const etiqueta = etiquetaPedido(lead, pedido ?? undefined);
 
@@ -1500,6 +1510,7 @@ export async function handleOwnerApproval(
   lead.items = undefined;
   lead.entrega = undefined;
   lead.direccion = undefined;
+  if (lead.monedaPago) lead.monedaPago = null; // T-164
   await repo.save(lead);
   await cerrarDecisionDelPedido(pedidos, comprobantes, pedido, "rechazado");
   return respuestasRechazo(message, config, pedido, lead.contact, etiqueta, nombreVars, pedidos);
@@ -1705,10 +1716,11 @@ async function decidirSoloElPedido(
   const etiqueta = `pedido #${pedido.numero} de ${pedido.cliente ?? lead.name ?? pedido.contacto}`;
   if (decision === "aceptado") {
     const codigo = await cerrarDecisionDelPedido(pedidos, comprobantes, pedido, "aprobado");
+    const enMonedaPedido = configDePago(config, pedido.moneda);
     const resumen = resumenCarrito(
       pedido.items.map((i) => ({ serviceId: i.serviceId, cantidad: i.cantidad })),
-      config.services,
-      config,
+      enMonedaPedido.services,
+      enMonedaPedido,
       pedido.modalidad,
     );
     return {

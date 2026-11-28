@@ -60,6 +60,10 @@ export function toRow(lead: Lead, negocioId: string | undefined): LeadRow {
     // nunca se manda null: si la dueña reactiva el asistente mientras llega
     // un mensaje, este guardado no debe volver a pausarlo ni despausarlo.
     ...(lead.atencionHumanaDesde && { atencion_humana_desde: lead.atencionHumanaDesde }),
+    // T-164 (migración 0035): se manda solo si el lead la tocó. `null` borra
+    // la moneda del pedido anterior; un lead que nunca eligió no manda el
+    // campo, así un deploy antes de la migración no rompe a los demás negocios.
+    ...(lead.monedaPago !== undefined && { moneda_pago: lead.monedaPago }),
   };
 }
 
@@ -89,6 +93,7 @@ export function fromRow(row: LeadRow): Lead {
     origen: leerOrigen(row.origen),
     ...(row.no_contactar && { noContactar: true }),
     ...(row.atencion_humana_desde && { atencionHumanaDesde: row.atencion_humana_desde }),
+    ...(row.moneda_pago && { monedaPago: row.moneda_pago }),
   };
 }
 
