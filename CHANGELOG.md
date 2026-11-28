@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Nuevo
+- **El cliente elige en qué moneda paga (T-164).** En un negocio que acepta varias monedas, cuando el pedido está listo el asistente pregunta "¿En qué moneda va a pagar?" con el total en cada una (Bs. 3.850 · US$ 10 · 10 USDT) y botones. Desde ahí el resumen, el pedido registrado, el aviso a la dueña y la revisión del comprobante usan los precios que la dueña puso en esa moneda, y al cliente le llegan solo las cuentas que la reciben (cada cuenta tiene ahora el campo "Moneda que recibe" en Configuración). Solo se ofrecen las monedas en que todos los productos del carrito tienen precio; a domicilio con costo, solo la principal. Requiere la migración `0035_moneda_pago.sql`.
+
 ## [1.15.0] — 2026-11-28
 
 ### Nuevo

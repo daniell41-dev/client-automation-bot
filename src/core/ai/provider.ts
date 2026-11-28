@@ -97,6 +97,8 @@ export interface AgentLeadState {
    * de antes del PR5 que arman este objeto a mano.
    */
   esperandoAprobacion?: boolean;
+  /** T-164: la moneda en que va a pagar y el total ya calculado en ella (si eligió una que no es la principal). */
+  pago?: { moneda: string; total: string };
   /** Cuántas veces seguidas se salió del tema en esta conversación. */
   offTopicCount: number;
   /**

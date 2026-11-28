@@ -42,6 +42,8 @@ export interface LeadRow {
   no_contactar?: boolean | null;
   /** T-155 (migración 0033). */
   atencion_humana_desde?: string | null;
+  /** T-164 (migración 0035). */
+  moneda_pago?: string | null;
   /**
    * FK de conveniencia a `negocios.id` (T-08): `business_slug` sigue siendo
    * lo que usan el motor y las políticas de RLS. `null`/ausente cuando el
