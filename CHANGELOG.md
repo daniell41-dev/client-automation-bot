@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Nuevo
+- **Precios al mayor en la carga masiva (T-144).** La plantilla trae una columna "Precio desde N" por escalón del negocio; en archivos propios se reconocen "Precio 6", "Mayor 12"… y se pueden emparejar a mano. La vista previa muestra los precios al mayor. Si el archivo no trae esas columnas, los precios al mayor ya cargados no se tocan.
+
 ## [1.13.1] — 2026-11-28
 
 ### Arreglos
