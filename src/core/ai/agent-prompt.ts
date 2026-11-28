@@ -45,7 +45,12 @@ function buildCatalogBlock(input: AgentTurnInput): string {
       const mayor = s.preciosMayor?.length
         ? ` Al mayor: ${s.preciosMayor.map((e) => `desde ${e.desde} und. ${formatPrice(input, e.precio)}`).join(", ")} [SOLO si el cliente pregunta por precio al mayor o por cantidad; se cuentan TODAS las unidades del pedido, de cualquier referencia, y el sistema lo aplica solo al total].`
         : "";
-      return `- id="${s.id}" | ${s.name}${categoria}: ${s.description}. Precio: ${formatPrice(input, s.price)}.${mayor}${duracion}${ref}${opciones}${camino}`;
+      // T-163: los precios en otras monedas los puso la dueña; la IA los dice
+      // tal cual y NUNCA calcula una conversión.
+      const otros = s.otrosPrecios?.length
+        ? ` También: ${s.otrosPrecios.map((o) => formatoPrecio(o.precio, o.moneda, input.locale)).join(" · ")} [precios puestos por el negocio; nunca conviertas entre monedas].`
+        : "";
+      return `- id="${s.id}" | ${s.name}${categoria}: ${s.description}. Precio: ${formatPrice(input, s.price)}.${otros}${mayor}${duracion}${ref}${opciones}${camino}`;
     })
     .join("\n");
 }

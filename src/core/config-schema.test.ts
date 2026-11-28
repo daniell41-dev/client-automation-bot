@@ -402,3 +402,16 @@ describe("serviceSchema — detalles (T-123)", () => {
     ).toBe(false);
   });
 });
+
+describe("T-163: precios en otras monedas", () => {
+  const base = { id: "n", name: "Netflix", description: "", price: 3850 };
+
+  it("acepta precios por moneda conocida, positivos y con decimales", () => {
+    expect(serviceSchema.safeParse({ ...base, preciosMoneda: { USD: 10, USDT: 10.5 } }).success).toBe(true);
+  });
+
+  it("rechaza monedas inventadas y precios en cero o negativos", () => {
+    expect(serviceSchema.safeParse({ ...base, preciosMoneda: { EUR: 10 } }).success).toBe(false);
+    expect(serviceSchema.safeParse({ ...base, preciosMoneda: { USD: 0 } }).success).toBe(false);
+  });
+});

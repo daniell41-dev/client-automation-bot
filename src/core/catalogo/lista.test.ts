@@ -84,3 +84,20 @@ describe("lineaCategorias", () => {
     expect(categoriasNombradas("Tenemos skinny y SHORT", [{ nombre: "Skinny" }, { nombre: "Short" }, { nombre: "Bota" }])).toBe(2);
   });
 });
+
+describe("listaDeProductos con otras monedas (T-163)", () => {
+  it("muestra al lado los precios que la dueña puso en otras monedas", () => {
+    const ves = {
+      currency: "VES",
+      monedasExtra: ["USD", "USDT"],
+      services: [
+        { id: "n", name: "Netflix", description: "", price: 3850, preciosMoneda: { USD: 10, USDT: 10 } },
+        { id: "d", name: "Disney", description: "", price: 3000, preciosMoneda: { USD: 8 } },
+      ],
+    } as unknown as BusinessConfig;
+    expect(listaDeProductos(ves.services, ves).replace(/\u00a0/g, " ").split("\n")).toEqual([
+      "1. Netflix · Bs. 3.850 · US$ 10 · 10 USDT",
+      "2. Disney · Bs. 3.000 · US$ 8",
+    ]);
+  });
+});
