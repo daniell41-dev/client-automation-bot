@@ -12,6 +12,7 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ### Mejorado
 - **Catálogo en PDF de hasta 30 MB (T-158).** Antes el tope era 10 MB y el catálogo de un mayorista (24 MB) no se podía subir. Ahora el PDF va directo del navegador al almacenamiento, sin pasar por el servidor. Por encima de 30 MB el portal no lo deja subir y explica cómo achicarlo; entre 10 y 30 MB lo sube pero avisa que a los clientes les tardará en descargar. Requiere la migración `0034_catalogo_30mb.sql`.
+- **El catálogo en PDF se sube a Meta una sola vez (T-159).** Antes Meta podía descargar el PDF del almacenamiento en cada envío; con un catálogo pesado y "mandar al saludar", esa transferencia crece con cada cliente nuevo. Ahora se sube a WhatsApp una vez (se renueva cada 29 días) y se manda por su identificador. Si algo falla, se manda con el link como antes.
 
 ### Arreglos
 - **Subir un catálogo en PDF muy pesado ya no rompe la pantalla (T-157).** Con un PDF de más de 11 MB (el catálogo de un mayorista con fotos de todos sus productos), la petición no llegaba al servidor y Configuración mostraba "Algo salió mal". Ahora el portal revisa el tamaño al elegir el archivo y, si pasa el máximo (el del PDF o los 2 MB del QR), dice cuánto pesa y cómo achicarlo, sin enviarlo.
