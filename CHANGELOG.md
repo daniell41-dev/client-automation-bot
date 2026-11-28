@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Arreglos
+- **Subir un catálogo en PDF muy pesado ya no rompe la pantalla (T-157).** Con un PDF de más de 11 MB (el catálogo de un mayorista con fotos de todos sus productos), la petición no llegaba al servidor y Configuración mostraba "Algo salió mal". Ahora el portal revisa el tamaño al elegir el archivo y, si pasa el máximo (10 MB el PDF, 2 MB el QR), dice cuánto pesa y cómo achicarlo, sin enviarlo.
+
 ## [1.12.0] — 2026-11-27
 
 ### Nuevo
