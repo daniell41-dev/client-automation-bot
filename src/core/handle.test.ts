@@ -1323,6 +1323,19 @@ describe("handleIncoming — visión por imagen (T-23.5)", () => {
       expect(sesion.history[0].text).toContain("B1167");
     });
 
+    it("T-161: con una referencia que no es del catálogo, dice cuál leyó (no «no alcanzo a ver»)", async () => {
+      const { messages } = await enviar({
+        tipoProducto: "jean",
+        textoVisible: ["REF:0134"],
+        atributos: ["skinny", "azul claro"],
+        esRecipeMedico: false,
+        confianza: "alta",
+      });
+      expect(messages[0].text).toContain("Veo la referencia 0134 en la imagen, pero no la encuentro");
+      expect(messages[0].text).not.toContain("No alcanzo a ver");
+      expect(messages[0].text).toContain("B1167");
+    });
+
     it("sin referencia visible, ofrece parecidos y pide confirmar", async () => {
       const { messages } = await enviar({
         tipoProducto: "jean",

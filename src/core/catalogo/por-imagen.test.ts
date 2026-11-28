@@ -5,7 +5,7 @@
  * jeans pueden verse idénticos y diferir en una pinza.
  */
 import { describe, expect, it } from "vitest";
-import { limpiarTextoVisible, productosDeImagen } from "@/core/catalogo/por-imagen";
+import { limpiarTextoVisible, productosDeImagen, referenciaVisible } from "@/core/catalogo/por-imagen";
 import type { ImageDescription } from "@/core/ai/image-schema";
 import type { Service } from "@/core/types";
 
@@ -69,6 +69,16 @@ describe("productosDeImagen: no se ve la referencia", () => {
     expect(refs(r)).not.toContain("B203");
   });
 
+  it("T-161: la foto trae una referencia que no es de este catálogo: parecidos, diciendo cuál leyó", () => {
+    const r = productosDeImagen(foto({ textoVisible: ["REF:0134"], atributos: ["skinny", "azul claro"] }), catalogo);
+    expect(r).toMatchObject({ tipo: "parecidos", referenciaLeida: "0134" });
+  });
+
+  it("T-161: referencia ajena y nada parecido: ninguno, también con la referencia leída", () => {
+    const r = productosDeImagen(foto({ tipoProducto: "chaqueta", textoVisible: ["REF:0134"], atributos: ["cuero"] }), catalogo);
+    expect(r).toEqual({ tipo: "ninguno", referenciaLeida: "0134" });
+  });
+
   it("nada parecido: ninguno", () => {
     const r = productosDeImagen(foto({ tipoProducto: "chaqueta de cuero", atributos: ["cuero", "cremallera"] }), catalogo);
     expect(r).toEqual({ tipo: "ninguno" });
@@ -110,5 +120,16 @@ describe("limpiarTextoVisible", () => {
       "REF 1167",
       "Skinny",
     ]);
+  });
+});
+
+describe("referenciaVisible (T-161)", () => {
+  it("lee la referencia aunque no sea del catálogo", () => {
+    expect(referenciaVisible(["REF:0134"])).toBe("0134");
+    expect(referenciaVisible(["Ref. B 203"])).toBe("B203");
+    expect(referenciaVisible(["R E F : 0 1 3 4"])).toBeUndefined(); // "R E F" separado no es "ref"
+    expect(referenciaVisible(["REF : 0 1 3 4"])).toBe("0134");
+    expect(referenciaVisible(["Skinny", "B1167"])).toBe("B1167");
+    expect(referenciaVisible(["Skinny azul claro"])).toBeUndefined();
   });
 });

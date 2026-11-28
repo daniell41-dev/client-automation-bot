@@ -143,12 +143,24 @@ function responderImagen(resultado: ResultadoImagen, config: BusinessConfig): st
     return `En la imagen veo estos:\n\n${listaDeProductos(productos, config)}\n\n¿Cuál le interesa?`;
   }
   if (resultado.tipo === "parecidos") {
-    const { productos } = resultado;
+    const { productos, referenciaLeida } = resultado;
     const uno = productos.length === 1;
+    // T-161: si la foto trae una referencia que no es de este catálogo, se
+    // dice tal cual. "No alcanzo a ver la referencia" con la referencia bien
+    // visible hacía pensar que el asistente no leía.
+    if (referenciaLeida) {
+      return (
+        `Veo la referencia ${referenciaLeida} en la imagen, pero no la encuentro en nuestro catálogo. ` +
+        `Lo más parecido que tenemos:\n\n${listaDeProductos(productos, config)}\n\n¿Le sirve ${uno ? "este" : "alguno de estos"}?`
+      );
+    }
     return (
       `No alcanzo a ver la referencia en la imagen, pero se parece a ${uno ? "este" : "estos"}:\n\n` +
       `${listaDeProductos(productos, config)}\n\n¿Es ${uno ? "este" : "alguno de estos"}? Si me dice la referencia, lo ubico de una.`
     );
+  }
+  if (resultado.tipo === "ninguno" && resultado.referenciaLeida) {
+    return `Veo la referencia ${resultado.referenciaLeida} en la imagen, pero no la encuentro en nuestro catálogo. ¿Me confirma la referencia o me cuenta qué modelo busca?`;
   }
   return responderBusquedaImagen(resultado.tipo === "legado" ? resultado.productos : [], config);
 }

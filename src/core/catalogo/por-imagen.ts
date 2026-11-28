@@ -31,8 +31,13 @@ export type ResultadoImagen =
   | { tipo: "referencia"; productos: Service[] }
   /** Coincidencia como antes de T-156 (palabra clave, marca o categoría): se responde igual que antes. */
   | { tipo: "legado"; productos: Service[] }
-  | { tipo: "parecidos"; productos: Service[] }
-  | { tipo: "ninguno" };
+  /**
+   * T-161: `referenciaLeida` = la foto SÍ trae una referencia ("REF:0134"),
+   * pero no es de este catálogo. Sin esto el asistente decía "no alcanzo a
+   * ver la referencia" con la referencia bien visible en la foto.
+   */
+  | { tipo: "parecidos"; productos: Service[]; referenciaLeida?: string }
+  | { tipo: "ninguno"; referenciaLeida?: string };
 
 /** Más de 5 "parecidos" ya no ayudan a elegir. */
 export const MAX_PARECIDOS = 5;
@@ -54,6 +59,23 @@ export function limpiarTextoVisible(textos: string[]): string[] {
   return textos
     .map((t) => NO_REFERENCIAS.reduce((acc, r) => acc.replace(r, " "), t).replace(/\s+/g, " ").trim())
     .filter((t) => /[a-z0-9]/i.test(t));
+}
+
+/**
+ * T-161: la referencia que se lee en la foto, sea o no de este catálogo:
+ * "REF:0134", "Ref. B 203", "R E F : 0 1 3 4" (texto vertical que la IA lee
+ * con espacios) o un código suelto tipo "B1167".
+ */
+export function referenciaVisible(textos: string[]): string | undefined {
+  for (const t of textos) {
+    const conRef = t.match(/\bref(?:erencia)?\.?\s*[:#.-]?\s*([a-z]{0,3}[\s-]?(?:\d\s?){2,})/i);
+    if (conRef) return conRef[1].replace(/[\s-]/g, "").toUpperCase();
+  }
+  for (const t of textos) {
+    const codigo = t.match(/\b([a-z]{1,3}-?\d{3,})\b/i);
+    if (codigo) return codigo[1].replace("-", "").toUpperCase();
+  }
+  return undefined;
 }
 
 /** Las referencias del catálogo que aparecen en el texto ("REF 1167", "B 203", "b-203"). */
@@ -86,15 +108,18 @@ export function productosDeImagen(descripcion: ImageDescription, catalogo: Servi
   const fuertes = buscarProducto({ ...descripcion, textoVisible: textos, categoria: undefined }, catalogo);
   if (fuertes.length > 0 && fuertes.length <= MAX_PARECIDOS) return { tipo: "legado", productos: fuertes };
 
+  const referenciaLeida = referenciaVisible(textos);
+  const conLeida = referenciaLeida ? { referenciaLeida } : {};
+
   if (disponibles.some((s) => s.referencia)) {
     const consulta = [...(descripcion.atributos ?? []), descripcion.tipoProducto, descripcion.categoria ?? "", ...textos].join(" ");
     const busqueda = buscarProductos(disponibles, { mensaje: consulta, minRelativo: 0.6 });
     if (!busqueda.sinResultados && busqueda.productos.length > 0) {
-      return { tipo: "parecidos", productos: busqueda.productos.slice(0, MAX_PARECIDOS) };
+      return { tipo: "parecidos", productos: busqueda.productos.slice(0, MAX_PARECIDOS), ...conLeida };
     }
   }
 
   const porCategoria = buscarProducto({ ...descripcion, textoVisible: [], marca: undefined }, catalogo);
   if (porCategoria.length > 0) return { tipo: "legado", productos: porCategoria.slice(0, MAX_PARECIDOS) };
-  return { tipo: "ninguno" };
+  return { tipo: "ninguno", ...conLeida };
 }
