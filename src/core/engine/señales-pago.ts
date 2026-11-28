@@ -14,6 +14,7 @@
 import type { PaymentReceiptDescription } from "@/core/ai/payment-receipt-schema";
 import { normalizarReferencia, normalizarTelefono } from "@/core/engine/datos-pago";
 import { cuentaDelPago } from "@/core/engine/cuenta-del-pago";
+import { formatoPrecio, monedasEquivalentes } from "@/core/moneda";
 import type { CuentaPago } from "@/core/types";
 
 export type NivelSeñal = "alta" | "media" | "baja";
@@ -21,6 +22,7 @@ export type NivelSeñal = "alta" | "media" | "baja";
 export type TipoSeñal =
   | "referencia_repetida"
   | "monto_distinto"
+  | "moneda_distinta"
   | "destino_no_coincide"
   | "fecha_vieja"
   | "fecha_futura"
@@ -65,6 +67,18 @@ export interface PedidoEsperado {
    * segundo pago de $300 de un pedido de $400 saldría como "monto distinto".
    */
   pagadoAntes?: number;
+  /**
+   * T-165: la moneda en que el cliente quedó de pagar, solo en negocios que
+   * aceptan varias monedas. Sin ella no se compara la moneda (como antes):
+   * en un negocio de una sola moneda, un Nequi con "$" leído como dólares
+   * sería una alarma falsa.
+   */
+  moneda?: string;
+}
+
+/** T-165: centavos sin errores de coma flotante (0,1 + 0,2 no da 0,3 exacto). */
+export function redondearCentavos(monto: number): number {
+  return Math.round(monto * 100) / 100;
 }
 
 /** Un comprobante con más de esto se marca "fecha vieja". */
@@ -101,15 +115,33 @@ export function calcularSeñalesPago(
   }
 
   const pagadoAntes = pedido.pagadoAntes ?? 0;
-  const esperado = pedido.total - pagadoAntes;
-  if (comprobante.monto !== undefined && comprobante.monto !== esperado) {
+  const esperado = redondearCentavos(pedido.total - pagadoAntes);
+  // T-165: con la moneda del pedido, los montos se escriben con su moneda
+  // (y sus centavos); sin ella, como siempre, el número solo.
+  const monedaPedido = pedido.moneda;
+  const escribir = (monto: number, moneda = monedaPedido) => (moneda ? formatoPrecio(monto, moneda) : String(monto));
+  const otraMoneda =
+    monedaPedido !== undefined &&
+    comprobante.moneda !== undefined &&
+    !monedasEquivalentes(comprobante.moneda, monedaPedido);
+  if (otraMoneda && comprobante.monto !== undefined) {
+    // 3.850 bolívares contra un pedido de 10 dólares no es "monto distinto":
+    // compararlos no dice nada. Lo útil para la dueña es saber que le
+    // pagaron en otra moneda, con los dos montos a la vista.
+    señales.push({
+      tipo: "moneda_distinta",
+      nivel: "media",
+      detalle: `El comprobante está en ${escribir(comprobante.monto, comprobante.moneda)} y el pedido es en ${escribir(esperado)}: revise en qué moneda le pagaron.`,
+    });
+  } else if (comprobante.monto !== undefined && redondearCentavos(comprobante.monto) !== esperado) {
+    const dice = monedaPedido ? escribir(comprobante.monto, comprobante.moneda ?? monedaPedido) : String(comprobante.monto);
     señales.push({
       tipo: "monto_distinto",
       nivel: "media",
       detalle:
         pagadoAntes > 0
-          ? `El comprobante dice ${comprobante.monto}, faltaban ${esperado} (ya había pagado ${pagadoAntes} de ${pedido.total}).`
-          : `El comprobante dice ${comprobante.monto}, el pedido es ${pedido.total}.`,
+          ? `El comprobante dice ${dice}, faltaban ${escribir(esperado)} (ya había pagado ${escribir(pagadoAntes)} de ${escribir(pedido.total)}).`
+          : `El comprobante dice ${dice}, el pedido es ${escribir(pedido.total)}.`,
     });
   }
 

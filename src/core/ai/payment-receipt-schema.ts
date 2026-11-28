@@ -14,13 +14,19 @@
  */
 
 import { z } from "zod";
+import { leerMonedaComprobante, MONEDAS_EXTRA } from "@/core/moneda";
 
 export const paymentReceiptSchema = z.object({
   banco: z.string().optional(),
   /** Tal cual aparece en la captura, sin normalizar (eso es responsabilidad de quien llama). */
   referencia: z.string().optional(),
   monto: z.number().optional(),
-  moneda: z.enum(["COP", "VES"]).optional(),
+  /**
+   * T-165: también dólares y USDT (Zelle, Binance). Pasa por
+   * `leerMonedaComprobante`: una moneda que no se reconoce queda vacía y el
+   * resto del comprobante se aprovecha igual.
+   */
+  moneda: z.preprocess(leerMonedaComprobante, z.enum(MONEDAS_EXTRA).optional()),
   /** ISO 8601 de la fecha/hora que TRAE la captura, no de cuándo se procesó. */
   fechaISO: z.string().optional(),
   telefonoDestino: z.string().optional(),

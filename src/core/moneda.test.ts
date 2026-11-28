@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { esMonedaPrincipal, formatoPrecio, MONEDAS_PRINCIPALES, monedasExtraDe, simboloMoneda } from "@/core/moneda";
+import {
+  esMonedaPrincipal,
+  formatoPrecio,
+  leerMonedaComprobante,
+  MONEDAS_PRINCIPALES,
+  monedasEquivalentes,
+  monedasExtraDe,
+  simboloMoneda,
+} from "@/core/moneda";
 
 const sinNbsp = (t: string) => t.replace(/ /g, " ");
 
@@ -44,5 +52,34 @@ describe("monedas extra (T-163)", () => {
   it("el símbolo del campo de precio", () => {
     expect(simboloMoneda("VES")).toBe("Bs.");
     expect(simboloMoneda("COP")).toBe("$");
+  });
+});
+
+describe("centavos y monedas del comprobante (T-165)", () => {
+  it("dólares, USDT y bolívares muestran los centavos cuando los hay; los pesos nunca", () => {
+    expect(sinNbsp(formatoPrecio(9.99, "USD", "es-CO"))).toBe("US$ 9,99");
+    expect(sinNbsp(formatoPrecio(10, "USD", "es-CO"))).toBe("US$ 10");
+    expect(formatoPrecio(10.5, "USDT", "es-CO")).toBe("10,50 USDT");
+    expect(formatoPrecio(3850.5, "VES", "es-CO")).toBe("Bs. 3.850,50");
+    expect(sinNbsp(formatoPrecio(129900.4, "COP", "es-CO"))).toBe("$ 129.900");
+  });
+
+  it("dólares y USDT cuentan como la misma moneda al comparar un comprobante", () => {
+    expect(monedasEquivalentes("USD", "USDT")).toBe(true);
+    expect(monedasEquivalentes("USDT", "USDT")).toBe(true);
+    expect(monedasEquivalentes("VES", "USD")).toBe(false);
+    expect(monedasEquivalentes("COP", "VES")).toBe(false);
+  });
+
+  it("lee la moneda como la escribe un modelo o un comprobante; una que no conoce queda sin leer", () => {
+    expect(leerMonedaComprobante("VES")).toBe("VES");
+    expect(leerMonedaComprobante("bs.")).toBe("VES");
+    expect(leerMonedaComprobante("Bs")).toBe("VES");
+    expect(leerMonedaComprobante("usdt")).toBe("USDT");
+    expect(leerMonedaComprobante("US$")).toBe("USD");
+    expect(leerMonedaComprobante("cop")).toBe("COP");
+    expect(leerMonedaComprobante("EUR")).toBeUndefined();
+    expect(leerMonedaComprobante(undefined)).toBeUndefined();
+    expect(leerMonedaComprobante(42)).toBeUndefined();
   });
 });
