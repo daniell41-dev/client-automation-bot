@@ -265,6 +265,7 @@ export function ConfiguracionEditor({
   initialCatalogo,
   initialModoVenta,
   initialResumenDiario,
+  initialDatosPostPago,
   candidatosSeguimiento,
 }: {
   slug: string;
@@ -289,12 +290,20 @@ export function ConfiguracionEditor({
   /** T-167: si sus productos se venden o se agendan. */
   initialModoVenta: "pedido" | "cita";
   initialResumenDiario: BusinessConfig["resumenDiario"];
+  /** T-154: lo que se le pide al cliente después de aprobar el pago. */
+  initialDatosPostPago: BusinessConfig["datosPostPago"];
   /** T-114: clientes con un pedido a medias a los que se les puede escribir ya. */
   candidatosSeguimiento: { id: string; etiqueta: string }[];
 }) {
   // T-110: el rubro decide si se ven la referencia y los detalles en el
   // menú; la dueña los puede cambiar aquí (una heladería con sabores).
   const [resumenDiario, setResumenDiario] = useState(initialResumenDiario?.activo === true);
+  const [datosPostPago, setDatosPostPago] = useState(initialDatosPostPago ?? []);
+  // Solo se guardan las filas con etiqueta y pregunta: una fila a medio
+  // escribir no debe tumbar el guardado de toda la Configuración.
+  const datosPostPagoCompletos = datosPostPago
+    .map((d) => ({ ...d, etiqueta: d.etiqueta.trim(), pregunta: d.pregunta.trim() }))
+    .filter((d) => d.etiqueta && d.pregunta);
   const [modoVenta, setModoVenta] = useState(initialModoVenta);
   const [campoReferencia, setCampoReferencia] = useState(initialCatalogo?.campos?.referencia === true);
   const [campoDetalles, setCampoDetalles] = useState(initialCatalogo?.campos?.detalles === true);
@@ -370,6 +379,7 @@ export function ConfiguracionEditor({
     },
     modoVenta,
     resumenDiario: { activo: resumenDiario },
+    datosPostPago: datosPostPagoCompletos.length > 0 ? datosPostPagoCompletos : undefined,
     seguimientos: {
       activo: seguimientos.activo,
       primero: seguimientos.primero.trim() || undefined,
@@ -551,6 +561,63 @@ export function ConfiguracionEditor({
             <Toggle checked={campoDetalles} onChange={setCampoDetalles} label={tc.referencias.detallesInterruptor} />
           </div>
           <p className="text-xs text-ink-soft">{tc.referencias.ayuda}</p>
+        </div>
+      </Card>
+
+      {/* T-154: datos que se le piden al cliente después de aprobar el pago */}
+      <Card title={tc.datosPostPago.titulo} subtitle={tc.datosPostPago.subtitulo}>
+        <div className="space-y-3">
+          {datosPostPago.map((d, i) => (
+            <div key={i} className="space-y-2 rounded-[10px] border border-line p-3">
+              <div>
+                <label className={labelCls} htmlFor={`dato-pregunta-${i}`}>{tc.datosPostPago.pregunta}</label>
+                <input
+                  id={`dato-pregunta-${i}`}
+                  value={d.pregunta}
+                  maxLength={300}
+                  onChange={(ev) => setDatosPostPago((xs) => xs.map((x, j) => (j === i ? { ...x, pregunta: ev.target.value } : x)))}
+                  placeholder={i === 0 ? tc.datosPostPago.ejemploPregunta : tc.datosPostPago.ejemploPregunta2}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls} htmlFor={`dato-etiqueta-${i}`}>{tc.datosPostPago.etiqueta}</label>
+                <input
+                  id={`dato-etiqueta-${i}`}
+                  value={d.etiqueta}
+                  maxLength={40}
+                  onChange={(ev) => setDatosPostPago((xs) => xs.map((x, j) => (j === i ? { ...x, etiqueta: ev.target.value } : x)))}
+                  placeholder={i === 0 ? tc.datosPostPago.ejemploEtiqueta : tc.datosPostPago.ejemploEtiqueta2}
+                  className={inputCls}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm text-ink">{tc.datosPostPago.codigo4}</span>
+                <Toggle
+                  checked={d.codigo4 === true}
+                  onChange={(on) => setDatosPostPago((xs) => xs.map((x, j) => (j === i ? { ...x, codigo4: on || undefined } : x)))}
+                  label={tc.datosPostPago.codigo4}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setDatosPostPago((xs) => xs.filter((_, j) => j !== i))}
+                className="text-sm font-semibold text-warn-ink hover:underline"
+              >
+                {tc.datosPostPago.quitar}
+              </button>
+            </div>
+          ))}
+          {datosPostPago.length < 4 && (
+            <button
+              type="button"
+              onClick={() => setDatosPostPago((xs) => [...xs, { etiqueta: "", pregunta: "" }])}
+              className="text-sm font-semibold text-primary hover:underline"
+            >
+              {tc.datosPostPago.agregar}
+            </button>
+          )}
+          <p className="text-xs text-ink-soft">{tc.datosPostPago.ayuda}</p>
         </div>
       </Card>
 

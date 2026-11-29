@@ -71,6 +71,7 @@ export default async function ConfiguracionPage({
       initialCatalogo={config.catalogo}
       initialModoVenta={modoDeVenta(config)}
       initialResumenDiario={config.resumenDiario}
+      initialDatosPostPago={config.datosPostPago}
       candidatosSeguimiento={candidatos}
     />
   );

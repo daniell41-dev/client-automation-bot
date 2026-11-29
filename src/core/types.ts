@@ -58,6 +58,14 @@ export type FollowUpThreshold = "2h" | "20h" | "1d" | "3d";
  */
 export type ModoItem = "cita" | "pedido";
 
+/** T-154: un dato que se le pide al cliente después de aprobar el pago. */
+export interface DatoPostPago {
+  etiqueta: string;
+  pregunta: string;
+  /** Solo se acepta un código de 4 números (se vuelve a pedir si no). */
+  codigo4?: boolean;
+}
+
 /** Un ítem del carrito de un pedido (T-21): qué producto y cuántas unidades. */
 export interface CartItem {
   /** `Service.id` del producto. */
@@ -456,6 +464,12 @@ export interface BusinessConfig {
    * `currency`). Cada producto pone su precio en ellas en `Service.preciosMoneda`.
    */
   monedasExtra?: string[];
+  /**
+   * T-154: lo que el negocio le pide al cliente después de aprobar el pago
+   * (p. ej. el nombre del perfil y un código de 4 dígitos de una cuenta de
+   * streaming). `etiqueta` es como lo ve la dueña en su aviso.
+   */
+  datosPostPago?: DatoPostPago[];
   /** Locale para formatear precios (p. ej. "es-CO"). */
   locale?: string;
   /** Catálogo de servicios. */
@@ -727,6 +741,13 @@ export interface Lead {
    * vuelve a preguntar (ver el adaptador de Supabase).
    */
   monedaPago?: string | null;
+  /**
+   * T-154: los datos que el negocio pide después de aprobar el pago (perfil,
+   * código…), con las respuestas que lleva el cliente. `desde` es cuándo se
+   * aprobó: pasadas 48 h ya no se espera la respuesta. `null` = se cortó
+   * ("empezar de nuevo"), para que el adaptador lo borre en la base.
+   */
+  datosPostPago?: { pedido?: number; desde: string; respuestas: string[] } | null;
   notes?: string;
   /**
    * T-120: el primer anuncio/publicación por el que llegó. No lo borra el
