@@ -77,6 +77,7 @@ import { listaDeProductos } from "@/core/catalogo/lista";
 import { detallesDe } from "@/core/engine/detalles";
 import { precioUnitario, preguntaPorMayor, respuestaPreciosMayor, unidadesPedido, vendeAlMayor } from "@/core/engine/precios-mayor";
 import { configDePago, monedaDelComprobante, resumenDelPedido, totalesPorMoneda } from "@/core/engine/moneda-pago";
+import { esperandoDatosPostPago, iniciarDatosPostPago, registrarDatoPostPago } from "@/core/engine/datos-post-pago";
 
 /**
  * Lo mínimo que necesita `handleIncoming` para avisarle a la dueña por
@@ -668,6 +669,36 @@ export async function handleIncoming(
       await sessionRepo.save(session);
     }
     return { messages: [{ to: message.from, text: respuesta }], modo: "guiado" };
+  }
+
+  // T-154: el cliente está contestando lo que el negocio pide después del
+  // pago (perfil, código…). Lo toma el código, antes de la IA, para que la
+  // respuesta llegue tal cual a la dueña. "Empezar de nuevo" no cuenta como
+  // respuesta: corta las preguntas y sigue la conversación normal.
+  if (existing && !message.image && message.text.trim() && esperandoDatosPostPago(existing, config, now)) {
+    if (isResetRequest(message.text)) {
+      existing.datosPostPago = null;
+    } else {
+      const lead = existing;
+      const resultado = registrarDatoPostPago(lead, config, message.text);
+      lead.lastInboundAt = message.timestamp;
+      lead.updatedAt = now.toISOString();
+      await repo.save(lead);
+      if (resultado.tipo === "completo" && notifier && config.notifyPhoneNumber) {
+        try {
+          await notifier.send({ to: config.notifyPhoneNumber, text: resultado.aviso });
+        } catch (err) {
+          console.error("[Pedidos] no se pudo mandar a la dueña los datos después del pago:", err);
+        }
+      }
+      if (sessionRepo) {
+        const session = await getOrCreateSession(sessionRepo, message, false);
+        session.history.push({ role: "user", text: message.text, timestamp: message.timestamp });
+        session.history.push({ role: "assistant", text: resultado.texto, timestamp: now.toISOString() });
+        await sessionRepo.save(session);
+      }
+      return { messages: [{ to: message.from, text: resultado.texto }], modo: "guiado" };
+    }
   }
 
   // T-23.5/T-24.4: un mensaje con imagen es un camino aparte, completamente
@@ -1535,6 +1566,10 @@ export async function handleOwnerApproval(
     lead.state = transition(lead.state, "pagado");
     lead.stage = "datos_completos";
     lead.confirmedAt = now.toISOString();
+    // T-154: si el negocio pide datos después del pago (perfil, código…), la
+    // primera pregunta va al final de este mensaje y las respuestas las toma
+    // `handleIncoming` antes de la IA.
+    const preguntaPostPago = iniciarDatosPostPago(lead, config, pedido?.numero, now);
     await repo.save(lead);
     const codigo = await cerrarDecisionDelPedido(pedidos, comprobantes, pedido, "aprobado");
     return {
@@ -1549,6 +1584,7 @@ export async function handleOwnerApproval(
           resumen,
           render(config.messages.pedidoConfirmado ?? DEFAULT_PEDIDO_CONFIRMADO, nombreVars),
           lineaCodigoRetiro(pedido, codigo),
+          preguntaPostPago,
         ]
           .filter(Boolean)
           .join("\n\n"),

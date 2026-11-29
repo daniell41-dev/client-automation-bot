@@ -64,6 +64,8 @@ export function toRow(lead: Lead, negocioId: string | undefined): LeadRow {
     // la moneda del pedido anterior; un lead que nunca eligió no manda el
     // campo, así un deploy antes de la migración no rompe a los demás negocios.
     ...(lead.monedaPago !== undefined && { moneda_pago: lead.monedaPago }),
+    // T-154: igual que moneda_pago, solo si el lead la tiene (migración 0037).
+    ...(lead.datosPostPago !== undefined && { datos_post_pago: lead.datosPostPago }),
   };
 }
 
@@ -94,6 +96,7 @@ export function fromRow(row: LeadRow): Lead {
     ...(row.no_contactar && { noContactar: true }),
     ...(row.atencion_humana_desde && { atencionHumanaDesde: row.atencion_humana_desde }),
     ...(row.moneda_pago && { monedaPago: row.moneda_pago }),
+    ...(row.datos_post_pago && { datosPostPago: row.datos_post_pago }),
   };
 }
 
