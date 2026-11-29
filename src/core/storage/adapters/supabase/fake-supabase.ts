@@ -374,6 +374,14 @@ export function makeFakeSupabaseDb(): FakeSupabaseDb {
       pedido.monto_pagado = montoPagado;
     },
 
+    async updatePedidoMoneda(id, cambio) {
+      const pedido = pedidos.find((p) => p.id === id);
+      if (!pedido) throw new Error(`No existe el pedido ${id}`);
+      pedido.moneda = cambio.moneda;
+      pedido.total = cambio.total;
+      pedido.items = cambio.items;
+    },
+
     async updatePedidoDevolucion(id, cambios) {
       const pedido = pedidos.find((p) => p.id === id);
       if (!pedido) throw new Error(`No existe el pedido ${id}`);

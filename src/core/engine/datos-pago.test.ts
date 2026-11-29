@@ -5,6 +5,7 @@ import {
   normalizarReferencia,
   normalizarTelefono,
   textoCuentasPago,
+  textoCuentasPorMoneda,
   textoDatosPago,
 } from "@/core/engine/datos-pago";
 
@@ -124,5 +125,55 @@ describe("textoCuentasPago con moneda (T-164)", () => {
 
   it("si ninguna cuenta recibe esa moneda, van todas (el cliente siempre tiene dónde pagar)", () => {
     expect(textoCuentasPago(pagos, { moneda: "COP", principal: "VES" })).toContain("Banesco");
+  });
+});
+
+describe("textoCuentasPorMoneda (T-166)", () => {
+  const pagos = {
+    cuentas: [
+      { entidad: "Banesco", tipo: "corriente" as const, numero: "0134 0000 88888 9991234" },
+      { entidad: "Banco de Venezuela", tipo: "pago_movil" as const, numero: "0412 555 0101", titular: "Ana Pérez", documento: "V-1.234.567" },
+      { entidad: "Zelle", tipo: "billetera" as const, numero: "zelle@ejemplo.com", moneda: "USD" },
+      { entidad: "Binance", tipo: "billetera" as const, numero: "pagos@ejemplo.com", moneda: "USDT" },
+    ],
+  };
+  const totales = [
+    { moneda: "VES", total: 3850 },
+    { moneda: "USD", total: 10 },
+    { moneda: "USDT", total: 10 },
+  ];
+  const sinNbsp = (t: string) => t.replace(/\u00a0/g, " ");
+
+  it("todas las cuentas, agrupadas por moneda y cada grupo con su total (una cuenta sin moneda va en la principal)", () => {
+    const texto = sinNbsp(textoCuentasPorMoneda(pagos, totales, "VES"));
+    expect(texto).toContain("*En bolívares: Bs. 3.850*");
+    expect(texto).toContain("*En dólares: US$ 10*");
+    expect(texto).toContain("*En USDT: 10 USDT*");
+    // Cada cuenta debajo de su moneda, en el orden de los totales.
+    const orden = ["En bolívares", "Banesco", "Banco de Venezuela", "En dólares", "Zelle", "En USDT", "Binance"].map((t) => texto.indexOf(t));
+    expect(orden).toEqual([...orden].sort((a, b) => a - b));
+    expect(orden.every((i) => i >= 0)).toBe(true);
+  });
+
+  it("una moneda sin cuentas no aparece: no se le ofrece al cliente cómo pagar en ella", () => {
+    const sinUsdt = { cuentas: pagos.cuentas.filter((c) => c.entidad !== "Binance") };
+    const texto = sinNbsp(textoCuentasPorMoneda(sinUsdt, totales, "VES"));
+    expect(texto).not.toContain("USDT");
+    expect(texto).toContain("En dólares");
+  });
+
+  it("si solo una moneda tiene cuentas, van las cuentas sin títulos, como siempre", () => {
+    const soloBs = { cuentas: pagos.cuentas.slice(0, 2) };
+    expect(textoCuentasPorMoneda(soloBs, totales, "VES")).toBe(textoCuentasPago(soloBs));
+  });
+
+  it("una cuenta de una moneda que este pedido no admite no se ofrece (Disney sin precio en USDT → sin Binance)", () => {
+    const texto = textoCuentasPorMoneda(pagos, totales.slice(0, 2), "VES");
+    expect(texto).not.toContain("Binance");
+    expect(texto).toContain("Zelle");
+  });
+
+  it("sin cuentas, el formato viejo de datosPago", () => {
+    expect(textoCuentasPorMoneda({ datosPago: { nequi: "3001112233" } }, totales, "VES")).toContain("Nequi: 3001112233");
   });
 });

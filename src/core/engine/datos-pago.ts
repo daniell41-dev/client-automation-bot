@@ -8,6 +8,7 @@
  * un "+57" disparen una alarma falsa.
  */
 
+import { formatoPrecio } from "@/core/moneda";
 import type { CuentaPago, PagosConfig, TipoCuentaPago } from "@/core/types";
 
 /**
@@ -66,6 +67,45 @@ export function textoCuentasPago(
   const cuentas = deLaMoneda.length > 0 ? deLaMoneda : todas;
   if (cuentas.length > 0) return cuentas.map(textoCuenta).join("\n\n");
   return textoDatosPago(pagos?.datosPago);
+}
+
+/** T-166: las monedas del pedido que tienen al menos una cuenta, cada una con sus cuentas (sin moneda = la principal). */
+export function gruposDeCuentas(
+  pagos: PagosConfig | undefined,
+  totales: { moneda: string; total: number }[],
+  principal: string,
+): { moneda: string; total: number; cuentas: CuentaPago[] }[] {
+  const todas = (pagos?.cuentas ?? []).filter((c) => c.numero.trim());
+  return totales.flatMap(({ moneda, total }) => {
+    const cuentas = todas.filter((c) => (c.moneda ?? principal) === moneda);
+    return cuentas.length > 0 ? [{ moneda, total, cuentas }] : [];
+  });
+}
+
+const EN_MONEDA: Record<string, string> = { VES: "En bolívares", USD: "En dólares", USDT: "En USDT", COP: "En pesos" };
+
+/**
+ * T-166: todas las cuentas, agrupadas por la moneda que reciben y cada grupo
+ * con el total en esa moneda, para que el cliente pague como le quede mejor
+ * (una cuenta sin moneda recibe la principal). Una moneda sin cuentas no se
+ * muestra: no hay cómo pagar en ella. Si solo una moneda tiene cuentas, van
+ * sin títulos, como siempre.
+ */
+export function textoCuentasPorMoneda(
+  pagos: PagosConfig | undefined,
+  totales: { moneda: string; total: number }[],
+  principal: string,
+  locale?: string,
+): string {
+  const grupos = gruposDeCuentas(pagos, totales, principal);
+  // Ninguna cuenta recibe estas monedas: van todas (mejor que no tener dónde pagar).
+  if (grupos.length === 0) return textoCuentasPago(pagos);
+  if (grupos.length === 1) return grupos[0].cuentas.map(textoCuenta).join("\n\n");
+  return grupos
+    .map((g) =>
+      [`*${EN_MONEDA[g.moneda] ?? g.moneda}: ${formatoPrecio(g.total, g.moneda, locale)}*`, ...g.cuentas.map(textoCuenta)].join("\n\n"),
+    )
+    .join("\n\n");
 }
 
 /**

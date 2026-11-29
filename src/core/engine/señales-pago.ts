@@ -14,7 +14,7 @@
 import type { PaymentReceiptDescription } from "@/core/ai/payment-receipt-schema";
 import { normalizarReferencia, normalizarTelefono } from "@/core/engine/datos-pago";
 import { cuentaDelPago } from "@/core/engine/cuenta-del-pago";
-import { formatoPrecio, monedasEquivalentes } from "@/core/moneda";
+import { formatoPrecio, monedasEquivalentes, redondearCentavos } from "@/core/moneda";
 import type { CuentaPago } from "@/core/types";
 
 export type NivelSeñal = "alta" | "media" | "baja";
@@ -76,11 +76,6 @@ export interface PedidoEsperado {
   moneda?: string;
 }
 
-/** T-165: centavos sin errores de coma flotante (0,1 + 0,2 no da 0,3 exacto). */
-export function redondearCentavos(monto: number): number {
-  return Math.round(monto * 100) / 100;
-}
-
 /** Un comprobante con más de esto se marca "fecha vieja". */
 const HORAS_COMPROBANTE_VIEJO = 24;
 /** Tolerancia de reloj antes de marcar una fecha como "futura". */
@@ -131,7 +126,7 @@ export function calcularSeñalesPago(
     señales.push({
       tipo: "moneda_distinta",
       nivel: "media",
-      detalle: `El comprobante está en ${escribir(comprobante.monto, comprobante.moneda)} y el pedido es en ${escribir(esperado)}: revise en qué moneda le pagaron.`,
+      detalle: `El comprobante está en ${escribir(comprobante.monto, comprobante.moneda)} y ${pagadoAntes > 0 ? "faltaban" : "el pedido es en"} ${escribir(esperado)}: revise en qué moneda le pagaron.`,
     });
   } else if (comprobante.monto !== undefined && redondearCentavos(comprobante.monto) !== esperado) {
     const dice = monedaPedido ? escribir(comprobante.monto, comprobante.moneda ?? monedaPedido) : String(comprobante.monto);

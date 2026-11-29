@@ -121,6 +121,12 @@ export interface PedidoRepository {
   /** T-66: guarda la suma de lo pagado según los comprobantes del pedido. */
   registrarPago(id: string, montoPagado: number): Promise<void>;
 
+  /**
+   * T-166: el cliente pagó en otra de las monedas del negocio: el pedido
+   * pasa a esa moneda, con los precios que la dueña puso en ella.
+   */
+  cambiarMoneda(id: string, cambio: Pick<Pedido, "moneda" | "total" | "items">): Promise<void>;
+
   /** T-67: se le preguntó al cliente a qué cuenta devolverle. */
   pedirCuentaDevolucion(id: string): Promise<void>;
 

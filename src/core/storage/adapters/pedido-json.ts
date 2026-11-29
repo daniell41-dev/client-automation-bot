@@ -109,6 +109,14 @@ export class JsonPedidoRepository implements PedidoRepository {
     await this.writeAll(todos);
   }
 
+  async cambiarMoneda(id: string, cambio: Pick<Pedido, "moneda" | "total" | "items">): Promise<void> {
+    const todos = await this.readAll();
+    const pedido = todos.find((p) => p.id === id);
+    if (!pedido) throw new Error(`No existe el pedido ${id}`);
+    Object.assign(pedido, cambio, { actualizadoEn: new Date().toISOString() });
+    await this.writeAll(todos);
+  }
+
   async registrarPago(id: string, montoPagado: number): Promise<void> {
     const todos = await this.readAll();
     const pedido = todos.find((p) => p.id === id);
