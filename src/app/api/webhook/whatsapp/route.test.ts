@@ -226,6 +226,22 @@ describe("processWebhookPayload — idempotencia por message.id", () => {
     expect(resolveMock).toHaveBeenCalledTimes(1);
   });
 
+  it("T-169: un mensaje a un número sin negocio deja una línea en los registros (antes se ignoraba en silencio)", async () => {
+    resolveMock.mockResolvedValue(null);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await processWebhookPayload(makePayload("wamid.SIN-NEGOCIO", "Hola"));
+    expect(warn.mock.calls.some((c) => String(c[0]).includes("ningún negocio tiene el número"))).toBe(true);
+    warn.mockRestore();
+  });
+
+  it("T-169: un mensaje a un negocio en pausa deja una línea en los registros", async () => {
+    resolveMock.mockResolvedValue({ config: { ...business, botActivo: false }, esDemo: false });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await processWebhookPayload(makePayload("wamid.EN-PAUSA", "Hola"));
+    expect(warn.mock.calls.some((c) => String(c[0]).includes("asistente en pausa"))).toBe(true);
+    warn.mockRestore();
+  });
+
   it("dos message.id distintos sí se procesan cada uno", async () => {
     await processWebhookPayload(makePayload("wamid.A", "Hola"));
     await processWebhookPayload(makePayload("wamid.B", "Hola"));
