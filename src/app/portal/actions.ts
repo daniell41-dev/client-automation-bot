@@ -24,12 +24,13 @@ import { errorLlaveWompi, type CampoWompi } from "@/core/payments/wompi-llaves";
 import { motivoConfigInvalida, parseBusinessConfig, servicesSchema } from "@/core/config-schema";
 import { combinarCatalogo, MAX_FILAS_IMPORTACION } from "@/core/catalogo/importar";
 import { esMonedaPrincipal, monedasExtraDe } from "@/core/moneda";
+import { cambiarModoDeVenta } from "@/core/catalogo/modo-venta";
 import { invalidateBusinessCache } from "@/businesses/business-cache";
 import { cerrarCitaCumplida } from "@/core/engine/appointment-lifecycle";
 import { fromRow, toRow } from "@/core/storage/adapters/supabase/leads";
 import type { LeadRow } from "@/core/storage/adapters/supabase/api";
 import { createInventoryRepository } from "@/core/storage/factory";
-import type { Service } from "@/core/types";
+import type { BusinessConfig, Service } from "@/core/types";
 import { formato, textos } from "@/textos";
 
 /** T-131+: textos de esta pantalla en `src/textos/es.json` (acciones.portal). */
@@ -143,6 +144,11 @@ export async function guardarConfigParcial(
   }
   for (const key of PATCH_KEYS) {
     if (key in patch) merged[key] = patch[key];
+  }
+  // T-167: si sus productos se venden o se agendan. Va aparte del bloque
+  // `catalogo` porque, al cambiarlo, se aplica también a cada producto.
+  if (patch.modoVenta === "pedido" || patch.modoVenta === "cita") {
+    Object.assign(merged, cambiarModoDeVenta(merged as unknown as BusinessConfig, patch.modoVenta));
   }
 
   // T-163: las extras nunca repiten la principal (si la dueña cambió la

@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Nuevo
+- **La dueña elige si sus productos se venden o se agendan (T-167).** En Configuración, la tarjeta "¿Sus productos se venden o se agendan?" cambia lo que hace el asistente: armar un pedido con su total o pedir fecha y hora. Antes solo se elegía en la plantilla del rubro desde el back office, y en la prueba un negocio de cuentas de streaming le preguntaba "¿qué fecha le queda bien?" a quien pedía una pantalla de Netflix. Al cambiarlo se aplica a todos los productos.
+
 ### Arreglos
 - **Los mensajes ignorados dejan rastro y la base rechaza slugs inválidos (T-169).** Cuando el asistente no contesta a propósito (el número no está asignado a ningún negocio, o el asistente está en pausa), ahora queda una línea en los registros que dice por qué. Antes no quedaba nada y había que adivinar. Además, la base de datos rechaza un rubro o negocio con un slug que no sea minúsculas, números y guiones, aunque se edite a mano en Supabase: un rubro así llenaba los registros de avisos. Requiere la migración `0036_slug_valido.sql`.
 
