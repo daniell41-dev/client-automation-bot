@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Arreglos
+- **Los mensajes ignorados dejan rastro y la base rechaza slugs inválidos (T-169).** Cuando el asistente no contesta a propósito (el número no está asignado a ningún negocio, o el asistente está en pausa), ahora queda una línea en los registros que dice por qué. Antes no quedaba nada y había que adivinar. Además, la base de datos rechaza un rubro o negocio con un slug que no sea minúsculas, números y guiones, aunque se edite a mano en Supabase: un rubro así llenaba los registros de avisos. Requiere la migración `0036_slug_valido.sql`.
+
 ## [1.16.0] — 2026-11-29
 
 ### Nuevo
