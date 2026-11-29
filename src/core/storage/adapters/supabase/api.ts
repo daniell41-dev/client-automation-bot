@@ -42,6 +42,8 @@ export interface LeadRow {
   no_contactar?: boolean | null;
   /** T-155 (migración 0033). */
   atencion_humana_desde?: string | null;
+  /** T-164 (migración 0035). */
+  moneda_pago?: string | null;
   /**
    * FK de conveniencia a `negocios.id` (T-08): `business_slug` sigue siendo
    * lo que usan el motor y las políticas de RLS. `null`/ausente cuando el
@@ -271,6 +273,8 @@ export interface SupabaseDb {
   updatePedidoCodigoRetiro(id: string, codigo: string): Promise<void>;
   /** T-66 (migración 0024) */
   updatePedidoMontoPagado(id: string, montoPagado: number): Promise<void>;
+  /** T-166: el pedido pasa a la moneda en que pagó el cliente (columnas de 0015, sin migración). */
+  updatePedidoMoneda(id: string, cambio: { moneda: string; total: number; items: unknown }): Promise<void>;
   /** T-67 (migración 0025) */
   updatePedidoDevolucion(id: string, cambios: CambiosDevolucion): Promise<void>;
   /** T-67: el pedido más nuevo del lead que espera la cuenta de devolución, o `null`. */
@@ -657,6 +661,14 @@ class RealSupabaseDb implements SupabaseDb {
     const { error } = await this.client
       .from("pedidos")
       .update({ monto_pagado: montoPagado, updated_at: new Date().toISOString() })
+      .eq("id", id);
+    if (error) throw error;
+  }
+
+  async updatePedidoMoneda(id: string, cambio: { moneda: string; total: number; items: unknown }): Promise<void> {
+    const { error } = await this.client
+      .from("pedidos")
+      .update({ moneda: cambio.moneda, total: cambio.total, items: cambio.items, updated_at: new Date().toISOString() })
       .eq("id", id);
     if (error) throw error;
   }

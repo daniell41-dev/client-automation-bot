@@ -39,6 +39,8 @@ export function cerrarPedidoFinalizado(lead: Lead, now: Date): Lead {
     stage: "inicio",
     serviceId: undefined,
     items: undefined,
+    // T-164: el próximo pedido vuelve a preguntar en qué moneda paga.
+    ...(lead.monedaPago ? { monedaPago: null } : {}),
     tentativeDate: undefined,
     entrega: undefined,
     direccion: undefined,

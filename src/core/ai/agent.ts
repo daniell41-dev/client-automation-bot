@@ -19,7 +19,7 @@ import type {
   PersonaConfig,
   Service,
 } from "@/core/types";
-import type { AgentTurnInput, ILLMProvider } from "@/core/ai/provider";
+import type { AgentLeadState, AgentTurnInput, ILLMProvider } from "@/core/ai/provider";
 import { RESPUESTA_SEGURA, revisarRespuestaIA } from "@/core/ai/filtro-respuesta";
 import type { RespondResult } from "@/core/engine/responder";
 import {
@@ -70,9 +70,17 @@ import {
   nombreItem,
   pareceDireccion,
   quitarDelCarrito,
-  resumenCarrito,
 } from "@/core/engine/flows/pedido";
-import { otrosPreciosDe } from "@/core/moneda";
+import { formatoPrecio, otrosPreciosDe } from "@/core/moneda";
+import {
+  configDePago,
+  leerMonedaElegida,
+  monedasDePago,
+  resumenDelPedido,
+  textoTotales,
+  totalesPorMoneda,
+} from "@/core/engine/moneda-pago";
+import { totalPedido } from "@/core/engine/flows/pedido";
 
 /** T-105: respuesta cuando el negocio apagó los cambios en los productos. */
 const SIN_CAMBIOS = "Por ahora preparamos los productos tal como están en el catálogo, no puedo anotar cambios 🙏";
@@ -181,6 +189,7 @@ function buildAgentInput(
       // solo se está esperando el sí/no de la dueña.
       esperandoAprobacion: lead.stage === "esperando_aprobacion",
       offTopicCount: lead.offTopicCount ?? 0,
+      ...monedaParaLaIA(lead, config),
       origen: lead.origen ? describirOrigen(lead.origen) : undefined,
       // T-21: se resuelve el nombre acá (no en el prompt) para que la IA no
       // tenga que cruzar `servicioId` contra el catálogo ella misma.
@@ -211,9 +220,28 @@ function buildAgentInput(
  * agente se salteó el total y le dijo al cliente que el pedido ya estaba con
  * la dueña sin que el sistema lo hubiera registrado.
  */
+/**
+ * T-164/T-166: el total que la IA puede decir. Si el cliente dijo en qué
+ * moneda paga, el de esa moneda; si no, el total en cada moneda posible (así
+ * contesta "¿cuánto es?" sin inventar ni convertir).
+ */
+function monedaParaLaIA(lead: Lead, config: BusinessConfig): Pick<AgentLeadState, "pago" | "totales"> {
+  const items = lead.items ?? [];
+  if (items.length === 0) return {};
+  if (lead.monedaPago && lead.monedaPago !== config.currency) {
+    const enMoneda = configDePago(config, lead.monedaPago);
+    const total = totalPedido(items, enMoneda.services, enMoneda, lead.entrega);
+    return { pago: { moneda: lead.monedaPago, total: formatoPrecio(total, lead.monedaPago, config.locale) } };
+  }
+  if (lead.monedaPago) return {};
+  const totales = totalesPorMoneda(items, config, lead.entrega);
+  return totales.length > 1 ? { totales: textoTotales(totales, config.locale) } : {};
+}
+
 function resumenParaConfirmar(lead: Lead, config: BusinessConfig): string {
+  // T-166: con el total en cada moneda, o solo en la que dijo el cliente.
   return [
-    resumenCarrito(lead.items ?? [], config.services, config, lead.entrega),
+    resumenDelPedido(lead.items ?? [], config, lead.entrega, lead.monedaPago),
     lineasEntrega(lead.entrega, lead.direccion),
     config.messages.askConfirmPedido ?? DEFAULT_ASK_CONFIRM_PEDIDO,
   ]
@@ -344,7 +372,9 @@ function cambioElPedido(antes: Lead | null, ahora: Lead): boolean {
   return (
     JSON.stringify(antes.items ?? []) !== JSON.stringify(ahora.items ?? []) ||
     antes.entrega !== ahora.entrega ||
-    antes.direccion !== ahora.direccion
+    antes.direccion !== ahora.direccion ||
+    // T-164: si cambió la moneda, el total del resumen ya no es el que vio.
+    (antes.monedaPago ?? null) !== (ahora.monedaPago ?? null)
   );
 }
 
@@ -636,6 +666,7 @@ export async function runAgentTurn(
     lead.entrega = undefined;
     lead.direccion = undefined;
     lead.items = undefined;
+    if (lead.monedaPago) lead.monedaPago = null; // T-164
   }
 
   // T-53: con carrito, es un pedido aunque la IA nunca haya declarado
@@ -647,17 +678,32 @@ export async function runAgentTurn(
     (lead.items?.length ?? 0) > 0 ||
     (!!servicioElegido && modoDelItem(servicioElegido, config.catalogo) === "pedido");
 
+  // T-166: la moneda NO se pregunta (el resumen trae el total en cada una y
+  // la moneda sale del comprobante). Si el cliente la dice por su cuenta, la
+  // lee el código (la IA no la decide) y el resumen y las cuentas salen solo
+  // en esa. Si el carrito cambió y ya no sirve (un producto sin precio en
+  // ella), se olvida y vuelven todas.
+  const monedasPosibles = esPedido ? monedasDePago(lead.items ?? [], config, lead.entrega) : [config.currency];
+  if (lead.monedaPago && !monedasPosibles.includes(lead.monedaPago)) lead.monedaPago = null;
+  if (monedasPosibles.length > 1) {
+    const elegida = leerMonedaElegida(message.text, monedasPosibles);
+    if (elegida) lead.monedaPago = elegida;
+  }
+
   const declaroConfirmar = aiResult.acciones.some((a) => a.tipo === "confirmar");
+  // Un pedido no tiene fecha: alcanza con el nombre y el carrito, más (T-36)
+  // la modalidad si el negocio la usa y la dirección si es a domicilio — un
+  // pedido a domicilio sin dirección no se puede entregar.
+  const pedidoCompleto =
+    esPedido &&
+    !!lead.name &&
+    (lead.items?.length ?? 0) > 0 &&
+    // T-104: cada producto con tallas tiene que tener su talla elegida.
+    !faltaVariante(lead.items ?? [], config.services) &&
+    (!config.pedidos?.enabled || !!lead.entrega) &&
+    (!esDomicilio(lead.entrega) || !!lead.direccion);
   const listoParaConfirmar = esPedido
-    ? // Un pedido no tiene fecha: alcanza con el nombre y el carrito, más
-      // (T-36) la modalidad si el negocio la usa y la dirección si es a
-      // domicilio — un pedido a domicilio sin dirección no se puede entregar.
-      !!lead.name &&
-      (lead.items?.length ?? 0) > 0 &&
-      // T-104: cada producto con tallas tiene que tener su talla elegida.
-      !faltaVariante(lead.items ?? [], config.services) &&
-      (!config.pedidos?.enabled || !!lead.entrega) &&
-      (!esDomicilio(lead.entrega) || !!lead.direccion)
+    ? pedidoCompleto
     : !!lead.name &&
       !!lead.serviceId &&
       !!lead.tentativeDate &&

@@ -17,6 +17,7 @@
 
 import type {
   BusinessConfig,
+  CartItem,
   IncomingMessage,
   Lead,
   OutgoingMessage,
@@ -27,7 +28,7 @@ import type { LeadRepository } from "@/core/storage/repository";
 import type { SessionRepository } from "@/core/storage/session-repository";
 import type { InventoryRepository } from "@/core/storage/inventory-repository";
 import type { ComprobanteRepository } from "@/core/storage/comprobante-repository";
-import type { EstadoPedido, Pedido, PedidoRepository } from "@/core/storage/pedido-repository";
+import type { EstadoPedido, ItemPedido, Pedido, PedidoRepository } from "@/core/storage/pedido-repository";
 import type { PaymentGateway } from "@/core/payments/gateway";
 import type { ILLMProvider } from "@/core/ai/provider";
 import type { PaymentReceiptDescription } from "@/core/ai/payment-receipt-schema";
@@ -35,7 +36,14 @@ import type { CalendarApi } from "@/core/storage/adapters/google/calendar";
 import { createLead, interpretableOptions, respond } from "@/core/engine/responder";
 import { calcularSeñalesPago, type Señal } from "@/core/engine/señales-pago";
 import { enAtencionHumana, mensajeAlCliente, pideHablarConPersona, textoAvisoDuena } from "@/core/engine/atencion-humana";
-import { cuentasDeConfig, destinosDePago, normalizarReferencia, textoCuentasPago } from "@/core/engine/datos-pago";
+import {
+  cuentasDeConfig,
+  destinosDePago,
+  normalizarReferencia,
+  gruposDeCuentas,
+  textoCuentasPago,
+  textoCuentasPorMoneda,
+} from "@/core/engine/datos-pago";
 import { cuentaDelPago, describirCuenta } from "@/core/engine/cuenta-del-pago";
 import { decidirAccionWompi, type EstadoWompi } from "@/core/engine/pago-wompi";
 import { runAgentTurn } from "@/core/ai/agent";
@@ -63,11 +71,12 @@ import {
 import { DEFAULT_PEDIDO_CONFIRMADO, DEFAULT_PEDIDO_RECHAZADO } from "@/core/engine/responder";
 import { DEFAULT_TIMEZONE } from "@/core/timezone";
 import { render } from "@/core/engine/templating";
-import { formatoPrecio } from "@/core/moneda";
+import { formatoPrecio, monedasExtraDe, redondearCentavos } from "@/core/moneda";
 import { productosDeImagen, type ResultadoImagen } from "@/core/catalogo/por-imagen";
 import { listaDeProductos } from "@/core/catalogo/lista";
 import { detallesDe } from "@/core/engine/detalles";
 import { precioUnitario, preguntaPorMayor, respuestaPreciosMayor, unidadesPedido, vendeAlMayor } from "@/core/engine/precios-mayor";
+import { configDePago, monedaDelComprobante, resumenDelPedido, totalesPorMoneda } from "@/core/engine/moneda-pago";
 
 /**
  * Lo mínimo que necesita `handleIncoming` para avisarle a la dueña por
@@ -266,6 +275,9 @@ const DEFAULT_PEDIR_COMPROBANTE =
 /** T-33: con datos de pago cargados, el cliente sabe A DÓNDE pagar sin tener que preguntar. */
 const DEFAULT_PEDIR_COMPROBANTE_CON_DATOS =
   "Para confirmar su pedido, pague a:\n{{datosPago}}\n\nY envíenos la foto del comprobante 📸";
+/** T-166: con las cuentas de varias monedas, el cliente elige con cuál paga. */
+const DEFAULT_PEDIR_COMPROBANTE_VARIAS_MONEDAS =
+  "Para confirmar su pedido, pague como le quede mejor:\n\n{{datosPago}}\n\nY envíenos la foto del comprobante 📸";
 
 /**
  * §1.6, no negociable: el cliente NUNCA se entera de "pago confirmado" acá —
@@ -278,19 +290,11 @@ const DEFAULT_PEDIR_COMPROBANTE_CON_DATOS =
  * o la base falla, la conversación con el cliente sigue como antes de T-30
  * — el pedido es la libreta de la dueña, no la venta en sí.
  */
-async function crearPedidoDelCarrito(
-  pedidos: PedidoRepository | undefined,
-  lead: Lead,
-  config: BusinessConfig,
-  negocio: string,
-  estado: EstadoPedido,
-  /** T-32: si se le descontó stock al crearlo (con Wompi, todavía no). */
-  stockReservado: boolean,
-): Promise<Pedido | undefined> {
-  if (!pedidos || !lead.items?.length) return undefined;
+/** Las líneas del pedido con el precio cobrado en la moneda de `config`. */
+function itemsDelPedido(carrito: CartItem[], config: BusinessConfig): ItemPedido[] {
   // T-142: el precio guardado es el que se cobró (al mayor si el pedido llegó al escalón).
-  const unidades = unidadesPedido(lead.items);
-  const items = lead.items.flatMap((item) => {
+  const unidades = unidadesPedido(carrito);
+  return carrito.flatMap((item) => {
     const service = config.services.find((s) => s.id === item.serviceId);
     return service
       ? [
@@ -305,13 +309,28 @@ async function crearPedidoDelCarrito(
         ]
       : [];
   });
+}
+
+async function crearPedidoDelCarrito(
+  pedidos: PedidoRepository | undefined,
+  lead: Lead,
+  config: BusinessConfig,
+  negocio: string,
+  estado: EstadoPedido,
+  /** T-32: si se le descontó stock al crearlo (con Wompi, todavía no). */
+  stockReservado: boolean,
+): Promise<Pedido | undefined> {
+  if (!pedidos || !lead.items?.length) return undefined;
+  // T-164/T-166: el pedido nace en la moneda que dijo el cliente o, si no
+  // dijo, en la principal (al llegar el comprobante pasa a la que pagó).
+  config = configDePago(config, lead.monedaPago);
   try {
     return await pedidos.crear({
       negocio,
       leadId: lead.id,
       contacto: lead.contact,
       cliente: lead.name,
-      items,
+      items: itemsDelPedido(lead.items, config),
       total: totalPedido(lead.items, config.services, config, lead.entrega),
       moneda: config.currency,
       modalidad: lead.entrega,
@@ -451,8 +470,26 @@ async function handlePaymentReceiptMessage(
   // comprobantes anteriores (pagó una parte y la dueña le pidió el resto).
   // Su total es la copia congelada al confirmar: manda sobre el carrito.
   const abierto = pedidos ? await pedidos.abiertoDeLead(lead.id).catch(() => null) : null;
-  const total = abierto?.total ?? totalPedido(lead.items ?? [], config.services, config, lead.entrega);
+  const enMoneda = configDePago(config, lead.monedaPago);
+  let total = abierto?.total ?? totalPedido(lead.items ?? [], enMoneda.services, enMoneda, lead.entrega);
   const pagadoAntes = abierto?.montoPagado ?? 0;
+  // T-165: la moneda del comprobante solo se compara en negocios que cobran
+  // en varias; en los de una sola, un "$" mal leído sería una alarma falsa.
+  const variasMonedas = monedasExtraDe(config.currency, config.monedasExtra).length > 0;
+  let monedaPedido = abierto?.moneda ?? enMoneda.currency;
+  // T-166: el cliente vio el total en cada moneda y todas las cuentas: la
+  // moneda la decide su comprobante, aunque antes hubiera dicho otra. Con un
+  // pago ya registrado no se cambia: el resto va en la moneda del primero.
+  let pasaAMoneda: string | undefined;
+  if (variasMonedas && pagadoAntes === 0) {
+    const totales = totalesPorMoneda(lead.items ?? [], config, lead.entrega);
+    const pagada = totales.find((t) => t.moneda === monedaDelComprobante(descripcion, totales));
+    if (pagada && pagada.moneda !== monedaPedido) {
+      pasaAMoneda = pagada.moneda;
+      monedaPedido = pagada.moneda;
+      total = pagada.total;
+    }
+  }
 
   let señales: Señal[] = [];
   let comprobanteCreado: { id: string } | undefined;
@@ -461,7 +498,7 @@ async function handlePaymentReceiptMessage(
       const previos = await comprobantes.listar(negocio);
       señales = calcularSeñalesPago(
         descripcion,
-        { total, pagadoAntes },
+        { total, pagadoAntes, moneda: variasMonedas ? monedaPedido : undefined },
         {
           destinos: destinosDePago(config.pagos),
           cuentas: cuentasDeConfig(config.pagos),
@@ -502,6 +539,17 @@ async function handlePaymentReceiptMessage(
   // T-30: con comprobante en mano, el pedido pasa a esperar la decisión de
   // la dueña. Un segundo comprobante del mismo pedido lo deja igual.
   const pedido = await moverPedidoDelLead(pedidos, lead.id, "por_verificar");
+  // T-166: pagó en otra de las monedas: el pedido pasa a esa, con los precios
+  // de la dueña en ella, para que en el portal vea lo que de verdad le pagaron.
+  if (pedido && pedidos && pasaAMoneda && lead.items?.length) {
+    const cambio = { moneda: pasaAMoneda, total, items: itemsDelPedido(lead.items, configDePago(config, pasaAMoneda)) };
+    try {
+      await pedidos.cambiarMoneda(pedido.id, cambio);
+      Object.assign(pedido, cambio);
+    } catch (err) {
+      console.error("[Pedidos] no se pudo pasar el pedido a la moneda del comprobante:", err);
+    }
+  }
   // T-31: el comprobante queda atado a ESTE pedido, así la decisión de la
   // dueña se registra también en el comprobante (aprobado / rechazado).
   if (pedido && comprobanteCreado && pedidos) {
@@ -515,10 +563,12 @@ async function handlePaymentReceiptMessage(
   // T-66: se suma lo que dice este comprobante. Uno con referencia repetida
   // no suma: es la misma transferencia mandada otra vez (o un pantallazo
   // reciclado), y contarla dos veces haría creer que ya no falta nada.
+  // T-165: un pago en otra moneda tampoco suma: 3.850 bolívares contados
+  // como dólares harían creer que pagó de más. Lo decide la dueña.
   let faltante: number | undefined;
-  const repetido = señales.some((s) => s.tipo === "referencia_repetida");
-  if (pedido && pedidos && descripcion.monto !== undefined && !repetido) {
-    const pagado = pagadoAntes + descripcion.monto;
+  const noSuma = señales.some((s) => s.tipo === "referencia_repetida" || s.tipo === "moneda_distinta");
+  if (pedido && pedidos && descripcion.monto !== undefined && !noSuma) {
+    const pagado = redondearCentavos(pagadoAntes + descripcion.monto);
     try {
       await pedidos.registrarPago(pedido.id, pagado);
       pedido.montoPagado = pagado;
@@ -527,11 +577,14 @@ async function handlePaymentReceiptMessage(
     }
     // Solo si quedó guardado: si no, el segundo comprobante no tendría
     // contra qué sumarse y "pedir el resto" terminaría en "monto distinto".
-    if (pedido.montoPagado === pagado && pagado < total) faltante = total - pagado;
+    if (pedido.montoPagado === pagado && pagado < total) faltante = redondearCentavos(total - pagado);
   }
 
   if (notifier && config.notifyPhoneNumber) {
-    await avisarPedidoNuevo(lead, config, notifier, pedidos, negocio, {
+    // T-166: el aviso va en la moneda del pedido (la que pagó, según el
+    // comprobante). Solo para el aviso: el lead no se guarda desde acá.
+    const leadDelAviso = variasMonedas ? { ...lead, monedaPago: monedaPedido } : lead;
+    await avisarPedidoNuevo(leadDelAviso, config, notifier, pedidos, negocio, {
       pidiendoAprobacion: true,
       comprobante: { descripcion, señales },
       pedido,
@@ -931,11 +984,22 @@ export async function handleIncoming(
           // T-24.4: reemplaza el disparador de SÍ/NO plano — no se avisa a la
           // dueña todavía, se le pide el comprobante al cliente. Recién cuando
           // llega la foto (`handlePaymentReceiptMessage`) se le avisa a ella.
-          const resumenPedido = resumenCarrito(lead.items!, config.services, config, lead.entrega);
-          const datosPago = textoCuentasPago(config.pagos);
+          // T-166: sin moneda dicha, el total en cada moneda y todas las
+          // cuentas agrupadas por la que reciben: el cliente paga con la que
+          // quiera. Si dijo una (T-164), solo esa: total y cuentas.
+          const totales = totalesPorMoneda(lead.items!, config, lead.entrega);
+          const variasMonedas = !lead.monedaPago && totales.length > 1;
+          const resumenPedido = resumenDelPedido(lead.items!, config, lead.entrega, lead.monedaPago);
+          const datosPago = variasMonedas
+            ? textoCuentasPorMoneda(config.pagos, totales, config.currency, config.locale)
+            : textoCuentasPago(config.pagos, { moneda: lead.monedaPago ?? config.currency, principal: config.currency });
           const plantillaPedir =
             config.messages.pedirComprobante ??
-            (datosPago ? DEFAULT_PEDIR_COMPROBANTE_CON_DATOS : DEFAULT_PEDIR_COMPROBANTE);
+            (datosPago
+              ? variasMonedas && gruposDeCuentas(config.pagos, totales, config.currency).length > 1
+                ? DEFAULT_PEDIR_COMPROBANTE_VARIAS_MONEDAS
+                : DEFAULT_PEDIR_COMPROBANTE_CON_DATOS
+              : DEFAULT_PEDIR_COMPROBANTE);
           // Un mensaje propio que no nombra {{datosPago}} igual recibe los
           // datos al final: sin ellos el cliente no tiene cómo pagar.
           const pedirTexto =
@@ -1112,7 +1176,8 @@ function lineaComprobante(config: BusinessConfig, descripcion: PaymentReceiptDes
     "Comprobante:",
     descripcion.banco,
     descripcion.referencia ? `ref ${descripcion.referencia}` : null,
-    descripcion.monto !== undefined ? formatPrice(config, descripcion.monto) : null,
+    // T-165: en la moneda que trae el comprobante, que puede no ser la del pedido.
+    descripcion.monto !== undefined ? formatoPrecio(descripcion.monto, descripcion.moneda ?? config.currency, config.locale) : null,
     descripcion.fechaISO ?? null,
   ].filter(Boolean);
   return partes.join(" ");
@@ -1154,6 +1219,10 @@ async function notifyOwner(
     faltante?: number;
   } = {},
 ): Promise<void> {
+  // T-164/T-166: el aviso muestra el pedido en la moneda en que pagó (o dijo
+  // que paga) el cliente; si todavía no se sabe, el total en cada moneda.
+  const configNegocio = config;
+  config = configDePago(config, lead.monedaPago);
   const pideResto = Boolean(opciones.pidiendoAprobacion && opciones.pedido && (opciones.faltante ?? 0) > 0);
   const service = config.services.find((s) => s.id === lead.serviceId);
   // T-21: un carrito (varios productos posibles) se resume aparte — no tiene
@@ -1168,7 +1237,7 @@ async function notifyOwner(
     `Cliente: ${lead.name ?? lead.contact}`,
     // T-120: saber qué anuncio trajo el pedido le dice a la dueña cuál le rinde.
     lead.origen ? `Llegó por: ${describirOrigen(lead.origen)}` : null,
-    esPedido ? resumenCarrito(lead.items!, config.services, config, lead.entrega) : null,
+    esPedido ? resumenDelPedido(lead.items!, configNegocio, lead.entrega, lead.monedaPago) : null,
     !esPedido && service
       ? `${config.pedidos?.enabled ? "Pedido" : "Servicio"}: ${service.name}`
       : null,
@@ -1208,7 +1277,7 @@ async function notifyOwner(
   // la plantilla lleva lo mínimo para decidir, y su respuesta SÍ/NO reabre la
   // ventana para el resto de la conversación.
   const resumenCarritoTexto = esPedido
-    ? resumenCarrito(lead.items!, config.services, config, lead.entrega)
+    ? resumenDelPedido(lead.items!, configNegocio, lead.entrega, lead.monedaPago)
     : (service?.name ?? lead.tentativeDate ?? "");
   // T-63: las alertas del comprobante van también en la plantilla. En la
   // prueba real un comprobante reciclado llegó por plantilla sin ningún ⚠️:
@@ -1456,7 +1525,9 @@ export async function handleOwnerApproval(
   }
 
   // 3. Aplicar la decisión al lead, al pedido y al comprobante.
-  const resumen = resumenCarrito(lead.items ?? [], config.services, config, lead.entrega);
+  // T-166: la moneda del pedido es la que pagó el cliente (sale del comprobante).
+  const enMonedaDecision = configDePago(config, pedido?.moneda ?? lead.monedaPago);
+  const resumen = resumenCarrito(lead.items ?? [], enMonedaDecision.services, enMonedaDecision, lead.entrega);
   const nombreVars = { nombre: lead.name ?? "" };
   const etiqueta = etiquetaPedido(lead, pedido ?? undefined);
 
@@ -1500,6 +1571,7 @@ export async function handleOwnerApproval(
   lead.items = undefined;
   lead.entrega = undefined;
   lead.direccion = undefined;
+  if (lead.monedaPago) lead.monedaPago = null; // T-164
   await repo.save(lead);
   await cerrarDecisionDelPedido(pedidos, comprobantes, pedido, "rechazado");
   return respuestasRechazo(message, config, pedido, lead.contact, etiqueta, nombreVars, pedidos);
@@ -1705,10 +1777,11 @@ async function decidirSoloElPedido(
   const etiqueta = `pedido #${pedido.numero} de ${pedido.cliente ?? lead.name ?? pedido.contacto}`;
   if (decision === "aceptado") {
     const codigo = await cerrarDecisionDelPedido(pedidos, comprobantes, pedido, "aprobado");
+    const enMonedaPedido = configDePago(config, pedido.moneda);
     const resumen = resumenCarrito(
       pedido.items.map((i) => ({ serviceId: i.serviceId, cantidad: i.cantidad })),
-      config.services,
-      config,
+      enMonedaPedido.services,
+      enMonedaPedido,
       pedido.modalidad,
     );
     return {

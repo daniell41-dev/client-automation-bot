@@ -8,11 +8,16 @@ import type { BusinessConfig, Service } from "@/core/types";
  * se escribe "Bs. 3.850": ese sale fijo.
  */
 export function formatoPrecio(monto: number, moneda: string, locale = "es-CO"): string {
+  // T-165: un comprobante de Zelle o Binance trae centavos (US$ 9,99), y
+  // redondearlos haría decir "pagó US$ 10" a uno que pagó de menos. Los
+  // pesos nunca se escriben con centavos; un monto entero, en ninguna moneda.
+  const decimales = moneda !== "COP" && !Number.isInteger(monto) ? 2 : 0;
+  const cifras = { minimumFractionDigits: decimales, maximumFractionDigits: decimales };
   try {
-    if (moneda === "VES") {
-      return `Bs. ${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(monto)}`;
-    }
-    return new Intl.NumberFormat(locale, { style: "currency", currency: moneda, maximumFractionDigits: 0 }).format(monto);
+    if (moneda === "VES") return `Bs. ${new Intl.NumberFormat(locale, cifras).format(monto)}`;
+    // USDT no es un código ISO: Intl no lo conoce y se escribe "10 USDT".
+    if (moneda === "USDT") return `${new Intl.NumberFormat(locale, cifras).format(monto)} USDT`;
+    return new Intl.NumberFormat(locale, { style: "currency", currency: moneda, ...cifras }).format(monto);
   } catch {
     return `${monto} ${moneda}`;
   }
@@ -63,4 +68,43 @@ export function otrosPreciosDe(
     const precio = service.preciosMoneda?.[moneda];
     return precio !== undefined && precio > 0 ? [{ moneda, precio }] : [];
   });
+}
+
+/**
+ * T-165: al revisar un comprobante, dólares y USDT cuentan como la misma
+ * moneda. Valen lo mismo para la dueña (que los cobra igual) y el modelo que
+ * lee la captura los confunde seguido: marcarlos como "moneda distinta" sería
+ * una alarma falsa en casi todos los pagos de Binance.
+ */
+export function monedasEquivalentes(a: string, b: string): boolean {
+  const grupo = (m: string) => (m === "USDT" ? "USD" : m);
+  return grupo(a) === grupo(b);
+}
+
+const ALIAS_MONEDA: Record<string, MonedaExtra> = {
+  COP: "COP",
+  VES: "VES",
+  VEF: "VES",
+  BS: "VES",
+  "BS.": "VES",
+  "BS.S": "VES",
+  USD: "USD",
+  "US$": "USD",
+  USDT: "USDT",
+};
+
+/**
+ * T-165: la moneda que el modelo leyó en un comprobante, normalizada. Lo que
+ * no reconoce queda sin leer (`undefined`) en vez de invalidar el comprobante
+ * entero: antes, un "USD" hacía fallar la lectura y al cliente le llegaba
+ * "no pude leer bien el comprobante".
+ */
+export function leerMonedaComprobante(valor: unknown): MonedaExtra | undefined {
+  if (typeof valor !== "string") return undefined;
+  return ALIAS_MONEDA[valor.trim().toUpperCase()];
+}
+
+/** T-165: centavos sin errores de coma flotante (0,1 + 0,2 no da 0,3 exacto). */
+export function redondearCentavos(monto: number): number {
+  return Math.round(monto * 100) / 100;
 }

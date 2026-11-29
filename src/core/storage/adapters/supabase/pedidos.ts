@@ -107,6 +107,10 @@ export class SupabasePedidoRepository implements PedidoRepository {
     await this.db.updatePedidoMontoPagado(id, montoPagado);
   }
 
+  async cambiarMoneda(id: string, cambio: Pick<Pedido, "moneda" | "total" | "items">): Promise<void> {
+    await this.db.updatePedidoMoneda(id, cambio);
+  }
+
   async pedirCuentaDevolucion(id: string): Promise<void> {
     await this.db.updatePedidoDevolucion(id, { devolucion_estado: "pidiendo_cuenta" });
   }

@@ -97,6 +97,10 @@ export interface AgentLeadState {
    * de antes del PR5 que arman este objeto a mano.
    */
   esperandoAprobacion?: boolean;
+  /** T-164: la moneda en que va a pagar y el total ya calculado en ella (si dijo una que no es la principal). */
+  pago?: { moneda: string; total: string };
+  /** T-166: el total del carrito en cada moneda posible ("Bs. 3.850 · US$ 10 · 10 USDT"), si no dijo en cuál paga. */
+  totales?: string;
   /** Cuántas veces seguidas se salió del tema en esta conversación. */
   offTopicCount: number;
   /**

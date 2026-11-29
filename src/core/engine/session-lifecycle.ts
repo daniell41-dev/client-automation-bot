@@ -63,6 +63,8 @@ export function limpiarDatosCapturados(lead: Lead): void {
   // productos de antes y volvían a aparecer en el resumen siguiente. No hay
   // stock que devolver: se descuenta recién cuando el pedido pasa a la dueña.
   lead.items = undefined;
+  // T-164: la moneda era de ESE pedido (null para que también se borre en la base).
+  if (lead.monedaPago) lead.monedaPago = null;
   lead.notes = undefined;
   lead.offTopicCount = 0;
 }

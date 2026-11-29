@@ -389,6 +389,8 @@ export function ConfiguracionEditor({
           numero: c.numero.trim(),
           titular: c.titular?.trim() || undefined,
           documento: c.documento?.trim() || undefined,
+          // T-164: sin otras monedas, o en la principal, no se guarda (= la principal).
+          moneda: c.moneda && c.moneda !== moneda && (monedasExtraDe(moneda, monedasExtra) as string[]).includes(c.moneda) ? c.moneda : undefined,
         })),
       wompi: { enabled: wompiEnabled, redirectUrl: wompiRedirectUrl.trim() || undefined },
     },
@@ -842,6 +844,24 @@ export function ConfiguracionEditor({
                       placeholder={tc.cobro.documentoEjemplo}
                     />
                   </div>
+                  {/* T-164: con varias monedas, cada cuenta dice cuál recibe; al cliente le llegan solo las de su moneda. */}
+                  {monedasExtraDe(moneda, monedasExtra).length > 0 && (
+                    <div>
+                      <label className={labelCls} htmlFor={`cuenta-moneda-${i}`}>{tc.cobro.monedaCuenta}</label>
+                      <select
+                        id={`cuenta-moneda-${i}`}
+                        className={inputCls}
+                        value={cuenta.moneda ?? moneda}
+                        onChange={(e) => cambiarCuenta(i, "moneda", e.target.value)}
+                      >
+                        {[moneda, ...monedasExtraDe(moneda, monedasExtra)].map((m) => (
+                          <option key={m} value={m}>
+                            {m === "USDT" ? "USDT" : textos.comun.monedas[m as MonedaPrincipal]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                   <div className="flex items-end justify-end">
                     {cuentas.length > 1 && (
                       <button

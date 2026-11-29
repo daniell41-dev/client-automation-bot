@@ -171,6 +171,7 @@
         "titular": "A nombre de",
         "titularEjemplo": "Nombre que ve el cliente al transferir",
         "documento": "Cédula o NIT (opcional)",
+        "monedaCuenta": "Moneda que recibe",
         "documentoEjemplo": "CC 1.090.000.000",
         "quitarCuenta": "Quitar cuenta",
         "agregarCuenta": "+ Agregar otra cuenta",
