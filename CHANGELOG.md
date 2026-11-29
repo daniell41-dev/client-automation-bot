@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Nuevo
+- **La dueña elige si sus productos se venden o se agendan (T-167).** En Configuración, la tarjeta "¿Sus productos se venden o se agendan?" cambia lo que hace el asistente: armar un pedido con su total o pedir fecha y hora. Antes solo se elegía en la plantilla del rubro desde el back office, y en la prueba un negocio de cuentas de streaming le preguntaba "¿qué fecha le queda bien?" a quien pedía una pantalla de Netflix. Al cambiarlo se aplica a todos los productos.
+
 ## [1.16.0] — 2026-11-29
 
 ### Nuevo
