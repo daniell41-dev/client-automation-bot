@@ -103,3 +103,8 @@ export function leerMonedaComprobante(valor: unknown): MonedaExtra | undefined {
   if (typeof valor !== "string") return undefined;
   return ALIAS_MONEDA[valor.trim().toUpperCase()];
 }
+
+/** T-165: centavos sin errores de coma flotante (0,1 + 0,2 no da 0,3 exacto). */
+export function redondearCentavos(monto: number): number {
+  return Math.round(monto * 100) / 100;
+}

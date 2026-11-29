@@ -160,11 +160,14 @@ function buildCarritoTexto(input: AgentTurnInput): string | null {
     const service = input.services.find((s) => s.id === item.servicioId);
     return service ? sum + precioSegunUnidades(service.price, service.preciosMayor ?? [], unidades) * item.cantidad : sum;
   }, 0);
-  // T-164: si eligió pagar en otra moneda, el total que vale es el de esa moneda.
+  // T-164: si dijo que paga en otra moneda, el total que vale es el de esa moneda.
   if (input.lead.pago) return `carrito: ${lineas} — Total: ${input.lead.pago.total} (paga en ${input.lead.pago.moneda})`;
-  // La moneda de pago, si el negocio acepta varias, la pregunta el sistema: la IA no.
-  const variasMonedas = input.services.some((s) => s.otrosPrecios?.length);
-  return `carrito: ${lineas} — Total: ${formatPrice(input, total)}${variasMonedas ? " (en qué moneda paga lo pregunta el sistema; no lo preguntes tú)" : ""}`;
+  // T-166: con varias monedas, el total en cada una. El cliente elige al
+  // pagar: no hay que preguntarle, y las cuentas las manda el sistema.
+  if (input.lead.totales) {
+    return `carrito: ${lineas} — Total: ${input.lead.totales} (puede pagar en cualquiera de esas monedas; no le preguntes en cuál: al confirmar el sistema le manda las cuentas de todas)`;
+  }
+  return `carrito: ${lineas} — Total: ${formatPrice(input, total)}`;
 }
 
 function buildDatosConocidos(input: AgentTurnInput): string {

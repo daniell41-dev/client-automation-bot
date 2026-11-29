@@ -1,22 +1,27 @@
 /**
- * T-164: en qué moneda paga el cliente un pedido.
+ * T-164/T-166: en qué moneda paga el cliente un pedido.
  *
- * Un negocio que acepta varias monedas (T-163) pregunta antes del resumen,
- * igual que pregunta "¿retira o domicilio?". Desde ahí, todo lo que tiene
- * plata (resumen, total, pedido registrado, aviso a la dueña, revisión del
- * comprobante) usa `configDePago`: la misma config con los precios que la
- * dueña puso en esa moneda. Nunca se convierte entre monedas.
+ * Un negocio que acepta varias monedas (T-163) NO le pregunta al cliente en
+ * cuál va a pagar (T-166, decisión del usuario): el resumen trae el total en
+ * cada moneda, al confirmar le llegan todas las cuentas agrupadas por moneda,
+ * y la moneda en que pagó sale de su comprobante. Así venden en Venezuela, y
+ * la pregunta era un paso de más.
  *
- * Límites a propósito de la primera versión:
+ * Si el cliente la dice por su cuenta ("pago en dólares"), se aprovecha: el
+ * resumen y las cuentas salen solo en esa. Desde que se sabe la moneda, todo
+ * lo que tiene plata usa `configDePago`: la misma config con los precios que
+ * la dueña puso en esa moneda. Nunca se convierte entre monedas.
+ *
+ * Límites a propósito:
  * - Los precios al mayor solo existen en la moneda principal (decisión del
  *   usuario): en otra moneda se cobra el precio puesto, sin escalones.
  * - A domicilio con costo solo se ofrece la principal: el domicilio no tiene
  *   precio en otras monedas.
  */
 
-import { costoEntrega, totalPedido } from "@/core/engine/flows/pedido";
+import { costoEntrega, resumenCarrito, totalPedido } from "@/core/engine/flows/pedido";
 import { foldAccents } from "@/core/engine/text-normalize";
-import { formatoPrecio, monedasExtraDe } from "@/core/moneda";
+import { formatoPrecio, monedasEquivalentes, monedasExtraDe, redondearCentavos } from "@/core/moneda";
 import type { BusinessConfig, CartItem } from "@/core/types";
 
 /** Las monedas en que se puede pagar ESTE carrito, la principal primero. */
@@ -44,21 +49,67 @@ export function configDePago(config: BusinessConfig, moneda: string | null | und
   };
 }
 
-const ETIQUETA: Record<string, string> = { VES: "Bs", USD: "USD", USDT: "USDT", COP: "Pesos" };
-
-/** Los botones de la pregunta ("Bs", "USD", "USDT"). */
-export function opcionesMoneda(monedas: string[]): string[] {
-  return monedas.map((m) => ETIQUETA[m] ?? m);
+export interface TotalEnMoneda {
+  moneda: string;
+  total: number;
 }
 
-/** "¿En qué moneda va a pagar?" con el total de este pedido en cada moneda posible. */
-export function preguntaMoneda(items: CartItem[], config: BusinessConfig, entrega: string | undefined): string {
-  const lineas = monedasDePago(items, config, entrega).map((m) => {
-    const enMoneda = configDePago(config, m);
+/** T-166: el total del carrito en cada moneda en que se puede pagar, la principal primero. */
+export function totalesPorMoneda(items: CartItem[], config: BusinessConfig, entrega: string | undefined): TotalEnMoneda[] {
+  return monedasDePago(items, config, entrega).map((moneda) => {
+    const enMoneda = configDePago(config, moneda);
     // En la principal, con precios al mayor si el pedido llega a un escalón.
-    return `• ${formatoPrecio(totalPedido(items, enMoneda.services, enMoneda, entrega), m, config.locale)}`;
+    return { moneda, total: totalPedido(items, enMoneda.services, enMoneda, entrega) };
   });
-  return ["¿En qué moneda va a pagar?", ...lineas].join("\n");
+}
+
+/** T-166: "Bs. 3.850 · US$ 10 · 10 USDT". */
+export function textoTotales(totales: TotalEnMoneda[], locale?: string): string {
+  return totales.map((t) => formatoPrecio(t.total, t.moneda, locale)).join(" · ");
+}
+
+/**
+ * T-166: el resumen del pedido. Con la moneda ya sabida, todo en esa moneda;
+ * si no, las líneas en la principal y el total en cada moneda posible (el
+ * cliente elige al pagar). Con una sola moneda posible, el resumen de siempre.
+ */
+export function resumenDelPedido(
+  items: CartItem[],
+  config: BusinessConfig,
+  entrega: string | undefined,
+  monedaPago: string | null | undefined,
+): string {
+  if (monedaPago) {
+    const enMoneda = configDePago(config, monedaPago);
+    return resumenCarrito(items, enMoneda.services, enMoneda, entrega);
+  }
+  const resumen = resumenCarrito(items, config.services, config, entrega);
+  const totales = totalesPorMoneda(items, config, entrega);
+  const lineas = resumen.split("\n");
+  // `resumenCarrito` siempre termina con "Total: …": esa línea se reemplaza.
+  if (totales.length < 2 || !lineas.at(-1)?.startsWith("Total:")) return resumen;
+  lineas[lineas.length - 1] = `Total: ${textoTotales(totales, config.locale)}`;
+  return lineas.join("\n");
+}
+
+/**
+ * T-166: en qué moneda pagó el cliente, según su comprobante. Primero la
+ * moneda que leyó la IA, si es una de las del pedido (dólares y USDT se
+ * cruzan: la IA los confunde y la dueña los cobra igual). Si no la leyó, la
+ * del total que coincide con el monto: 3.850 es el total en bolívares, 10 el
+ * de dólares. `undefined` si no se sabe: quien llama deja la que tenía el
+ * pedido, y las señales avisan si no cuadra.
+ */
+export function monedaDelComprobante(
+  comprobante: { monto?: number; moneda?: string },
+  totales: TotalEnMoneda[],
+): string | undefined {
+  const { monto, moneda } = comprobante;
+  if (moneda) {
+    return (totales.find((t) => t.moneda === moneda) ?? totales.find((t) => monedasEquivalentes(t.moneda, moneda)))?.moneda;
+  }
+  if (monto === undefined) return undefined;
+  return totales.find((t) => redondearCentavos(t.total) === redondearCentavos(monto))?.moneda;
 }
 
 const PALABRAS: [string, RegExp][] = [
@@ -70,7 +121,7 @@ const PALABRAS: [string, RegExp][] = [
   ["COP", /\b(pesos?|cop)\b/],
 ];
 
-/** La moneda que nombró el cliente ("en dólares", el botón "USDT"), si está entre las posibles. */
+/** La moneda que nombró el cliente ("pago en dólares", "por binance"), si está entre las posibles. */
 export function leerMonedaElegida(texto: string, disponibles: string[]): string | undefined {
   const t = foldAccents(texto).toLowerCase();
   return PALABRAS.find(([m, r]) => disponibles.includes(m) && r.test(t))?.[0];

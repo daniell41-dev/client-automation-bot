@@ -1,14 +1,16 @@
 /**
- * T-164: un negocio que acepta varias monedas pregunta en cuál va a pagar el
- * cliente, y el total sale con los precios que la dueña puso en esa moneda.
+ * T-164/T-166: un negocio que acepta varias monedas muestra el total en cada
+ * una (con los precios que puso la dueña) y la moneda en que pagó el cliente
+ * sale de su comprobante.
  */
 import { describe, expect, it } from "vitest";
 import {
   configDePago,
   leerMonedaElegida,
+  monedaDelComprobante,
   monedasDePago,
-  opcionesMoneda,
-  preguntaMoneda,
+  resumenDelPedido,
+  totalesPorMoneda,
 } from "@/core/engine/moneda-pago";
 import { resumenCarrito, totalPedido } from "@/core/engine/flows/pedido";
 import type { BusinessConfig, CartItem } from "@/core/types";
@@ -75,13 +77,58 @@ describe("configDePago", () => {
   });
 });
 
-describe("la pregunta", () => {
-  it("dice el total en cada moneda posible, con botones", () => {
-    const texto = preguntaMoneda(netflix, config, "Retiro").replace(/ /g, " ");
-    expect(texto).toContain("¿En qué moneda va a pagar?");
-    expect(texto).toContain("Bs. 3.850");
-    expect(texto).toContain("US$ 10");
-    expect(texto).toContain("10 USDT");
-    expect(opcionesMoneda(["VES", "USD", "USDT"])).toEqual(["Bs", "USD", "USDT"]);
+describe("totales en cada moneda (T-166)", () => {
+  const sinNbsp = (t: string) => t.replace(/\u00a0/g, " ");
+
+  it("el total del carrito en cada moneda posible, la principal primero", () => {
+    expect(totalesPorMoneda(ambos, config, "Retiro")).toEqual([
+      { moneda: "VES", total: 6850 },
+      { moneda: "USD", total: 18 },
+    ]);
+  });
+
+  it("el resumen trae el total en todas las monedas; las líneas van en la principal", () => {
+    const texto = sinNbsp(resumenDelPedido(netflix, config, "Retiro", undefined));
+    expect(texto).toContain("1x Netflix — Bs. 3.850");
+    expect(texto.split("\n").at(-1)).toBe("Total: Bs. 3.850 · US$ 10 · 10 USDT");
+  });
+
+  it("si el cliente dijo en qué moneda paga, el resumen sale solo en esa", () => {
+    const texto = sinNbsp(resumenDelPedido(netflix, config, "Retiro", "USD"));
+    expect(texto).toContain("Total: US$ 10");
+    expect(texto).not.toContain("Bs.");
+  });
+
+  it("con una sola moneda posible (a domicilio con costo), el resumen de siempre", () => {
+    const texto = resumenDelPedido(netflix, config, "Domicilio", undefined);
+    expect(texto).toBe(resumenCarrito(netflix, config.services, config, "Domicilio"));
+  });
+});
+
+describe("monedaDelComprobante (T-166)", () => {
+  const totales = [
+    { moneda: "VES", total: 3850 },
+    { moneda: "USD", total: 10 },
+    { moneda: "USDT", total: 10 },
+  ];
+
+  it("la moneda que leyó la IA, si es una de las del pedido", () => {
+    expect(monedaDelComprobante({ monto: 10, moneda: "USDT" }, totales)).toBe("USDT");
+    expect(monedaDelComprobante({ monto: 3850, moneda: "VES" }, totales)).toBe("VES");
+  });
+
+  it("dólares y USDT se cruzan si el pedido solo admite uno de los dos", () => {
+    expect(monedaDelComprobante({ monto: 10, moneda: "USDT" }, totales.slice(0, 2))).toBe("USD");
+  });
+
+  it("sin moneda leída, la del total que coincide con el monto", () => {
+    expect(monedaDelComprobante({ monto: 3850 }, totales)).toBe("VES");
+    expect(monedaDelComprobante({ monto: 10 }, totales)).toBe("USD");
+  });
+
+  it("una moneda que el pedido no admite, o un monto que no coincide con ningún total: no se sabe", () => {
+    expect(monedaDelComprobante({ monto: 50000, moneda: "COP" }, totales)).toBeUndefined();
+    expect(monedaDelComprobante({ monto: 7 }, totales)).toBeUndefined();
+    expect(monedaDelComprobante({}, totales)).toBeUndefined();
   });
 });
