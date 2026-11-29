@@ -110,6 +110,20 @@
         "guardar": "Guardar conexión",
         "ejemplo": "123456789012345"
       },
+      "datosPostPago": {
+        "titulo": "Datos que pide después del pago",
+        "subtitulo": "Si necesita algo del cliente cuando ya pagó (el nombre de su perfil, un código, su correo…), el asistente se lo pide al aprobar el pedido, una pregunta a la vez, y usted recibe las respuestas por WhatsApp.",
+        "pregunta": "Pregunta al cliente",
+        "ejemploPregunta": "Envíeme el nombre para su perfil.",
+        "ejemploPregunta2": "Dígame un código de 4 números para su perfil 📲",
+        "etiqueta": "Cómo lo ve usted en el aviso",
+        "ejemploEtiqueta": "Perfil",
+        "ejemploEtiqueta2": "Código",
+        "codigo4": "Solo un código de 4 números",
+        "quitar": "Quitar",
+        "agregar": "+ Agregar dato",
+        "ayuda": "Hasta 4 datos. Si el cliente no contesta en 48 horas, la conversación sigue normal. Se guarda con el botón de abajo."
+      },
       "referencias": {
         "titulo": "Referencias, tallas y colores",
         "subtitulo": "Actívelo si sus clientes piden por código («la 102») o eligen talla, color o sabor. Aparece en cada producto de su menú y el asistente pregunta lo que falte antes de cerrar el pedido.",

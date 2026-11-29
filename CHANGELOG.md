@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Nuevo
+- **Datos que se piden después del pago (T-154).** En Configuración, la tarjeta "Datos que pide después del pago" deja escribir hasta 4 preguntas (por ejemplo "Envíeme el nombre para su perfil" y "Dígame un código de 4 números"). Cuando la dueña aprueba el pedido, el asistente hace la primera pregunta al final de la confirmación y las demás una por una. Un dato marcado "Solo un código de 4 números" se vuelve a pedir si no lo es. Al terminar, la dueña recibe por WhatsApp "📲 el pedido #12 de Carla mandó sus datos: Perfil: Carla · Código: 4821". Si el cliente no contesta en 48 horas, la conversación sigue normal. Requiere la migración `0037_datos_post_pago.sql`.
+
 ## [1.16.0] — 2026-11-29
 
 ### Nuevo

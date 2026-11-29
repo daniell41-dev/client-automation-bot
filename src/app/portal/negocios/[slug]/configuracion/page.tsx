@@ -69,6 +69,7 @@ export default async function ConfiguracionPage({
       initialSeguimientos={config.seguimientos}
       initialCatalogo={config.catalogo}
       initialResumenDiario={config.resumenDiario}
+      initialDatosPostPago={config.datosPostPago}
       candidatosSeguimiento={candidatos}
     />
   );

@@ -90,6 +90,8 @@ const PATCH_KEYS = [
   "currency",
   // T-163: otras monedas que acepta (cada producto pone su precio en ellas).
   "monedasExtra",
+  // T-154: lo que se le pide al cliente después de aprobar el pago.
+  "datosPostPago",
   "personas",
   "messages",
   "pedidos",
