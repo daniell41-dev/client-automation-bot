@@ -56,7 +56,7 @@ const enLanding = (frase: string) => expect(html, frase).toContain(frase);
 
 describe("T-87: las conversaciones de la landing son las del bot", () => {
   it("barbería y estética: bienvenida con servicios y cita agendada (modo guiado)", async () => {
-    const config: BusinessConfig = { ...plantilla("peluqueria"), slug: "peluqueria", botActivo: true };
+    const config: BusinessConfig = { ...plantilla("belleza"), slug: "peluqueria", botActivo: true };
     // T-88: la hora del primer mensaje se recuerda: después del nombre pasa directo a confirmar.
     const { textos, opciones } = await conversar(config, ["¿Tiene turno hoy a las 5?", "Corte caballero", "Andrés", "Sí, confirmar"]);
     // Sin saltos: la landing muestra todas las respuestas, en orden.

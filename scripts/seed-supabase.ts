@@ -3,7 +3,7 @@
  *
  * Crea los datos de demostración a partir de la config de código:
  *   1. Usuario demo (dueño del negocio de ejemplo, rol invitado).
- *   2. Rubro "estetica" con la plantilla de Estética Bella (es_demo).
+ *   2. Rubros base; "belleza" es el demo (es_demo).
  *   3. Negocio "demo-estetica" (es_demo) — el que usa /demo y su chat.
  *
  * Opcional: crear el primer administrador del back office:
@@ -20,7 +20,7 @@ import { RUBROS_BASE } from "@/businesses/rubros";
 import { parseBusinessConfig } from "@/core/config-schema";
 
 const DEMO_EMAIL = "demo@demo.local";
-const RUBRO_SLUG = "estetica";
+const RUBRO_SLUG = "belleza";
 const NEGOCIO_SLUG = "demo-estetica";
 
 async function main() {
@@ -61,9 +61,11 @@ async function main() {
 
   await admin.from("profiles").update({ role: "invitado" }).eq("id", demoUserId);
 
-  // ── 2. Rubros base (T-40): belleza, peluquería, masajes y restaurante ─────
+  // ── 2. Rubros base (T-40, T-145): belleza, restaurante, tienda y servicios ─
   // Cada plantilla pasa por el schema antes de guardarse (regla 5 de
-  // AGENTS.md). Solo "estetica" es demo (visible sin sesión en /demo).
+  // AGENTS.md). Solo "belleza" es demo (visible sin sesión en /demo). Antes
+  // de correr el seed en una base vieja, `pnpm rubros:unificar --aplicar`:
+  // si no, "belleza" se crea aparte de "estetica".
   let rubroDemoId: string | undefined;
   for (const base of RUBROS_BASE) {
     const plantilla = parseBusinessConfig(JSON.parse(JSON.stringify(base.template)));

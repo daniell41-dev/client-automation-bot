@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Nuevo
+- **Cuatro rubros en vez de seis (T-145).** Belleza (junta Estética, Peluquería/Barbería y Masajes/Spa), Restaurante, Tienda / Mayorista (antes Ropa / Mayorista) y Servicios. Es la base para que el portal le hable a cada uno con su lenguaje. **Para aplicarlo en la base:** `pnpm rubros:unificar` (muestra qué haría) y luego `pnpm rubros:unificar --aplicar`; los negocios conservan su configuración, solo cambian de rubro. Después, `pnpm rubros:nuevos --aplicar` crea los que falten.
+
 ## [1.17.0] — 2026-11-29
 
 ### Nuevo

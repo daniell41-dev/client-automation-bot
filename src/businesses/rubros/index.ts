@@ -4,14 +4,13 @@
  *
  * Son SOLO datos: precios y textos de ejemplo que la dueña reemplaza en el
  * portal. Lo que sí define cada rubro es la forma — si sus ítems se agendan
- * (belleza, peluquería, masajes) o se venden (restaurante), qué campos tiene
+ * (belleza, servicios) o se venden (restaurante, tienda), qué campos tiene
  * el catálogo y si pregunta domicilio o recoger. Todas pasan por
  * `businessConfigSchema` antes de guardarse (regla 5 de AGENTS.md); el test
  * de este archivo lo verifica.
  */
 
 import type { BusinessConfig } from "@/core/types";
-import { esteticaBella } from "@/businesses/estetica-bella/config";
 
 export interface RubroBase {
   slug: string;
@@ -48,44 +47,30 @@ const BASE: Pick<BusinessConfig, "currency" | "locale" | "timezone" | "followUps
   botActivo: false,
 };
 
+/**
+ * T-145: un solo rubro para estética, peluquería, barbería y spa. Antes eran
+ * tres rubros con plantillas casi iguales (todas agendan); juntos, el portal
+ * les habla con un solo lenguaje ("servicios", "citas", "clientes") y el
+ * admin no tiene que elegir entre tres parecidos. La dueña borra los
+ * servicios de ejemplo que no ofrece.
+ */
 const belleza: BusinessConfig = {
-  ...esteticaBella,
   ...BASE,
-  slug: "estetica",
-  name: "Estética",
-  rubro: "Belleza / Estética",
-  direccion: undefined,
-};
-
-const peluqueria: BusinessConfig = {
-  ...BASE,
-  slug: "peluqueria",
-  name: "Peluquería",
-  rubro: "Peluquería / Barbería",
+  slug: "belleza",
+  name: "Belleza",
+  rubro: "Belleza",
   catalogo: { etiqueta: { singular: "Servicio", plural: "Servicios" }, modoPorDefecto: "cita" },
   services: [
     { id: "corte-dama", name: "Corte dama", description: "Corte y secado.", price: 35000, durationMinutes: 45, keywords: ["corte", "dama", "pelo"], reservable: true },
     { id: "corte-caballero", name: "Corte caballero", description: "Corte con máquina y tijera.", price: 20000, durationMinutes: 30, keywords: ["corte", "caballero", "barba"], reservable: true },
     { id: "tinte", name: "Tinte", description: "Color completo con productos profesionales.", price: 90000, durationMinutes: 120, keywords: ["tinte", "color", "mechas"], reservable: true },
+    { id: "unas", name: "Uñas", description: "Manicure y pedicure semipermanente.", price: 60000, durationMinutes: 45, keywords: ["unas", "manicure", "pedicure", "semipermanente"], reservable: true },
+    { id: "limpieza-facial", name: "Limpieza facial", description: "Limpieza profunda con extracción e hidratación.", price: 120000, durationMinutes: 60, keywords: ["facial", "limpieza", "cara"], reservable: true },
+    { id: "masaje-relajante", name: "Masaje relajante", description: "Masaje de cuerpo completo con aceites.", price: 80000, durationMinutes: 60, keywords: ["masaje", "relajante", "spa"], reservable: true },
   ],
   messages: mensajesCita("✂️"),
   horarios: HORARIO_SALON,
-  ai: { enabled: true, knowledge: "Peluquería y barbería. Atendemos con cita previa." },
-};
-
-const masajes: BusinessConfig = {
-  ...BASE,
-  slug: "masajes",
-  name: "Masajes",
-  rubro: "Masajes / Spa",
-  catalogo: { etiqueta: { singular: "Servicio", plural: "Servicios" }, modoPorDefecto: "cita" },
-  services: [
-    { id: "relajante", name: "Masaje relajante", description: "Masaje de cuerpo completo con aceites.", price: 80000, durationMinutes: 60, keywords: ["relajante", "masaje", "cuerpo"], reservable: true },
-    { id: "descontracturante", name: "Masaje descontracturante", description: "Trabajo profundo en espalda y cuello.", price: 95000, durationMinutes: 60, keywords: ["descontracturante", "espalda", "cuello", "dolor"], reservable: true },
-  ],
-  messages: mensajesCita("🌿"),
-  horarios: HORARIO_SALON,
-  ai: { enabled: true, knowledge: "Spa de masajes. Atendemos con cita previa." },
+  ai: { enabled: true, knowledge: "Salón de belleza: peluquería, barbería, uñas, estética y masajes. Atendemos con cita previa." },
 };
 
 const restaurante: BusinessConfig = {
@@ -130,11 +115,11 @@ const restaurante: BusinessConfig = {
  * clientes piden por referencia ("la 102") y eligen talla y color: es el
  * único rubro que trae esos dos campos encendidos.
  */
-const ropa: BusinessConfig = {
+const tienda: BusinessConfig = {
   ...BASE,
-  slug: "ropa",
-  name: "Ropa al por mayor",
-  rubro: "Ropa / Mayorista",
+  slug: "tienda",
+  name: "Tienda",
+  rubro: "Tienda / Mayorista",
   catalogo: {
     etiqueta: { singular: "Producto", plural: "Catálogo" },
     modoPorDefecto: "pedido",
@@ -211,10 +196,19 @@ const servicios: BusinessConfig = {
 };
 
 export const RUBROS_BASE: RubroBase[] = [
-  { slug: "estetica", nombre: "Belleza / Estética", descripcion: "Salones de belleza: faciales, uñas, pestañas y depilación.", template: belleza },
-  { slug: "peluqueria", nombre: "Peluquería / Barbería", descripcion: "Cortes, tintes y barba, con cita previa.", template: peluqueria },
-  { slug: "masajes", nombre: "Masajes / Spa", descripcion: "Masajes y tratamientos de spa, con cita previa.", template: masajes },
+  { slug: "belleza", nombre: "Belleza", descripcion: "Peluquería, barbería, uñas, estética y spa, con cita previa.", template: belleza },
   { slug: "restaurante", nombre: "Restaurante", descripcion: "Pedidos para domicilio o para recoger, con pago verificado y código de retiro.", template: restaurante },
-  { slug: "ropa", nombre: "Ropa / Mayorista", descripcion: "Ventas por referencia, con tallas y colores, para envío o para recoger.", template: ropa },
+  { slug: "tienda", nombre: "Tienda / Mayorista", descripcion: "Ventas por referencia, con tallas, colores y precios al mayor, para envío o para recoger.", template: tienda },
   { slug: "servicios", nombre: "Servicios", descripcion: "Técnicos, asesorías, reparaciones o clases, con cita previa.", template: servicios },
 ];
+
+/**
+ * T-145: los rubros que existían antes de unificar, y a cuál pasan. Lo usa
+ * `scripts/rubros-unificar.ts` para mover los negocios y asignaciones.
+ */
+export const RUBROS_UNIFICADOS: Record<string, string> = {
+  estetica: "belleza",
+  peluqueria: "belleza",
+  masajes: "belleza",
+  ropa: "tienda",
+};

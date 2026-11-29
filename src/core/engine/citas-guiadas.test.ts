@@ -31,7 +31,7 @@ class Repo implements LeadRepository {
   }
 }
 
-const peluqueria: BusinessConfig = { ...RUBROS_BASE.find((r) => r.slug === "peluqueria")!.template, slug: "peluqueria", botActivo: true };
+const peluqueria: BusinessConfig = { ...RUBROS_BASE.find((r) => r.slug === "belleza")!.template, slug: "peluqueria", botActivo: true };
 const ahora = new Date("2026-11-17T15:00:00-05:00"); // martes, dentro del horario
 
 async function conversar(mensajes: string[]) {
