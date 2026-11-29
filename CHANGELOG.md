@@ -6,6 +6,8 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.16.0] — 2026-11-29
+
 ### Nuevo
 - **El cliente paga en la moneda que quiera (T-164, T-166).** En un negocio que acepta varias monedas, el resumen del pedido trae el total en cada una ("Total: Bs. 3.850 · US$ 10 · 10 USDT") y, al confirmar, el cliente recibe todas las cuentas agrupadas por moneda, cada grupo con su total, para pagar como le quede mejor (cada cuenta tiene ahora el campo "Moneda que recibe" en Configuración; una cuenta sin moneda va en la principal). No se le pregunta en qué moneda va a pagar: la moneda sale de su comprobante, y el pedido pasa a esa moneda con los precios que puso la dueña, así el aviso y el portal muestran lo que de verdad pagó. Si el cliente la dice por su cuenta ("pago en dólares"), el resumen y las cuentas salen solo en esa. Solo se ofrecen las monedas en que todos los productos del pedido tienen precio; a domicilio con costo, solo la principal. Requiere la migración `0035_moneda_pago.sql`.
 - **Comprobantes en dólares y USDT (T-165).** El lector de comprobantes ahora entiende pagos de Zelle (dólares) y Binance (USDT); antes, un comprobante en dólares no se podía leer y al cliente le llegaba "no pude leer bien el comprobante". En un negocio de varias monedas, la revisión compara contra el total en la moneda en que pagó el cliente; si paga en una que el pedido no admite (pesos en un negocio de bolívares y dólares), o el resto en otra moneda que el primer pago, la dueña recibe el aviso "El comprobante está en $ 50.000 y el pedido es en Bs. 3.850" y ese pago no se suma como abonado. Dólares y USDT cuentan como la misma moneda. Los montos con centavos se muestran con centavos (US$ 9,99).
