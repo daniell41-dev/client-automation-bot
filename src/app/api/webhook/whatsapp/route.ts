@@ -165,9 +165,18 @@ export async function processWebhookPayload(payload: unknown): Promise<void> {
       }
 
       const resolved = await resolveBusinessByPhoneNumberId(parsed.phoneNumberId);
-      if (!resolved) continue; // negocio no registrado → ignorar
+      // T-169: estos dos casos no contestan a propósito, pero dejan una línea:
+      // en la prueba de "Tienda virtual" el asistente no respondía y los
+      // registros no decían nada, así que hubo que adivinar la causa.
+      if (!resolved) {
+        console.warn(`[WhatsApp] mensaje ignorado: ningún negocio tiene el número ${parsed.phoneNumberId} (revise "WhatsApp phone number id" en el back office)`);
+        continue;
+      }
       const business = resolved.config;
-      if (business.botActivo === false) continue; // bot en pausa → no responder
+      if (business.botActivo === false) {
+        console.warn(`[WhatsApp] ${business.slug}: mensaje ignorado, asistente en pausa (actívelo en el portal o el back office)`);
+        continue;
+      }
 
       // T-43: se cuenta lo que entra además de lo que sale — cada mensaje
       // del cliente abre (o renueva) la ventana de 24h en la que responder

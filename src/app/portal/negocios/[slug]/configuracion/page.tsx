@@ -4,6 +4,7 @@
  * negocio — T-17: se movió acá desde "Respuestas y flujos", oculta desde T-16).
  */
 
+import { modoDeVenta } from "@/core/catalogo/modo-venta";
 import { notFound } from "next/navigation";
 import { createUserClient } from "@/lib/supabase/server";
 import { parseBusinessConfig } from "@/core/config-schema";
@@ -68,6 +69,7 @@ export default async function ConfiguracionPage({
       catalogoPdf={config.catalogoPdf}
       initialSeguimientos={config.seguimientos}
       initialCatalogo={config.catalogo}
+      initialModoVenta={modoDeVenta(config)}
       initialResumenDiario={config.resumenDiario}
       initialDatosPostPago={config.datosPostPago}
       candidatosSeguimiento={candidatos}

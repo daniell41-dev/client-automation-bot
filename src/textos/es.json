@@ -124,6 +124,19 @@
         "agregar": "+ Agregar dato",
         "ayuda": "Hasta 4 datos. Si el cliente no contesta en 48 horas, la conversación sigue normal. Se guarda con el botón de abajo."
       },
+      "modoVenta": {
+        "titulo": "¿Sus productos se venden o se agendan?",
+        "subtitulo": "Define qué hace el asistente cuando un cliente quiere uno: armar un pedido o agendar una cita.",
+        "pedido": {
+          "nombre": "Se venden (pedido)",
+          "ayuda": "El cliente arma su pedido, ve el total y paga. Para tiendas, comida, cuentas de streaming…"
+        },
+        "cita": {
+          "nombre": "Se agendan (cita)",
+          "ayuda": "El asistente pregunta fecha y hora. Para servicios con turno: estética, consultas, talleres…"
+        },
+        "ayuda": "Al cambiarlo se aplica a todos sus productos. Se guarda con el botón de abajo."
+      },
       "referencias": {
         "titulo": "Referencias, tallas y colores",
         "subtitulo": "Actívelo si sus clientes piden por código («la 102») o eligen talla, color o sabor. Aparece en cada producto de su menú y el asistente pregunta lo que falte antes de cerrar el pedido.",

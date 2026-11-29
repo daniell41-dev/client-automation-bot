@@ -263,6 +263,7 @@ export function ConfiguracionEditor({
   catalogoPdf,
   initialSeguimientos,
   initialCatalogo,
+  initialModoVenta,
   initialResumenDiario,
   initialDatosPostPago,
   candidatosSeguimiento,
@@ -286,6 +287,8 @@ export function ConfiguracionEditor({
   catalogoPdf: BusinessConfig["catalogoPdf"];
   initialSeguimientos: BusinessConfig["seguimientos"];
   initialCatalogo: BusinessConfig["catalogo"];
+  /** T-167: si sus productos se venden o se agendan. */
+  initialModoVenta: "pedido" | "cita";
   initialResumenDiario: BusinessConfig["resumenDiario"];
   /** T-154: lo que se le pide al cliente después de aprobar el pago. */
   initialDatosPostPago: BusinessConfig["datosPostPago"];
@@ -301,6 +304,7 @@ export function ConfiguracionEditor({
   const datosPostPagoCompletos = datosPostPago
     .map((d) => ({ ...d, etiqueta: d.etiqueta.trim(), pregunta: d.pregunta.trim() }))
     .filter((d) => d.etiqueta && d.pregunta);
+  const [modoVenta, setModoVenta] = useState(initialModoVenta);
   const [campoReferencia, setCampoReferencia] = useState(initialCatalogo?.campos?.referencia === true);
   const [campoDetalles, setCampoDetalles] = useState(initialCatalogo?.campos?.detalles === true);
   // T-143: escalones al mayor (iguales para todo el catálogo). Como texto
@@ -373,6 +377,7 @@ export function ConfiguracionEditor({
       campos: { ...initialCatalogo?.campos, referencia: campoReferencia, detalles: campoDetalles },
       escalonesMayor: escalones.length > 0 ? escalonesNum : undefined,
     },
+    modoVenta,
     resumenDiario: { activo: resumenDiario },
     datosPostPago: datosPostPagoCompletos.length > 0 ? datosPostPagoCompletos : undefined,
     seguimientos: {
@@ -511,6 +516,34 @@ export function ConfiguracionEditor({
             />
           </div>
         </ActionForm>
+      </Card>
+
+      {/* T-167: se venden o se agendan */}
+      <Card title={tc.modoVenta.titulo} subtitle={tc.modoVenta.subtitulo}>
+        <div className="space-y-3">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(["pedido", "cita"] as const).map((m) => (
+              <label
+                key={m}
+                className={`flex cursor-pointer items-start gap-2 rounded-[10px] border px-3 py-2 text-sm ${modoVenta === m ? "border-primary bg-surface-3" : "border-line"}`}
+              >
+                <input
+                  type="radio"
+                  name="modo-venta"
+                  value={m}
+                  checked={modoVenta === m}
+                  onChange={() => setModoVenta(m)}
+                  className="mt-1"
+                />
+                <span>
+                  <span className="block font-semibold text-ink">{tc.modoVenta[m].nombre}</span>
+                  <span className="block text-xs text-ink-soft">{tc.modoVenta[m].ayuda}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-ink-soft">{tc.modoVenta.ayuda}</p>
+        </div>
       </Card>
 
       {/* T-110: referencia y detalles en el menú */}
