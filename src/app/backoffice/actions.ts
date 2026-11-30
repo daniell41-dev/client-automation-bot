@@ -15,6 +15,7 @@ import { redirect } from "next/navigation";
 import { createUserClient, getUserRole } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseBusinessConfig } from "@/core/config-schema";
+import { puedeActivarse } from "@/core/catalogo/eliminar";
 import { planDe } from "@/core/planes";
 import { plantilla } from "@/businesses/_template/config";
 import { invalidateBusinessCache } from "@/businesses/business-cache";
@@ -234,6 +235,8 @@ export async function toggleBotActivoNegocio(formData: FormData): Promise<void> 
     .maybeSingle();
   const config = parseBusinessConfig(negocio?.config);
   if (!config) return;
+  // T-146: un negocio sin productos no se enciende (no tendría qué ofrecer).
+  if (next && !puedeActivarse(config)) return;
 
   config.botActivo = next;
   await supabase

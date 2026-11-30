@@ -11,9 +11,9 @@ describe("parseBusinessConfig", () => {
     expect(parsed?.personas?.whatsapp?.name).toBe("Isabella");
   });
 
-  it("rechaza una config sin servicios", () => {
-    const invalida = { ...JSON.parse(JSON.stringify(esteticaBella)), services: [] };
-    expect(parseBusinessConfig(invalida)).toBeNull();
+  it("T-146: acepta una config sin servicios (la dueña vació el catálogo; el asistente queda en pausa)", () => {
+    const vacia = { ...JSON.parse(JSON.stringify(esteticaBella)), services: [] };
+    expect(parseBusinessConfig(vacia)).not.toBeNull();
   });
 
   it("rechaza un slug que no es kebab-case", () => {

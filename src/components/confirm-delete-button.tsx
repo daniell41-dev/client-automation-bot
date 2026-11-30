@@ -84,7 +84,7 @@ export function ConfirmDeleteButton({
       </button>
       <dialog
         ref={dialogRef}
-        className="w-[min(90vw,26rem)] rounded-2xl border border-line bg-surface p-5 text-ink shadow-card backdrop:bg-ink/40"
+        className="m-auto w-[min(90vw,26rem)] rounded-2xl border border-line bg-surface p-5 text-ink shadow-card backdrop:bg-ink/40"
       >
         <form action={formAction}>
           {Object.entries(hiddenFields).map(([name, value]) => (

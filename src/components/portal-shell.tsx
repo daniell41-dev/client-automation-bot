@@ -38,6 +38,8 @@ export interface ShellNegocio {
   botActivo: boolean;
   /** T-38: si vende algo (ítems de modo "pedido"); solo entonces se muestra el panel de pedidos. */
   vendePedidos?: boolean;
+  /** T-146: sin productos el asistente está en pausa y no se puede activar. */
+  catalogoVacio?: boolean;
 }
 
 const tx = textos.portal.menu;
@@ -299,6 +301,15 @@ export function PortalShell({
 
         {/* Área scrolleable */}
         <main className="flex-1 overflow-y-auto overflow-x-hidden p-5 pb-24 md:pb-5">
+          {/* T-146: en todas las pantallas del negocio, para que se vea dónde esté. */}
+          {negocio.catalogoVacio && (
+            <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-warn-bg px-4 py-3 text-sm text-warn-ink">
+              <span className="font-semibold">{tx.catalogoVacioPausa}</span>
+              <Link href={`/portal/negocios/${negocio.slug}/catalogo`} className="font-bold underline">
+                {tx.irAlCatalogo}
+              </Link>
+            </div>
+          )}
           {children}
         </main>
       </div>
