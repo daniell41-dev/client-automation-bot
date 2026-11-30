@@ -6,6 +6,8 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.18.0] — 2026-11-30
+
 ### Nuevo
 - **Eliminar varios productos a la vez (T-146).** En el Catálogo, "Seleccionar" muestra casillas; "Seleccionar todos" respeta el buscador (con "short" escrito marca solo los shorts). La confirmación nombra los productos y, si se eliminan todos, pide escribir ELIMINAR. Se puede deshacer desde el Catálogo mientras no se vuelva a guardar. Con el catálogo vacío el asistente queda en pausa, no se puede activar y todas las pantallas del negocio lo avisan.
 - **Cuatro rubros en vez de seis (T-145).** Belleza (junta Estética, Peluquería/Barbería y Masajes/Spa), Restaurante, Tienda / Mayorista (antes Ropa / Mayorista) y Servicios. Es la base para que el portal le hable a cada uno con su lenguaje. **Para aplicarlo en la base:** `pnpm rubros:unificar` (muestra qué haría) y luego `pnpm rubros:unificar --aplicar`; los negocios conservan su configuración, solo cambian de rubro. Después, `pnpm rubros:nuevos --aplicar` crea los que falten.
