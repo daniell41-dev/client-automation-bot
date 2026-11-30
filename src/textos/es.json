@@ -70,7 +70,9 @@
       "cerrarSesion": "Cerrar sesión",
       "pausarActivar": "Pausar / activar el asistente",
       "asistenteActivo": "Asistente activo",
-      "asistenteEnPausa": "Asistente en pausa"
+      "asistenteEnPausa": "Asistente en pausa",
+      "catalogoVacioPausa": "Su catálogo está vacío: el asistente está en pausa hasta que agregue productos y lo vuelva a activar.",
+      "irAlCatalogo": "Ir al catálogo"
     },
     "configuracion": {
       "diasSemana": [
@@ -513,6 +515,28 @@
         "titulo": "Precio en otras monedas",
         "precioEn": "Precio en {moneda}",
         "ayuda": "Usted pone el precio en cada moneda (el sistema no convierte). Vacío = este producto no se puede pagar en esa moneda. Las monedas se eligen en Configuración."
+      },
+      "eliminarVarios": {
+        "seleccionar": "Seleccionar",
+        "marcarVisibles": "Seleccionar los {n} que se ven",
+        "marcarTodos": "Seleccionar todos ({n})",
+        "desmarcar": "Quitar la selección",
+        "guardeAntes": "Guarde los cambios antes de eliminar varios productos.",
+        "seleccionadoUno": "1 seleccionado",
+        "seleccionados": "{n} seleccionados",
+        "eliminar": "Eliminar",
+        "tituloUno": "¿Eliminar 1 producto?",
+        "tituloVarios": "¿Eliminar {n} productos?",
+        "tituloTodos": "¿Eliminar todo el catálogo?",
+        "yMas": "… y {n} más",
+        "avisoTodos": "Su catálogo quedará vacío y el asistente se pondrá en pausa hasta que agregue productos y lo vuelva a activar.",
+        "palabraConfirmacion": "ELIMINAR",
+        "escribaParaConfirmar": "Escriba {palabra} para confirmar",
+        "sePuedeDeshacer": "Podrá deshacerlo desde esta misma pantalla mientras no vuelva a guardar el catálogo.",
+        "siEliminar": "Sí, eliminar",
+        "ultimaEliminacion": "Eliminó {n} productos el {fecha}",
+        "ultimaEliminacionUno": "Eliminó 1 producto el {fecha}",
+        "deshacer": "Deshacer"
       }
     },
     "importar": {
@@ -1620,7 +1644,17 @@
       "catalogoQuitadoElAsistente": "Catálogo quitado. El asistente ya no lo envía.",
       "noSePudoGuardarMotivo": "No se pudo guardar: {motivo}",
       "cambiosNoCumplenForma": "los cambios no cumplen la forma esperada.",
-      "monedaNoValida": "Esa moneda no está disponible. Elija pesos, bolívares o dólares."
+      "monedaNoValida": "Esa moneda no está disponible. Elija pesos, bolívares o dólares.",
+      "guardadoCatalogoVacio": "Guardado. Su catálogo quedó vacío: el asistente está en pausa hasta que agregue productos y lo vuelva a activar.",
+      "elijaQueEliminar": "Elija qué productos eliminar.",
+      "eliminados": {
+        "uno": "Se eliminó 1 producto.",
+        "varios": "Se eliminaron {n} productos."
+      },
+      "eliminadosPausa": " Su catálogo quedó vacío: el asistente está en pausa hasta que agregue productos y lo vuelva a activar.",
+      "noSePudoEliminar": "No se pudo eliminar: {message}",
+      "listoVolvieronLosProductos": "Listo: los productos volvieron al catálogo.",
+      "sigueEnPausa": " El asistente sigue en pausa: actívelo arriba cuando quiera."
     },
     "primerNegocio": {
       "noAutorizado": "No autorizado.",
