@@ -134,6 +134,13 @@ export const servicesSchema = z
   .array(serviceSchema)
   .min(1, "Agregue al menos un producto o servicio.");
 
+/**
+ * T-146: el catálogo del negocio, que puede quedar vacío (ver
+ * `core/catalogo/eliminar.ts`). Lo usan el esquema completo y el editor del
+ * portal; `servicesSchema` (mínimo 1) queda para lo que se importa.
+ */
+export const productosSchema = z.array(serviceSchema);
+
 const quickRuleSchema = z.object({
   keywords: z.array(z.string().min(1)).min(1),
   respuesta: z.string().min(1),
@@ -269,7 +276,11 @@ export const businessConfigSchema = z.object({
     .max(4)
     .optional(),
   locale: z.string().optional(),
-  services: servicesSchema,
+  // T-146: el catálogo puede quedar vacío (la dueña eliminó todo para
+  // cargarlo de nuevo). Un negocio sin productos no atiende: quien lo deja
+  // vacío lo pausa (`pausarSiCatalogoVacio`). `servicesSchema` (mínimo 1)
+  // sigue valiendo para lo que se IMPORTA: un archivo sin productos es un error.
+  services: productosSchema,
   // T-21: tiene que estar declarado acá o Zod lo descarta EN SILENCIO al
   // parsear (el repo no usa `.strict()` ni `.passthrough()`), y el bloque se
   // perdería entre la plantilla del rubro y el config del negocio sin que
@@ -337,6 +348,9 @@ export const businessConfigSchema = z.object({
     .object({
       fecha: z.string(),
       services: z.array(serviceSchema),
+      // T-146: también se respalda antes de eliminar varios productos; sin
+      // declarar = una importación (los respaldos de antes de T-146).
+      motivo: z.enum(["importacion", "eliminacion"]).optional(),
     })
     .optional(),
   // Almacenamiento propio del negocio (multi-tenant sin Supabase).

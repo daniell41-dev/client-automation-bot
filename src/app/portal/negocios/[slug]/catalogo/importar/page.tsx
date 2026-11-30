@@ -28,7 +28,7 @@ export default async function ImportarPage({ params }: { params: Promise<{ slug:
       escalonesMayor={config.catalogo?.escalonesMayor ?? []}
       currency={config.currency}
       locale={config.locale ?? "es-CO"}
-      respaldo={config.respaldoCatalogo ? { fecha: config.respaldoCatalogo.fecha, cantidad: config.respaldoCatalogo.services.length } : null}
+      respaldo={config.respaldoCatalogo && config.respaldoCatalogo.motivo !== "eliminacion" ? { fecha: config.respaldoCatalogo.fecha, cantidad: config.respaldoCatalogo.services.length } : null}
     />
   );
 }

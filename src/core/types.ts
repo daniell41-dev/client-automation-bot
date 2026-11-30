@@ -559,7 +559,7 @@ export interface BusinessConfig {
    * para el botón "Deshacer". Solo el último; lo borra deshacer o un nuevo
    * respaldo lo reemplaza.
    */
-  respaldoCatalogo?: { fecha: string; services: Service[] };
+  respaldoCatalogo?: { fecha: string; services: Service[]; motivo?: "importacion" | "eliminacion" };
 }
 
 /** Evento de calendario normalizado, independiente del proveedor (Google, etc.). */

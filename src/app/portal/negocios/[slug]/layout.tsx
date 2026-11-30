@@ -39,6 +39,7 @@ export default async function NegocioLayout({
       catalogo: config?.catalogo,
       botActivo: config?.botActivo !== false,
       vendePedidos: config?.services.some((s) => modoDelItem(s, config.catalogo) === "pedido") ?? false,
+      catalogoVacio: config ? config.services.length === 0 : false,
     };
   });
 

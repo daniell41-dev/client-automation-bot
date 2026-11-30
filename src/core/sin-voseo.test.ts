@@ -181,7 +181,7 @@ describe("sin voseo en lo que lee una persona (T-78)", () => {
   });
 
   it("una cita de peluquería, de la bienvenida a la confirmación", async () => {
-    const config = plantilla("peluqueria");
+    const config = plantilla("belleza");
     const repo = new RepoEnMemoria();
     const enviados: OutgoingMessage[] = [];
     const notifier = { async send(m: OutgoingMessage) { enviados.push(m); } };

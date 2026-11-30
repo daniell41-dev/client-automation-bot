@@ -9,12 +9,13 @@
 import { useActionState, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
-import { Check, FileUp, Pencil, Plus, X } from "lucide-react";
+import { Check, FileUp, ListChecks, Pencil, Plus, X } from "lucide-react";
 import { mostrarDetalles, mostrarReferencia } from "@/core/catalogo-campos";
 import { detallesDe, preguntaDetalles } from "@/core/engine/detalles";
 import type { CatalogoConfig, Service } from "@/core/types";
-import { servicesSchema } from "@/core/config-schema";
+import { productosSchema } from "@/core/config-schema";
 import { guardarConfigParcial, type ActionState } from "@/app/portal/actions";
+import { DeshacerEliminacion, EliminarVarios } from "./eliminar-varios";
 import { Card, EmptyState, SearchInput, Toggle } from "@/components/ui";
 import { PhonePreview } from "@/components/phone-preview";
 import { catalogCopy, catalogItemLabel, rubroVisual } from "@/components/rubro-visual";
@@ -95,6 +96,7 @@ export function CatalogoEditor({
   locale,
   botName,
   botActivo,
+  ultimaEliminacion,
 }: {
   slug: string;
   rubro: string;
@@ -107,6 +109,8 @@ export function CatalogoEditor({
   locale: string;
   botName: string;
   botActivo: boolean;
+  /** T-146: la última eliminación de varios productos, para ofrecer deshacerla. */
+  ultimaEliminacion?: { fecha: string; cantidad: number } | null;
 }) {
   const [services, setServices] = useState<Service[]>(initialServices);
   const [selectedId, setSelectedId] = useState<string | null>(
@@ -185,6 +189,36 @@ export function CatalogoEditor({
     });
   };
   const selected = services.find((s) => s.id === selectedId) ?? null;
+
+  // T-146: selección para eliminar varios. "Seleccionar todos" respeta el
+  // buscador: con "short" escrito marca solo los shorts (borrar una colección).
+  const [seleccionando, setSeleccionando] = useState(false);
+  const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
+  const [avisoGuardar, setAvisoGuardar] = useState(false);
+  // La eliminación se hace en el servidor sobre lo GUARDADO: con cambios sin
+  // guardar, esos cambios se perderían sin aviso. Primero se guarda.
+  const sinGuardar = JSON.stringify(services) !== JSON.stringify(initialServices);
+  const alternar = (id: string) =>
+    setSeleccion((prev) => {
+      const sig = new Set(prev);
+      if (sig.has(id)) sig.delete(id);
+      else sig.add(id);
+      return sig;
+    });
+  const todosVisiblesMarcados = visibles.length > 0 && visibles.every((s) => seleccion.has(s.id));
+  const marcarVisibles = () =>
+    setSeleccion((prev) => {
+      const sig = new Set(prev);
+      for (const s of visibles) {
+        if (todosVisiblesMarcados) sig.delete(s.id);
+        else sig.add(s.id);
+      }
+      return sig;
+    });
+  const salirSeleccion = () => {
+    setSeleccionando(false);
+    setSeleccion(new Set());
+  };
   // T-124: el detalle en edición, solo si es de ESTE producto.
   const enEdicion = editando && selected && editando.serviceId === selected.id ? editando.nombre : null;
 
@@ -212,7 +246,7 @@ export function CatalogoEditor({
    * error se vea en el campo real, no en un aviso genérico.
    */
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
-    const result = servicesSchema.safeParse(services);
+    const result = productosSchema.safeParse(services);
     if (result.success) {
       setFieldErrors({});
       return;
@@ -261,7 +295,51 @@ export function CatalogoEditor({
             className="inline-flex items-center gap-1.5 rounded-[10px] border border-line px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-surface-3"
           >
             <FileUp className="h-4 w-4" />{tt.importar}</Link>
+          {/* T-146: eliminar varios productos a la vez. */}
+          {services.length > 0 && !seleccionando && (
+            <button
+              type="button"
+              onClick={() => {
+                if (sinGuardar) {
+                  setAvisoGuardar(true);
+                  return;
+                }
+                setAvisoGuardar(false);
+                setSelectedId(null);
+                setSeleccionando(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-[10px] border border-line px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-surface-3"
+            >
+              <ListChecks className="h-4 w-4" />
+              {tt.eliminarVarios.seleccionar}
+            </button>
+          )}
         </div>
+        {avisoGuardar && sinGuardar && (
+          <p className="rounded-[10px] bg-warn-bg px-3 py-2 text-sm text-warn-ink">{tt.eliminarVarios.guardeAntes}</p>
+        )}
+
+        {/* T-146: deshacer la última eliminación de varios. */}
+        {ultimaEliminacion && !seleccionando && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-2 px-4 py-2.5 text-sm text-ink">
+            <span>
+              {formato(ultimaEliminacion.cantidad === 1 ? tt.eliminarVarios.ultimaEliminacionUno : tt.eliminarVarios.ultimaEliminacion, {
+                n: ultimaEliminacion.cantidad,
+                fecha: new Date(ultimaEliminacion.fecha).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }),
+              })}
+            </span>
+            <DeshacerEliminacion slug={slug} />
+          </div>
+        )}
+
+        {seleccionando && visibles.length > 0 && (
+          <label className="flex items-center gap-2 text-sm font-semibold text-ink">
+            <input type="checkbox" checked={todosVisiblesMarcados} onChange={marcarVisibles} className="h-4 w-4" />
+            {todosVisiblesMarcados
+              ? tt.eliminarVarios.desmarcar
+              : formato(search.trim() ? tt.eliminarVarios.marcarVisibles : tt.eliminarVarios.marcarTodos, { n: visibles.length })}
+          </label>
+        )}
 
         {/* T-150: cuántos hay (y cuántos coinciden con la búsqueda). */}
         {services.length > 0 && (
@@ -297,10 +375,19 @@ export function CatalogoEditor({
               >
                 <button
                   type="button"
-                  onClick={() => elegir(s.id)}
-                  aria-pressed={s.id === selectedId}
+                  onClick={() => (seleccionando ? alternar(s.id) : elegir(s.id))}
+                  aria-pressed={seleccionando ? seleccion.has(s.id) : s.id === selectedId}
                   className="flex min-w-0 flex-1 items-center gap-3 text-left"
                 >
+                {seleccionando && (
+                  <input
+                    type="checkbox"
+                    readOnly
+                    tabIndex={-1}
+                    checked={seleccion.has(s.id)}
+                    className="pointer-events-none h-4 w-4 shrink-0"
+                  />
+                )}
                 <span
                   className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[11px] text-sm font-extrabold ${iconBg} ${iconInk}`}
                 >
@@ -326,7 +413,17 @@ export function CatalogoEditor({
         )}
 
         {/* Editar producto */}
-        {selected && (
+        {seleccionando && (
+          <EliminarVarios
+            slug={slug}
+            elegidos={services.filter((s) => seleccion.has(s.id))}
+            total={services.length}
+            onCancelar={salirSeleccion}
+            onListo={salirSeleccion}
+          />
+        )}
+
+        {selected && !seleccionando && (
           <div ref={editorRef} className="scroll-mt-4">
           <Card
             title={`Editar ${itemLabel.toLowerCase()}`}
@@ -660,8 +757,8 @@ export function CatalogoEditor({
           </div>
         )}
 
-        {/* Guardar */}
-        <form action={formAction} onSubmit={handleSubmit} noValidate className="space-y-3">
+        {/* Guardar (oculto mientras se eligen productos para eliminar: son dos acciones distintas) */}
+        <form action={formAction} onSubmit={handleSubmit} noValidate className={seleccionando ? "hidden" : "space-y-3"}>
           <input type="hidden" name="slug" value={slug} />
           <input type="hidden" name="patch" value={JSON.stringify({ services })} />
           {state.error && (

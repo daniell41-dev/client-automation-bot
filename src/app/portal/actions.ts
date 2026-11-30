@@ -22,6 +22,7 @@ import { createUserClient, getUserRole } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { errorLlaveWompi, type CampoWompi } from "@/core/payments/wompi-llaves";
 import { motivoConfigInvalida, parseBusinessConfig, servicesSchema } from "@/core/config-schema";
+import { pausarSiCatalogoVacio, puedeActivarse, quitarProductos } from "@/core/catalogo/eliminar";
 import { combinarCatalogo, MAX_FILAS_IMPORTACION } from "@/core/catalogo/importar";
 import { esMonedaPrincipal, monedasExtraDe } from "@/core/moneda";
 import { cambiarModoDeVenta } from "@/core/catalogo/modo-venta";
@@ -147,6 +148,9 @@ export async function guardarConfigParcial(
   for (const key of PATCH_KEYS) {
     if (key in patch) merged[key] = patch[key];
   }
+  // T-146: guardar el catálogo cierra el "Deshacer" de una eliminación: si
+  // no, deshacer después volvería a una versión vieja y se perderían estos cambios.
+  if ("services" in patch && actual.respaldoCatalogo?.motivo === "eliminacion") delete merged.respaldoCatalogo;
   // T-167: si sus productos se venden o se agendan. Va aparte del bloque
   // `catalogo` porque, al cambiarlo, se aplica también a cada producto.
   if (patch.modoVenta === "pedido" || patch.modoVenta === "cita") {
@@ -163,6 +167,8 @@ export async function guardarConfigParcial(
   const config = parseBusinessConfig(merged);
   if (!config) return { error: formato(tt.noSePudoGuardarMotivo, { motivo: motivoConfigInvalida(merged) ?? tt.cambiosNoCumplenForma }) };
   config.slug = slug; // el slug del motor nunca cambia desde los editores
+  // T-146: si quitó el último producto a mano, el asistente se pausa.
+  const quedoVacio = pausarSiCatalogoVacio(config);
 
   const { data, error } = await supabase
     .from("negocios")
@@ -188,7 +194,7 @@ export async function guardarConfigParcial(
 
   invalidateBusinessCache();
   revalidatePath(`/portal/negocios/${slug}`, "layout");
-  return { ok: tt.guardadoElAsistenteYa };
+  return { ok: quedoVacio ? tt.guardadoCatalogoVacio : tt.guardadoElAsistenteYa };
 }
 
 /**
@@ -229,7 +235,7 @@ export async function importarProductos(_prev: ActionState, formData: FormData):
   const config = parseBusinessConfig({
     ...actual,
     services: catalogo,
-    respaldoCatalogo: { fecha: new Date().toISOString(), services: actual.services },
+    respaldoCatalogo: { fecha: new Date().toISOString(), services: actual.services, motivo: "importacion" },
   });
   if (!config) return { error: tt.noSePudoImportar };
   config.slug = slug;
@@ -281,7 +287,64 @@ export async function deshacerImportacion(_prev: ActionState, formData: FormData
   });
   invalidateBusinessCache();
   revalidatePath(`/portal/negocios/${slug}`, "layout");
-  return { ok: tt.listoElCatalogoVolvio };
+  // T-146: el mismo "deshacer" sirve para una importación y para una eliminación.
+  const pausado = config.botActivo === false;
+  return {
+    ok:
+      actual.respaldoCatalogo.motivo === "eliminacion"
+        ? tt.listoVolvieronLosProductos + (pausado ? tt.sigueEnPausa : "")
+        : tt.listoElCatalogoVolvio,
+  };
+}
+
+/**
+ * T-146: elimina varios productos de una vez. Antes guarda el catálogo como
+ * estaba (`respaldoCatalogo`), así la dueña puede deshacerlo con el mismo
+ * botón que deshace una importación. Si no queda ninguno, el asistente se
+ * pausa: sin productos no tiene nada que ofrecer.
+ */
+export async function eliminarProductos(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const me = await getUserRole();
+  if (!me) return { error: tt.noAutorizado };
+  const slug = String(formData.get("slug") ?? "");
+  if (!slug) return { error: tt.faltaElNegocio };
+  let ids: string[];
+  try {
+    const crudos: unknown = JSON.parse(String(formData.get("ids") ?? "[]"));
+    ids = Array.isArray(crudos) ? crudos.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    ids = [];
+  }
+  if (ids.length === 0) return { error: tt.elijaQueEliminar };
+
+  const supabase = await createUserClient();
+  const { data: negocio } = await supabase.from("negocios").select("config").eq("slug", slug).maybeSingle();
+  const actual = parseBusinessConfig(negocio?.config);
+  if (!actual) return { error: tt.negocioNoEncontradoO2 };
+
+  const { restantes, eliminados } = quitarProductos(actual.services, ids);
+  if (eliminados === 0) return { error: tt.elijaQueEliminar };
+  const config = parseBusinessConfig({
+    ...actual,
+    services: restantes,
+    respaldoCatalogo: { fecha: new Date().toISOString(), services: actual.services, motivo: "eliminacion" },
+  });
+  if (!config) return { error: tt.noSePudoValidar };
+  config.slug = slug;
+  const quedoVacio = pausarSiCatalogoVacio(config);
+
+  const { data, error } = await supabase
+    .from("negocios")
+    .update({ config, updated_at: new Date().toISOString() })
+    .eq("slug", slug)
+    .select("id");
+  if (error) return { error: formato(tt.noSePudoEliminar, { message: error.message }) };
+  if (!data?.length) return { error: tt.negocioNoEncontradoO };
+
+  invalidateBusinessCache();
+  revalidatePath(`/portal/negocios/${slug}`, "layout");
+  const mensaje = eliminados === 1 ? tt.eliminados.uno : formato(tt.eliminados.varios, { n: eliminados });
+  return { ok: mensaje + (quedoVacio ? tt.eliminadosPausa : "") };
 }
 
 /**
@@ -316,6 +379,8 @@ export async function toggleBotActivo(formData: FormData): Promise<void> {
     .maybeSingle();
   const config = parseBusinessConfig(negocio?.config);
   if (!config) return;
+  // T-146: sin productos no se enciende; el aviso del portal explica por qué.
+  if (next && !puedeActivarse(config)) return;
 
   config.botActivo = next;
   await supabase

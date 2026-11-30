@@ -21,7 +21,7 @@ export default async function CatalogoPage({
 
   const { data: negocio } = await supabase
     .from("negocios")
-    .select("config, rubros(nombre)")
+    .select("config, updated_at, rubros(nombre)")
     .eq("slug", slug)
     .maybeSingle();
   if (!negocio) notFound();
@@ -33,6 +33,9 @@ export default async function CatalogoPage({
 
   return (
     <CatalogoEditor
+      // T-146: tras eliminar o deshacer en el servidor, el editor arranca de
+      // nuevo con el catálogo guardado (su estado local no se actualiza solo).
+      key={String(negocio.updated_at)}
       slug={slug}
       rubro={rubro}
       catalogo={config.catalogo}
@@ -42,6 +45,14 @@ export default async function CatalogoPage({
       locale={config.locale ?? "es-CO"}
       botName={config.personas?.whatsapp?.name ?? textos.portal.asistentePorDefecto}
       botActivo={config.botActivo !== false}
+      ultimaEliminacion={
+        config.respaldoCatalogo?.motivo === "eliminacion"
+          ? {
+              fecha: config.respaldoCatalogo.fecha,
+              cantidad: config.respaldoCatalogo.services.length - config.services.length,
+            }
+          : null
+      }
     />
   );
 }

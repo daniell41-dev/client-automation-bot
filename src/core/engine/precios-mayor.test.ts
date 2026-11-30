@@ -38,7 +38,7 @@ const jean105: Service = {
 /** Sin precio al mayor: siempre al detal. */
 const correa: Service = { id: "correa", name: "Correa", description: "Cuero", price: 15000 };
 
-const ropa = RUBROS_BASE.find((r) => r.slug === "ropa")!.template;
+const ropa = RUBROS_BASE.find((r) => r.slug === "tienda")!.template;
 const config: BusinessConfig = {
   ...ropa,
   catalogo: { ...ropa.catalogo, escalonesMayor: [6, 12] },
