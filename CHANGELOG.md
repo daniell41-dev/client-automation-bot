@@ -7,7 +7,7 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 ## [Sin publicar]
 
 ### Mejorado
-- **La página de inicio sirve para cualquier país (T-170).** Ya no dice "Cúcuta" (hero, título, pie de página, login), y la pregunta de pagos nombra Nequi, Pago Móvil, Zelle y Binance. Quien abre la página fuera de Colombia ve el precio en dólares ("Desde US$ 20 al mes"); en Colombia sigue en pesos. El país se toma de la zona horaria del navegador: sin servicios externos ni datos del visitante. Los documentos legales (privacidad y términos) no cambian.
+- **La página de inicio sirve para cualquier país (T-170).** Ya no dice "Cúcuta" (hero, título, pie de página, login), y la pregunta de pagos es genérica: cada negocio registra sus propias cuentas y, si quiere, sus precios en otras monedas (T-171). Quien abre la página fuera de Colombia ve el precio en dólares ("Desde US$ 20 al mes"); en Colombia sigue en pesos. El país se toma de la zona horaria del navegador: sin servicios externos ni datos del visitante. Los documentos legales (privacidad y términos) no cambian.
 
 ## [1.18.0] — 2026-11-30
 
