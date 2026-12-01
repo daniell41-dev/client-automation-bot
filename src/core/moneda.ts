@@ -108,3 +108,21 @@ export function leerMonedaComprobante(valor: unknown): MonedaExtra | undefined {
 export function redondearCentavos(monto: number): number {
   return Math.round(monto * 100) / 100;
 }
+
+/**
+ * T-172: un precio en un negocio que maneja varias monedas. Los pesos se
+ * escriben "$", igual que los dólares: en un negocio en bolívares, "$ 1" se
+ * leía como un dólar, y la IA terminaba diciendo "no recibimos pesos". Ahí
+ * llevan "COP". En un negocio en pesos se escriben como siempre ("$ 79.900").
+ */
+export function formatoPrecioEntre(monto: number, moneda: string, principal: string, locale?: string): string {
+  const texto = formatoPrecio(monto, moneda, locale);
+  return moneda === "COP" && principal !== "COP" ? `${texto} COP` : texto;
+}
+
+const NOMBRES: Record<string, string> = { VES: "bolívares", USD: "dólares", USDT: "USDT", COP: "pesos colombianos" };
+
+/** T-172: el nombre de la moneda en palabras ("pesos colombianos"), para la IA. */
+export function nombreMoneda(moneda: string): string {
+  return NOMBRES[moneda] ?? moneda;
+}

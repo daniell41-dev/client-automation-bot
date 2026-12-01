@@ -132,3 +132,15 @@ describe("monedaDelComprobante (T-166)", () => {
     expect(monedaDelComprobante({}, totales)).toBeUndefined();
   });
 });
+
+describe("T-172: los pesos en el total no se confunden con dólares", () => {
+  it("«$ 1 COP» en un negocio en bolívares", () => {
+    const conPesos = {
+      ...config,
+      monedasExtra: ["USD", "COP"],
+      services: [{ id: "netflix", name: "Netflix", description: "", price: 3850, preciosMoneda: { USD: 10, COP: 1 } }],
+    } as unknown as BusinessConfig;
+    const texto = resumenDelPedido(netflix, conPesos, "Retiro", undefined).replace(/\u00a0/g, " ");
+    expect(texto.split("\n").at(-1)).toBe("Total: Bs. 3.850 · US$ 10 · $ 1 COP");
+  });
+});
