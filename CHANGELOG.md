@@ -6,6 +6,8 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.19.1] — 2026-12-01
+
 ### Arreglos
 - **Los pesos ya no se confunden con dólares (T-172).** En un negocio en bolívares con pesos como otra moneda, el precio en pesos salía "$ 1": la IA lo tomaba por dólares y le decía al cliente "no recibimos pesos", aunque la dueña los aceptaba y tenían precio. Ahora, cuando la moneda principal no es el peso, se escribe "$ 1 COP" en la lista y en el total, y la IA ve cada precio con el nombre de su moneda ("pesos colombianos", "dólares"). En un negocio en pesos no cambia nada.
 
