@@ -22,7 +22,8 @@
  */
 
 import { Check, ShieldCheck } from "lucide-react";
-import { NOTA_PRECIO, PRECIO_DESDE } from "@/app/landing-config";
+import { NOTA_PRECIO, PRECIO_DESDE, PRECIO_EXTERIOR } from "@/app/landing-config";
+import { PrecioSegunPais } from "@/components/landing/precio-segun-pais";
 import { BotonWhatsApp } from "@/components/landing/boton-whatsapp";
 import { Seccion } from "@/components/landing/seccion";
 import { textos } from "@/textos";
@@ -50,9 +51,12 @@ export const GARANTIA = tt.siEnLos14;
 
 export function Precio({
   precio = PRECIO_DESDE,
+  precioExterior = PRECIO_EXTERIOR,
   nota = NOTA_PRECIO,
 }: {
   precio?: string | null;
+  /** T-170: el que ve quien abre la página fuera de Colombia. */
+  precioExterior?: string | null;
   nota?: string | null;
 }) {
   if (!precio) {
@@ -93,7 +97,7 @@ export function Precio({
             <p className="ticket-total mt-5 text-center">
               <span className="block text-[15px] font-semibold text-ink-mid">{tt.desde}</span>
               <span className="block font-display text-[56px] font-bold leading-none tracking-tight text-ink sm:text-[72px]">
-                {precio}
+                <PrecioSegunPais colombia={precio} exterior={precioExterior} />
               </span>
               <span className="mt-1 block text-[15px] font-semibold text-ink-mid">{tt.alMes}</span>
             </p>
