@@ -10,7 +10,7 @@ import { agentResponseSchema, type AgentResponse } from "@/core/ai/agent-schema"
 import { TRATO_AL_CLIENTE } from "@/core/ai/trato";
 import { detallesParaPrompt } from "@/core/engine/detalles";
 import { precioSegunUnidades, unidadesPedido } from "@/core/engine/precios-mayor";
-import { formatoPrecio } from "@/core/moneda";
+import { formatoPrecio, formatoPrecioEntre, nombreMoneda } from "@/core/moneda";
 
 /** Formatea un precio según la moneda/locale del negocio (igual criterio que el motor). */
 function formatPrice(input: AgentTurnInput, price: number): string {
@@ -48,7 +48,11 @@ function buildCatalogBlock(input: AgentTurnInput): string {
       // T-163: los precios en otras monedas los puso la dueña; la IA los dice
       // tal cual y NUNCA calcula una conversión.
       const otros = s.otrosPrecios?.length
-        ? ` También: ${s.otrosPrecios.map((o) => formatoPrecio(o.precio, o.moneda, input.locale)).join(" · ")} [precios puestos por el negocio; nunca conviertas entre monedas].`
+        ? // T-172: con el nombre de la moneda. "$ 1" solo, en un negocio en
+          // bolívares, la IA lo tomaba por dólares y decía "no recibimos pesos".
+          ` También: ${s.otrosPrecios
+            .map((o) => `${formatoPrecioEntre(o.precio, o.moneda, input.currency, input.locale)} (${nombreMoneda(o.moneda)})`)
+            .join(" · ")} [precios puestos por el negocio, cada uno en la moneda que dice; acepta pagos en todas; nunca conviertas entre monedas].`
         : "";
       return `- id="${s.id}" | ${s.name}${categoria}: ${s.description}. Precio: ${formatPrice(input, s.price)}.${otros}${mayor}${duracion}${ref}${opciones}${camino}`;
     })

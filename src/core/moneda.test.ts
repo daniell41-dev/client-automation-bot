@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   esMonedaPrincipal,
   formatoPrecio,
+  formatoPrecioEntre,
+  nombreMoneda,
   leerMonedaComprobante,
   MONEDAS_PRINCIPALES,
   monedasEquivalentes,
@@ -81,5 +83,24 @@ describe("centavos y monedas del comprobante (T-165)", () => {
     expect(leerMonedaComprobante("EUR")).toBeUndefined();
     expect(leerMonedaComprobante(undefined)).toBeUndefined();
     expect(leerMonedaComprobante(42)).toBeUndefined();
+  });
+});
+
+describe("pesos sin confundirlos con dólares (T-172)", () => {
+  it("en un negocio que no es en pesos, los pesos llevan «COP»: «$ 1» solo parecía un dólar", () => {
+    expect(sinNbsp(formatoPrecioEntre(1, "COP", "VES"))).toBe("$ 1 COP");
+    expect(sinNbsp(formatoPrecioEntre(10, "USD", "VES"))).toBe("US$ 10");
+    expect(formatoPrecioEntre(3850, "VES", "VES")).toBe("Bs. 3.850");
+  });
+
+  it("en un negocio en pesos, los pesos se escriben como siempre", () => {
+    expect(sinNbsp(formatoPrecioEntre(79900, "COP", "COP"))).toBe("$ 79.900");
+  });
+
+  it("el nombre de cada moneda, para que la IA sepa de cuál habla", () => {
+    expect(nombreMoneda("COP")).toBe("pesos colombianos");
+    expect(nombreMoneda("USD")).toBe("dólares");
+    expect(nombreMoneda("VES")).toBe("bolívares");
+    expect(nombreMoneda("USDT")).toBe("USDT");
   });
 });
