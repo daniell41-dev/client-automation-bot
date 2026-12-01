@@ -28,6 +28,13 @@ export const PRECIO_DESDE: string | null = "$79.900";
  */
 export const NOTA_PRECIO: string | null = null;
 
+/**
+ * T-170: el precio para quien abre la página fuera de Colombia (se decide en
+ * el navegador por la zona horaria, ver `lib/precio-por-pais.ts`). `null` =
+ * todos ven `PRECIO_DESDE`.
+ */
+export const PRECIO_EXTERIOR: string | null = "US$ 20";
+
 export interface Testimonio {
   /** Nombre de la persona, tal como autorizó publicarlo. */
   nombre: string;

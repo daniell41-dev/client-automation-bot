@@ -1010,7 +1010,7 @@
       "holaDeNuevo": "Hola de nuevo 👋",
       "ingreseParaVerSus": "Ingrese para ver sus pedidos y gestionar su negocio.",
       "conexionSeguraSusDatos": "Conexión segura. Sus datos y los de sus clientes están protegidos.",
-      "aurelaCucutaColombia": " Aurela · Cúcuta, Colombia ·",
+      "aurelaCucutaColombia": " Aurela ·",
       "privacidad": "Privacidad",
       "terminos": "Términos"
     },
@@ -1193,7 +1193,7 @@
     },
     "hero": {
       "suWhatsappTomaPedidos": "Su WhatsApp toma pedidos aunque usted esté en la cocina.",
-      "aurelaRespondeASus": "Aurela responde a sus clientes a cualquier hora, arma el pedido con el total, revisa el comprobante de pago y usted aprueba con un botón. Se lo instalamos aquí en Cúcuta.",
+      "aurelaRespondeASus": "Aurela responde a sus clientes a cualquier hora, arma el pedido con el total, revisa el comprobante de pago y usted aprueba con un botón. Se lo dejamos funcionando nosotros.",
       "instalacionGratis": "Instalación gratis",
       "t14DiasDePrueba": "14 días de prueba",
       "sinPermanencia": "Sin permanencia",
@@ -1264,7 +1264,7 @@
       "vistoPorUltimaVez": "Visto por última vez: nadie."
     },
     "pie": {
-      "aurelaCucutaColombia": " Aurela · Cúcuta, Colombia",
+      "aurelaCucutaColombia": " Aurela",
       "privacidad": "Privacidad",
       "terminos": "Términos",
       "eliminarMisDatos": "Eliminar mis datos",
@@ -1294,12 +1294,12 @@
       "necesitoCambiarDeNumero": "¿Necesito cambiar de número?",
       "noTieneQueComprar": "No tiene que comprar nada. Puede usar una línea nueva o la del negocio; lo único es que ese número queda dedicado a atender a sus clientes desde Aurela y ya no se usa en la app de WhatsApp del celular. En la visita le explicamos las dos opciones y elegimos juntos la que mejor le quede.",
       "quePasaConLos": "¿Qué pasa con los datos de mis clientes?",
-      "losTratamosSegunLa": "Los tratamos según la Ley 1581 de 2012. Puede leer nuestra",
+      "losTratamosSegunLa": "Solo se usan para atender a sus clientes y no se venden a nadie. Puede leer nuestra",
       "politicaDePrivacidad": "política de privacidad",
       "puedoResponderYoCuando": "¿Puedo responder yo cuando quiera?",
       "claroUstedVeTodas": "Claro. Usted ve todas las conversaciones desde el celular y, cuando quiera atender personalmente, pausa las respuestas automáticas y escribe usted.",
-      "funcionaConNequiY": "¿Funciona con Nequi y transferencias?",
-      "siAurelaLeEnvia": "Sí. Aurela le envía al cliente sus datos de pago y revisa el comprobante que le mandan.",
+      "funcionaConNequiY": "¿Funciona con los medios de pago de mi negocio?",
+      "siAurelaLeEnvia": "Sí. Usted registra sus cuentas, las que use su negocio, y si quiere pone sus precios en otras monedas. Aurela le envía al cliente esos datos de pago y revisa el comprobante que le mandan.",
       "cuantoTardaLaInstalacion": "¿Cuánto tarda la instalación?",
       "siYaTieneListo": "Si ya tiene listo su menú con precios y el número que va a usar, en unos 30 minutos lo dejamos funcionando. Si le falta algo, lo preparamos con usted sin afán.",
       "preguntasFrecuentes": "Preguntas frecuentes"
@@ -1308,7 +1308,7 @@
       "visitaParaInstalarlo": "visita para instalarlo",
       "diasDePrueba": "días de prueba",
       "contratosDePermanencia": "contratos de permanencia",
-      "detrasDeAurelaHay": "Detrás de Aurela hay una persona de Cúcuta.",
+      "detrasDeAurelaHay": "Detrás de Aurela hay una persona.",
       "voyASuNegocio": ". Voy a su negocio, lo instalo con usted y le dejo mi WhatsApp para lo que necesite.",
       "fotoDe": "Foto de {nombre}"
     },
@@ -1336,7 +1336,7 @@
       "testimonios": "Testimonios"
     },
     "pagina": {
-      "aurelaPedidosCitasY": "Aurela · Pedidos, citas y pagos por WhatsApp en Cúcuta"
+      "aurelaPedidosCitasY": "Aurela · Pedidos, citas y pagos por WhatsApp"
     },
     "imagenCompartir": {
       "aurela": "Aurela",

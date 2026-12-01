@@ -40,7 +40,7 @@ describe("landing (T-80)", () => {
   it("usa los textos dados, tal cual", () => {
     for (const frase of [
       "Su WhatsApp toma pedidos aunque usted esté en la cocina.",
-      "revisa el comprobante de pago y usted aprueba con un botón. Se lo instalamos aquí en Cúcuta.",
+      "revisa el comprobante de pago y usted aprueba con un botón. Se lo dejamos funcionando nosotros.",
       "Escríbanos por WhatsApp",
       "Pruebe la demo",
       "Instalación gratis",
@@ -54,9 +54,9 @@ describe("landing (T-80)", () => {
       "No inventa precios ni cuentas de pago.",
       "Hacemos un pedido de prueba juntos y le enseñamos a aprobar.",
       "Desde $79.900 al mes",
-      "Los tratamos según la Ley 1581 de 2012.",
+      "Solo se usan para atender a sus clientes y no se venden a nadie.",
       "¿Quiere verlo funcionando con su negocio?",
-      "Aurela · Cúcuta, Colombia",
+      "© ",
       "Total: $45.000 ¿Confirma su pedido?",
     ]) {
       expect(texto, frase).toContain(frase);
@@ -100,15 +100,16 @@ describe("landing (T-80)", () => {
     expect(html).not.toMatch(/whatsapp\.(svg|png)|SiWhatsapp/i);
   });
 
-  it("título, canónica y datos estructurados de la organización en Cúcuta", () => {
+  it("T-170: título, canónica y datos estructurados sin ciudad (Aurela sirve en cualquier país)", () => {
     // La marca primero (la pestaña muestra el comienzo) y corto para Google.
-    expect(metadata.title).toEqual({ absolute: "Aurela · Pedidos, citas y pagos por WhatsApp en Cúcuta" });
+    expect(metadata.title).toEqual({ absolute: "Aurela · Pedidos, citas y pagos por WhatsApp" });
     expect((metadata.title as { absolute: string }).absolute.length).toBeLessThanOrEqual(60);
     expect(metadata.description).toBe(SUBTITULO_HERO);
     expect(metadata.alternates?.canonical).toBe("/");
     const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]);
     const org = ld["@graph"].find((n: { "@type": string }) => n["@type"] === "Organization");
-    expect(org.areaServed.name).toBe("Cúcuta");
+    expect(org.areaServed).toBeUndefined();
+    expect(texto).not.toMatch(/c[uú]cuta/i);
   });
 
   describe("T-82: hero animado", () => {
@@ -491,7 +492,7 @@ describe("landing (T-80)", () => {
     it("con nombre y foto: título, presentación, foto con medidas y los tres datos", () => {
       const h = renderToStaticMarkup(createElement(Responsable, { responsable: ejemplo, hayFoto: true }));
       const t = textoDe(h);
-      expect(t).toContain("Detrás de Aurela hay una persona de Cúcuta.");
+      expect(t).toContain("Detrás de Aurela hay una persona.");
       expect(t).toContain("Persona De Prueba. Voy a su negocio, lo instalo con usted y le dejo mi WhatsApp para lo que necesite.");
       expect(h).toMatch(/<img[^>]*alt="Foto de Persona De Prueba"[^>]*width="640"[^>]*height="800"|<img[^>]*width="640"[^>]*height="800"[^>]*alt="Foto de Persona De Prueba"/);
       for (const dato of ["1 visita para instalarlo", "14 días de prueba", "0 contratos de permanencia"]) expect(t).toContain(dato);
@@ -574,12 +575,14 @@ describe("landing (T-80)", () => {
       });
     });
 
-    it("el único componente de cliente de la landing son las pestañas de negocios", () => {
+    // T-170: más el precio según el país, que necesita la zona horaria del
+    // navegador (unas líneas, sin dependencias).
+    it("los únicos componentes de cliente de la landing son las pestañas de negocios y el precio según el país", () => {
       const dir = join(__dirname, "..", "components", "landing");
       const conCliente = readdirSync(dir)
         .filter((f) => f.endsWith(".tsx"))
         .filter((f) => /^["']use client["']/m.test(readFileSync(join(dir, f), "utf8")));
-      expect(conCliente).toEqual(["negocios-pestanas.tsx"]);
+      expect(conCliente).toEqual(["negocios-pestanas.tsx", "precio-segun-pais.tsx"]);
     });
   });
 
