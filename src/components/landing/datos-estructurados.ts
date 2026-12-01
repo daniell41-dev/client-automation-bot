@@ -18,7 +18,6 @@ export function jsonLd(precio: string | null = PRECIO_DESDE): string {
     url: SITIO,
     logo: `${SITIO}/apple-icon.png`,
     description: SUBTITULO_HERO,
-    areaServed: { "@type": "City", name: "Cúcuta", containedInPlace: { "@type": "Country", name: "Colombia" } },
     ...(instagram ? { sameAs: [instagram] } : {}),
     ...(/^57\d{10}$/.test(telefono)
       ? { contactPoint: { "@type": "ContactPoint", telephone: `+${telefono}`, contactType: "sales", areaServed: "CO", availableLanguage: "es" } }
