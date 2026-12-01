@@ -21,7 +21,7 @@
 
 import { costoEntrega, resumenCarrito, totalPedido } from "@/core/engine/flows/pedido";
 import { foldAccents } from "@/core/engine/text-normalize";
-import { formatoPrecio, monedasEquivalentes, monedasExtraDe, redondearCentavos } from "@/core/moneda";
+import { formatoPrecioEntre, monedasEquivalentes, monedasExtraDe, redondearCentavos } from "@/core/moneda";
 import type { BusinessConfig, CartItem } from "@/core/types";
 
 /** Las monedas en que se puede pagar ESTE carrito, la principal primero. */
@@ -63,9 +63,10 @@ export function totalesPorMoneda(items: CartItem[], config: BusinessConfig, entr
   });
 }
 
-/** T-166: "Bs. 3.850 · US$ 10 · 10 USDT". */
+/** T-166: "Bs. 3.850 · US$ 10 · 10 USDT". La principal va primero (T-172: los pesos llevan "COP" si no son la principal). */
 export function textoTotales(totales: TotalEnMoneda[], locale?: string): string {
-  return totales.map((t) => formatoPrecio(t.total, t.moneda, locale)).join(" · ");
+  const principal = totales[0]?.moneda ?? "";
+  return totales.map((t) => formatoPrecioEntre(t.total, t.moneda, principal, locale)).join(" · ");
 }
 
 /**

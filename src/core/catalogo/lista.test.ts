@@ -100,4 +100,13 @@ describe("listaDeProductos con otras monedas (T-163)", () => {
       "2. Disney · Bs. 3.000 · US$ 8",
     ]);
   });
+
+  it("T-172: en un negocio en bolívares, los pesos llevan «COP» (si no, «$ 1» parece un dólar)", () => {
+    const ves = {
+      currency: "VES",
+      monedasExtra: ["USD", "COP"],
+      services: [{ id: "n", name: "Netflix", description: "", price: 3850, preciosMoneda: { USD: 10, COP: 1 } }],
+    } as unknown as BusinessConfig;
+    expect(listaDeProductos(ves.services, ves).replace(/\u00a0/g, " ")).toBe("1. Netflix · Bs. 3.850 · US$ 10 · $ 1 COP");
+  });
 });

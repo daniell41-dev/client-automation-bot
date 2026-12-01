@@ -519,3 +519,16 @@ describe("buildAgentSystemPrompt — varios detalles (T-123)", () => {
     expect(prompt).toContain("TIENE VARIOS DETALLES");
   });
 });
+
+describe("T-172: los precios en otras monedas llevan el nombre de su moneda", () => {
+  it("en un negocio en bolívares, la IA ve «$ 1 COP (pesos colombianos)» y no un «$ 1» que parece dólar", () => {
+    const prompt = buildAgentSystemPrompt({
+      ...baseInput,
+      currency: "VES",
+      services: [
+        { id: "netflix", name: "Netflix", description: "1 pantalla", price: 3850, otrosPrecios: [{ moneda: "USD", precio: 10 }, { moneda: "COP", precio: 1 }] },
+      ],
+    }).replace(/ /g, " ");
+    expect(prompt).toContain("También: US$ 10 (dólares) · $ 1 COP (pesos colombianos)");
+  });
+});
