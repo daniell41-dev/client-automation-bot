@@ -9,6 +9,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 ### Nuevo
 - **Tasa del día (T-177).** En un negocio que no cobra en dólares pero acepta dólares, Configuración → Datos del negocio tiene "Tasa del día: 1 US$ = Bs. ___". Los productos con precio en dólares calculan solos su precio en la moneda principal (redondeado a la unidad): Netflix a US$ 10 con tasa 385 sale a Bs. 3.850, y si mañana la tasa es 400, todo pasa a Bs. 4.000 sin tocar producto por producto. En el Catálogo, ese precio aparece calculado y no se edita. La tasa la pone la dueña; el sistema nunca la busca. Los productos sin precio en dólares conservan su precio, el USDT conserva el suyo y un pedido confirmado no cambia con la tasa.
 
+### Mejorado
+- **Las monedas se eligen de una lista con buscador (T-176).** En Configuración → Datos del negocio, "Otras monedas que acepta" ya no son casillas: se escribe ("pesos", "dólares"), se elige de la lista y la moneda queda debajo como píldora, que se quita con la ✕. La lista está en el código y crece con cada país nuevo sin llenar la pantalla de casillas.
+
 ## [1.20.0] — 2026-12-02
 
 ### Arreglos
