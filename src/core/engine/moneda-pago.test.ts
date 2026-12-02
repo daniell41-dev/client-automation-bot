@@ -90,7 +90,7 @@ describe("totales en cada moneda (T-166)", () => {
   it("el resumen trae el total en todas las monedas; las líneas van en la principal", () => {
     const texto = sinNbsp(resumenDelPedido(netflix, config, "Retiro", undefined));
     expect(texto).toContain("1x Netflix — Bs. 3.850");
-    expect(texto.split("\n").at(-1)).toBe("Total: Bs. 3.850 · US$ 10 · 10 USDT");
+    expect(texto.endsWith("Total:\n• Bolívares: Bs. 3.850\n• Dólares: US$ 10\n• USDT: 10 USDT")).toBe(true);
   });
 
   it("si el cliente dijo en qué moneda paga, el resumen sale solo en esa", () => {
@@ -141,6 +141,6 @@ describe("T-172: los pesos en el total no se confunden con dólares", () => {
       services: [{ id: "netflix", name: "Netflix", description: "", price: 3850, preciosMoneda: { USD: 10, COP: 1 } }],
     } as unknown as BusinessConfig;
     const texto = resumenDelPedido(netflix, conPesos, "Retiro", undefined).replace(/\u00a0/g, " ");
-    expect(texto.split("\n").at(-1)).toBe("Total: Bs. 3.850 · US$ 10 · $ 1 COP");
+    expect(texto.endsWith("Total:\n• Bolívares: Bs. 3.850\n• Dólares: US$ 10\n• Pesos: $ 1 COP")).toBe(true);
   });
 });

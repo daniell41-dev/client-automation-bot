@@ -71,7 +71,7 @@ import {
 import { DEFAULT_PEDIDO_CONFIRMADO, DEFAULT_PEDIDO_RECHAZADO } from "@/core/engine/responder";
 import { DEFAULT_TIMEZONE } from "@/core/timezone";
 import { render } from "@/core/engine/templating";
-import { formatoPrecio, monedasExtraDe, redondearCentavos } from "@/core/moneda";
+import { formatoPrecioEntre, monedasExtraDe, redondearCentavos } from "@/core/moneda";
 import { productosDeImagen, type ResultadoImagen } from "@/core/catalogo/por-imagen";
 import { listaDeProductos } from "@/core/catalogo/lista";
 import { detallesDe } from "@/core/engine/detalles";
@@ -132,7 +132,8 @@ const RECHAZO_RECIPE_MEDICO =
 
 /** Precio formateado en la moneda del negocio (T-153: todos pasan por `formatoPrecio`). */
 function formatPrice(config: BusinessConfig, price: number): string {
-  return formatoPrecio(price, config.currency, config.locale);
+  // T-175: en la config de otra moneda (configDePago), "$ 1 COP" si el negocio no es en pesos.
+  return formatoPrecioEntre(price, config.currency, config.monedaDelNegocio ?? config.currency, config.locale);
 }
 
 /**
@@ -1208,7 +1209,9 @@ function lineaComprobante(config: BusinessConfig, descripcion: PaymentReceiptDes
     descripcion.banco,
     descripcion.referencia ? `ref ${descripcion.referencia}` : null,
     // T-165: en la moneda que trae el comprobante, que puede no ser la del pedido.
-    descripcion.monto !== undefined ? formatoPrecio(descripcion.monto, descripcion.moneda ?? config.currency, config.locale) : null,
+    descripcion.monto !== undefined
+      ? formatoPrecioEntre(descripcion.monto, descripcion.moneda ?? config.currency, config.monedaDelNegocio ?? config.currency, config.locale)
+      : null,
     descripcion.fechaISO ?? null,
   ].filter(Boolean);
   return partes.join(" ");

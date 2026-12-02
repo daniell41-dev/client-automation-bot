@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Mejorado
+- **Totales ordenados por moneda (T-175).** El resumen del pedido ya no amontona el total en una línea ("Total: Bs. 3.850 · US$ 10 · 12 USDT · $ 1"): va una moneda por línea con su nombre ("• Bolívares: Bs. 3.850", "• Dólares: US$ 10", "• Pesos: $ 1 COP"). Y el aviso a la dueña, cuando el cliente pagó en pesos en un negocio de otra moneda, dice "$ 1 COP" en el pedido y en el comprobante, no un "$ 1" que parece un dólar.
+
 ## [1.19.1] — 2026-12-01
 
 ### Arreglos

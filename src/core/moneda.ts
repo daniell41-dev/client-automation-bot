@@ -126,3 +126,10 @@ const NOMBRES: Record<string, string> = { VES: "bolívares", USD: "dólares", US
 export function nombreMoneda(moneda: string): string {
   return NOMBRES[moneda] ?? moneda;
 }
+
+const TITULOS: Record<string, string> = { VES: "Bolívares", USD: "Dólares", USDT: "USDT", COP: "Pesos" };
+
+/** T-175: el nombre de la moneda para encabezar una línea ("• Bolívares: Bs. 3.850"). */
+export function nombreMonedaTitulo(moneda: string): string {
+  return TITULOS[moneda] ?? moneda;
+}

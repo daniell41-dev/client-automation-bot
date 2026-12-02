@@ -470,6 +470,12 @@ export interface BusinessConfig {
    * streaming). `etiqueta` es como lo ve la dueña en su aviso.
    */
   datosPostPago?: DatoPostPago[];
+  /**
+   * T-175: la moneda principal del negocio cuando esta config es la de
+   * `configDePago` (precios en otra moneda). Solo vive en memoria, nunca se
+   * guarda: sirve para escribir "$ 1 COP" en un negocio en bolívares.
+   */
+  monedaDelNegocio?: string;
   /** Locale para formatear precios (p. ej. "es-CO"). */
   locale?: string;
   /** Catálogo de servicios. */
