@@ -104,6 +104,8 @@
         "rubro": "Rubro",
         "direccion": "Dirección",
         "direccionEjemplo": "San Martín 480, Centro",
+        "tasaDia": "Tasa del día",
+        "tasaAyuda": "Cuánto vale 1 dólar hoy en su moneda. Los productos con precio en dólares calculan solos su precio en {moneda} (redondeado). Cámbiela cada vez que cambie la tasa.",
         "otrasMonedas": "Otras monedas que acepta",
         "ayudaOtrasMonedas": "Busque y elija las monedas en que acepta pagos. Las elegidas aparecen en cada producto del Catálogo para que les ponga su precio.",
         "buscarMoneda": "Buscar moneda (por ejemplo: pesos, dólares)…",
@@ -515,6 +517,9 @@
         "desdeUnidades": "Desde {cantidad} unidades",
         "alDetal": "Al detal: {precio}",
         "ayuda": "Vacío = ese escalón se cobra al detal. Los escalones se cambian en Configuración."
+      },
+      "tasa": {
+        "calculado": "Calculado con su tasa del día (1 US$ = {tasa}): cambie el precio en dólares, o la tasa en Configuración."
       },
       "otrasMonedas": {
         "titulo": "Precio en otras monedas",

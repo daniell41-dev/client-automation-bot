@@ -6,6 +6,7 @@
  * A <1080px el teléfono se apila debajo del editor.
  */
 
+import { precioConTasa } from "@/core/catalogo/tasa";
 import { useActionState, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
@@ -93,6 +94,7 @@ export function CatalogoEditor({
   initialServices,
   currency,
   monedasExtra = [],
+  tasaDolar,
   locale,
   botName,
   botActivo,
@@ -106,6 +108,8 @@ export function CatalogoEditor({
   currency: string;
   /** T-163: otras monedas que acepta el negocio (cada producto pone su precio). */
   monedasExtra?: string[];
+  /** T-177: la tasa del día, si el negocio la usa: el precio principal de los productos en dólares se calcula. */
+  tasaDolar?: number;
   locale: string;
   botName: string;
   botActivo: boolean;
@@ -189,6 +193,8 @@ export function CatalogoEditor({
     });
   };
   const selected = services.find((s) => s.id === selectedId) ?? null;
+  // T-177: el precio principal de este producto lo calcula la tasa del día.
+  const conTasa = Boolean(tasaDolar && (selected?.preciosMoneda?.USD ?? 0) > 0);
 
   // T-146: selección para eliminar varios. "Seleccionar todos" respeta el
   // buscador: con "short" escrito marca solo los shorts (borrar una colección).
@@ -458,16 +464,23 @@ export function CatalogoEditor({
                     {simboloMoneda(currency)}
                   </span>
                   <input
-                    className={`${inputCls} ${simboloMoneda(currency).length > 1 ? "pl-12" : "pl-7"} ${fieldErrors.price ? "border-warn-ink" : ""}`}
+                    className={`${inputCls} ${simboloMoneda(currency).length > 1 ? "pl-12" : "pl-7"} ${fieldErrors.price ? "border-warn-ink" : ""} ${conTasa ? "bg-surface-3" : ""}`}
                     type="number"
                     min={0}
                     value={selected.price}
+                    // T-177: con precio en dólares y tasa del día, este precio se calcula.
+                    readOnly={conTasa}
                     onChange={(e) => {
                       patchService(selected.id, { price: Number(e.target.value) });
                       if (fieldErrors.price) setFieldErrors((prev) => ({ ...prev, price: "" }));
                     }}
                   />
                 </div>
+                {conTasa && (
+                  <p className="mt-1 text-xs text-ink-soft">
+                    {formato(tt.tasa.calculado, { tasa: `${simboloMoneda(currency)} ${precio.format(tasaDolar!)}` })}
+                  </p>
+                )}
                 {fieldErrors.price && (
                   <p className="mt-1 text-xs text-warn-ink">{fieldErrors.price}</p>
                 )}
@@ -530,7 +543,11 @@ export function CatalogoEditor({
                               const resto = Object.fromEntries(Object.entries(selected.preciosMoneda ?? {}).filter(([k]) => k !== m));
                               const valor = e.target.value === "" ? undefined : Number(e.target.value);
                               const nuevos = valor && valor > 0 ? { ...resto, [m]: valor } : resto;
-                              patchService(selected.id, { preciosMoneda: Object.keys(nuevos).length > 0 ? nuevos : undefined });
+                              patchService(selected.id, {
+                                preciosMoneda: Object.keys(nuevos).length > 0 ? nuevos : undefined,
+                                // T-177: el precio principal sigue al precio en dólares con la tasa del día.
+                                ...(m === "USD" && tasaDolar && valor && valor > 0 && { price: precioConTasa(valor, tasaDolar) }),
+                              });
                             }}
                           />
                         </div>

@@ -264,6 +264,8 @@ export const businessConfigSchema = z.object({
   currency: z.string().min(1),
   // T-163: otras monedas que acepta (hasta 3: con la principal, las 4 posibles).
   monedasExtra: z.array(z.enum(MONEDAS_EXTRA)).max(3).optional(),
+  // T-177: 1 US$ = tasaDolar en la moneda principal.
+  tasaDolar: z.number().positive().optional(),
   // T-154: hasta 4 datos que se le piden al cliente después de aprobar el pago.
   datosPostPago: z
     .array(
