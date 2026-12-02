@@ -38,6 +38,7 @@ import { ventanaAbierta } from "@/core/storage/ventana-duena-repository";
 import { createLLMProvider } from "@/core/ai/factory";
 import { handleIncoming, handleOwnerApproval } from "@/core/handle";
 import type { IncomingMessage } from "@/core/types";
+import { esLaDuena } from "@/core/engine/telefono-duena";
 import { LimitadorMensajes, MENSAJE_LIMITE } from "@/core/engine/limite-mensajes";
 
 // T-99: un solo limitador por proceso (memoria compartida entre requests).
@@ -228,7 +229,8 @@ export async function processWebhookPayload(payload: unknown): Promise<void> {
       const ventanaDuena = createVentanaDuenaRepository();
       const negocioVentana = resolved.negocioId ?? business.slug;
 
-      if (business.notifyPhoneNumber && parsed.from === business.notifyPhoneNumber) {
+      // T-173: por los dígitos, no por el texto exacto ("+57 300…" vs "57300…").
+      if (esLaDuena(parsed.from, business.notifyPhoneNumber)) {
         // Cualquier mensaje suyo (texto, botón o audio) reabre la ventana.
         await ventanaDuena.registrarMensaje(negocioVentana, new Date()).catch((err) => {
           console.error("[WhatsApp] no se pudo anotar el mensaje de la dueña:", err);
