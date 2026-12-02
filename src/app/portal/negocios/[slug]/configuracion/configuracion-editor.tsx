@@ -38,7 +38,8 @@ import { Card, Pill, Segmented, Toggle } from "@/components/ui";
 import { formato, textos } from "@/textos";
 import { avisoArchivoPesado, MAX_CATALOGO_PDF_BYTES, MAX_QR_BYTES, motivoArchivoMuyGrande } from "@/lib/archivo-subida";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
-import { esMonedaPrincipal, MONEDAS_EXTRA, MONEDAS_PRINCIPALES, monedasExtraDe, type MonedaPrincipal } from "@/core/moneda";
+import { Multiselect } from "@/components/multiselect";
+import { esMonedaPrincipal, MONEDAS_EXTRA, MONEDAS_PRINCIPALES, monedasExtraDe, simboloMoneda, type MonedaPrincipal } from "@/core/moneda";
 
 const labelCls = "mb-1.5 block text-sm font-semibold text-ink";
 
@@ -254,6 +255,7 @@ export function ConfiguracionEditor({
   direccion: direccionInicial,
   moneda: monedaInicial,
   monedasExtra: monedasExtraIniciales,
+  tasaDolar: tasaDolarInicial,
   notifyPhoneNumber: notifyPhoneNumberInicial,
   persona,
   personas,
@@ -277,6 +279,8 @@ export function ConfiguracionEditor({
   moneda: string;
   /** T-163: otras monedas que acepta. */
   monedasExtra: string[];
+  /** T-177: la tasa del día (1 US$ = X en la moneda principal). */
+  tasaDolar?: number;
   notifyPhoneNumber: string;
   persona: PersonaConfig;
   personas: BusinessConfig["personas"];
@@ -326,6 +330,9 @@ export function ConfiguracionEditor({
   const [direccion, setDireccion] = useState(direccionInicial);
   const [moneda, setMoneda] = useState<MonedaPrincipal>(esMonedaPrincipal(monedaInicial) ? monedaInicial : "COP");
   const [monedasExtra, setMonedasExtra] = useState<string[]>(monedasExtraIniciales);
+  const [tasaDolar, setTasaDolar] = useState(tasaDolarInicial ? String(tasaDolarInicial) : "");
+  // T-177: la tasa solo tiene sentido si el negocio no es en dólares y acepta dólares.
+  const muestraTasa = moneda !== "USD" && (monedasExtraDe(moneda, monedasExtra) as string[]).includes("USD");
   const [notifyPhoneNumber, setNotifyPhoneNumber] = useState(notifyPhoneNumberInicial);
   const [wompiEnabled, setWompiEnabled] = useState(initialPagos?.wompi?.enabled ?? false);
   // T-39: cuánto le llega por WhatsApp en un día de muchos pedidos.
@@ -368,6 +375,7 @@ export function ConfiguracionEditor({
     direccion: direccion || undefined,
     currency: moneda,
     monedasExtra: monedasExtraDe(moneda, monedasExtra),
+    tasaDolar: muestraTasa && Number(tasaDolar) > 0 ? Number(tasaDolar) : undefined,
     notifyPhoneNumber: notifyPhoneNumber.trim() || undefined,
     avisos: { modo: modoAviso, cadaMinutos: minutosResumen },
     // Se copia el bloque entero: `guardarConfigParcial` reemplaza la clave y
@@ -475,25 +483,38 @@ export function ConfiguracionEditor({
           </div>
           <div className="sm:col-span-2">
             <label className={labelCls}>{tc.datosNegocio.otrasMonedas}</label>
-            <div className="flex flex-wrap gap-4 pt-1">
-              {MONEDAS_EXTRA.filter((m) => m !== moneda).map((m) => (
-                <label key={m} className="flex items-center gap-2 text-sm text-ink">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 accent-primary"
-                    checked={monedasExtra.includes(m)}
-                    onChange={(e) =>
-                      setMonedasExtra((actuales) =>
-                        e.target.checked ? [...actuales, m] : actuales.filter((x) => x !== m),
-                      )
-                    }
-                  />
-                  {m === "USDT" ? "USDT" : textos.comun.monedas[m]}
-                </label>
-              ))}
-            </div>
+            {/* T-176: lista con buscador y píldoras (crece con cada país nuevo). */}
+            <Multiselect
+              opciones={MONEDAS_EXTRA.filter((m) => m !== moneda).map((m) => ({ valor: m, etiqueta: textos.comun.monedas[m] }))}
+              seleccionadas={monedasExtra.filter((m) => m !== moneda)}
+              onChange={setMonedasExtra}
+              placeholder={tc.datosNegocio.buscarMoneda}
+              sinResultados={tc.datosNegocio.sinMonedas}
+              quitar={tc.datosNegocio.quitarMoneda}
+              ninguna={tc.datosNegocio.ningunaMoneda}
+            />
             <p className="mt-1.5 text-xs text-ink-soft">{tc.datosNegocio.ayudaOtrasMonedas}</p>
           </div>
+          {muestraTasa && (
+            <div>
+              <label className={labelCls} htmlFor="tasa-dolar">{tc.datosNegocio.tasaDia}</label>
+              <div className="flex items-center gap-2 text-sm text-ink">
+                <span className="shrink-0">1 US$ =</span>
+                <input
+                  id="tasa-dolar"
+                  className={inputCls}
+                  type="number"
+                  min={0}
+                  step="any"
+                  inputMode="decimal"
+                  value={tasaDolar}
+                  onChange={(e) => setTasaDolar(e.target.value)}
+                />
+                <span className="shrink-0">{simboloMoneda(moneda)}</span>
+              </div>
+              <p className="mt-1.5 text-xs text-ink-soft">{formato(tc.datosNegocio.tasaAyuda, { moneda: textos.comun.monedas[moneda] })}</p>
+            </div>
+          )}
         </div>
       </Card>
 

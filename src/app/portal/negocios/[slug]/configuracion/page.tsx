@@ -54,6 +54,7 @@ export default async function ConfiguracionPage({
       direccion={config.direccion ?? ""}
       moneda={config.currency}
       monedasExtra={config.monedasExtra ?? []}
+      tasaDolar={config.tasaDolar}
       notifyPhoneNumber={config.notifyPhoneNumber ?? ""}
       persona={
         config.personas?.whatsapp ?? {

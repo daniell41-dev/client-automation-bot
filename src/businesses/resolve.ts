@@ -11,6 +11,7 @@
 
 import type { BusinessConfig } from "@/core/types";
 import { parseBusinessConfig } from "@/core/config-schema";
+import { aplicarTasa } from "@/core/catalogo/tasa";
 import { createSupabaseDb } from "@/core/storage/adapters/supabase/api";
 import {
   getBusinessBySlug,
@@ -58,7 +59,9 @@ async function fetchBySlug(slug: string): Promise<ResolvedBusiness | null> {
   if (db) {
     const row = await db.selectNegocioBySlug(slug);
     if (row) {
-      const config = parseBusinessConfig(row.config);
+      // T-177: con la tasa del día, el precio principal sale del precio en dólares.
+      const parseada = parseBusinessConfig(row.config);
+      const config = parseada && aplicarTasa(parseada);
       if (config) {
         return {
           config,
@@ -81,7 +84,9 @@ async function fetchByPhoneNumberId(
   if (db) {
     const row = await db.selectNegocioByPhoneNumberId(phoneNumberId);
     if (row) {
-      const config = parseBusinessConfig(row.config);
+      // T-177: con la tasa del día, el precio principal sale del precio en dólares.
+      const parseada = parseBusinessConfig(row.config);
+      const config = parseada && aplicarTasa(parseada);
       if (config) return { config, esDemo: row.es_demo, negocioId: row.id };
       console.warn(
         `[resolve] config inválida en DB para phone_number_id "${phoneNumberId}"`,
