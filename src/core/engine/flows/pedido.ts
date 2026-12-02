@@ -7,7 +7,7 @@
 
 import type { BusinessConfig, CartItem, Service } from "@/core/types";
 import { detallesDe, etiquetaVariante, leerDetalles } from "@/core/engine/detalles";
-import { formatoPrecio } from "@/core/moneda";
+import { formatoPrecioEntre } from "@/core/moneda";
 import { escalonAplicado, precioUnitario, unidadesPedido } from "@/core/engine/precios-mayor";
 
 /**
@@ -17,7 +17,8 @@ import { escalonAplicado, precioUnitario, unidadesPedido } from "@/core/engine/p
  * es quien importa este módulo.
  */
 function formatPrice(config: BusinessConfig, price: number): string {
-  return formatoPrecio(price, config.currency, config.locale);
+  // T-175: en la config de otra moneda (configDePago), "$ 1 COP" si el negocio no es en pesos.
+  return formatoPrecioEntre(price, config.currency, config.monedaDelNegocio ?? config.currency, config.locale);
 }
 
 /**

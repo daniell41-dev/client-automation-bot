@@ -237,6 +237,22 @@ describe("T-166: la moneda del pago sale del comprobante", () => {
   });
 });
 
+describe("T-175: el aviso a la dueña escribe los pesos con «COP»", () => {
+  it("pagó $ 1 por Nequi en un negocio en bolívares: la dueña ve «$ 1 COP», no un «$ 1» que parece dólar", async () => {
+    const conPesos = {
+      ...streaming,
+      monedasExtra: ["USD", "USDT", "COP"],
+      services: [{ ...streaming.services[0], preciosMoneda: { USD: 10, USDT: 10, COP: 1 } }],
+    } as unknown as BusinessConfig;
+    const { aviso, db } = await mandarComprobante({ banco: "Nequi", monto: 1, moneda: "COP" }, { config: conPesos });
+
+    expect(db.pedidos[0].moneda).toBe("COP");
+    expect(aviso).toContain("Comprobante: Nequi ref R1 $ 1 COP");
+    expect(aviso).toContain("Total: $ 1 COP");
+    expect(aviso).not.toContain("⚠️");
+  });
+});
+
 describe("T-166: al confirmar, todas las cuentas agrupadas por moneda", () => {
   const conCuentas = {
     ...streaming,
@@ -281,7 +297,7 @@ describe("T-166: al confirmar, todas las cuentas agrupadas por moneda", () => {
   it("el cliente ve el total en cada moneda y debajo las cuentas de cada una; el pedido nace en la principal", async () => {
     const { texto, db } = await confirmar();
 
-    expect(texto).toContain("Total: Bs. 3.850 · US$ 10 · 10 USDT");
+    expect(texto).toContain("Total:\n• Bolívares: Bs. 3.850\n• Dólares: US$ 10\n• USDT: 10 USDT");
     expect(texto).toContain("pague como le quede mejor");
     expect(texto).toContain("*En bolívares: Bs. 3.850*");
     expect(texto).toContain("*En dólares: US$ 10*");
