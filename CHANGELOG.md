@@ -6,6 +6,15 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.20.0] — 2026-12-02
+
+### Arreglos
+- **El sistema reconoce a la dueña aunque su número esté escrito con formato (T-173).** Antes comparaba el número de avisos letra por letra: si se guardó con espacios o con "+" y WhatsApp manda solo dígitos, el aviso le llegaba, pero al tocar "Aprobar" el sistema la atendía como a una clienta nueva ("¿qué servicio le gustaría llevar hoy?"). Pasó en una demo. Ahora compara solo los dígitos, acepta el número guardado sin el código del país, y el portal lo guarda limpio. La guía de la plantilla del aviso (docs/05) queda en usted ("Tiene un pedido nuevo… Toque Aprobar…").
+- **"¿Qué venden?" muestra todo el catálogo chico (T-174).** En una demo, la IA nombró solo uno de los dos productos y el cliente tuvo que preguntar "¿no tienen más cosas?". Ahora, si el negocio tiene hasta 8 productos y la respuesta no los nombra a todos, va la lista completa con los precios en cada moneda ("1. Netflix · Bs. 3.850 · US$ 10").
+
+### Mejorado
+- **Totales ordenados por moneda (T-175).** El resumen del pedido ya no amontona el total en una línea ("Total: Bs. 3.850 · US$ 10 · 12 USDT · $ 1"): va una moneda por línea con su nombre ("• Bolívares: Bs. 3.850", "• Dólares: US$ 10", "• Pesos: $ 1 COP"). Y el aviso a la dueña, cuando el cliente pagó en pesos en un negocio de otra moneda, dice "$ 1 COP" en el pedido y en el comprobante, no un "$ 1" que parece un dólar.
+
 ## [1.19.1] — 2026-12-01
 
 ### Arreglos
