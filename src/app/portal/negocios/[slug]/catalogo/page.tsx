@@ -8,6 +8,7 @@ import { parseBusinessConfig } from "@/core/config-schema";
 import { CatalogoEditor } from "./catalogo-editor";
 import { textos } from "@/textos";
 import { monedasExtraDe } from "@/core/moneda";
+import { aplicarTasa, usaTasa } from "@/core/catalogo/tasa";
 
 export const dynamic = "force-dynamic";
 
@@ -39,9 +40,11 @@ export default async function CatalogoPage({
       slug={slug}
       rubro={rubro}
       catalogo={config.catalogo}
-      initialServices={config.services}
+      // T-177: con la tasa del día, el precio principal ya calculado.
+      initialServices={aplicarTasa(config).services}
       currency={config.currency}
       monedasExtra={monedasExtraDe(config.currency, config.monedasExtra)}
+      tasaDolar={usaTasa(config) ? config.tasaDolar : undefined}
       locale={config.locale ?? "es-CO"}
       botName={config.personas?.whatsapp?.name ?? textos.portal.asistentePorDefecto}
       botActivo={config.botActivo !== false}

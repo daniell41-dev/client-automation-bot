@@ -49,6 +49,21 @@ describe("resolveBusinessBySlug", () => {
     expect(resolved?.esDemo).toBe(true);
   });
 
+  it("T-177: con tasa del día, el asistente recibe el precio en la moneda principal ya calculado", async () => {
+    const db = makeFakeSupabaseDb();
+    const config = JSON.parse(JSON.stringify(esteticaBella));
+    config.slug = "tienda-ve";
+    config.currency = "VES";
+    config.monedasExtra = ["USD"];
+    config.tasaDolar = 385;
+    config.services[0].preciosMoneda = { USD: 10 };
+    db.negocios.push({ slug: "tienda-ve", config, whatsapp_phone_number_id: null, es_demo: false });
+    createSupabaseDbMock.mockReturnValue(db);
+
+    const resolved = await resolveBusinessBySlug("tienda-ve");
+    expect(resolved?.config.services[0].price).toBe(3850);
+  });
+
   it("con config inválida en la base cae al registry estático", async () => {
     const db = makeFakeSupabaseDb();
     db.negocios.push({

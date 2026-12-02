@@ -465,6 +465,12 @@ export interface BusinessConfig {
    */
   monedasExtra?: string[];
   /**
+   * T-177: la tasa del día que pone la dueña: cuánto vale 1 US$ en la moneda
+   * principal. Con ella, el precio principal de los productos que tienen
+   * precio en dólares se calcula solo (ver `core/catalogo/tasa.ts`).
+   */
+  tasaDolar?: number;
+  /**
    * T-154: lo que el negocio le pide al cliente después de aprobar el pago
    * (p. ej. el nombre del perfil y un código de 4 dígitos de una cuenta de
    * streaming). `etiqueta` es como lo ve la dueña en su aviso.
