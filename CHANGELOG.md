@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Arreglos
+- **"¿Qué venden?" muestra todo el catálogo chico (T-174).** En una demo, la IA nombró solo uno de los dos productos y el cliente tuvo que preguntar "¿no tienen más cosas?". Ahora, si el negocio tiene hasta 8 productos y la respuesta no los nombra a todos, va la lista completa con los precios en cada moneda ("1. Netflix · Bs. 3.850 · US$ 10").
+
 ## [1.19.1] — 2026-12-01
 
 ### Arreglos

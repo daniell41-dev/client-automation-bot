@@ -47,6 +47,7 @@ import { describirOrigen, registrarOrigen } from "@/core/engine/origen";
 import { prometeCierre } from "@/core/ai/promete-cierre";
 import { quitarTratamientoAdivinado } from "@/core/ai/trato";
 import { buscarProductos, recortarDescripcion, UMBRAL_CATALOGO_GRANDE } from "@/core/catalogo/buscar";
+import { foldAccents } from "@/core/engine/text-normalize";
 import { categoriasNombradas, lineaCategorias, listaDeProductos, MAX_EN_LISTA } from "@/core/catalogo/lista";
 import {
   detallesDe,
@@ -842,6 +843,16 @@ export async function runAgentTurn(
       // Con uno solo no hace falta lista: la IA ya lo nombró en su texto.
       if (ofrecidos.length >= 2) {
         respuestaFinal = `${respuestaFinal}\n\n${listaDeProductos(ofrecidos, config)}`;
+      } else if (
+        // T-174: "¿qué venden?" con un catálogo chico se contesta con TODO.
+        // En una demo la IA nombró solo Netflix y el cliente tuvo que
+        // preguntar "¿no tienen más cosas?" para enterarse de Disney.
+        preguntaQueVenden(message.text) &&
+        disponibles.length >= 2 &&
+        disponibles.length <= MAX_EN_LISTA &&
+        !disponibles.every((s) => nombraProducto(respuestaFinal, s.name))
+      ) {
+        respuestaFinal = `${INTRO_CATALOGO}\n\n${listaDeProductos(disponibles, config)}\n\n${CIERRE_CATALOGO}`;
       }
     }
   }
@@ -893,4 +904,24 @@ export async function runAgentTurn(
     },
   ];
   return { lead, messages };
+}
+
+const INTRO_CATALOGO = "¡Con gusto! Esto es lo que tenemos:";
+const CIERRE_CATALOGO = "¿Cuál le gustaría?";
+
+const PREGUNTA_CATALOGO =
+  /\b(que|cuales)\b.{0,25}\b(vend\w*|tien\w*|ofrec\w*|hay|manej\w*|productos?|servicios?)\b|\bmas cosas\b|\botros? (productos?|servicios?)\b|\bcatalogo\b|\bmenu\b/;
+
+/** T-174: "¿qué venden?", "¿no tienen más cosas?", "pásame el catálogo". */
+export function preguntaQueVenden(texto: string): boolean {
+  const t = foldAccents(texto).toLowerCase();
+  // "¿cuánto cuesta…?" o pedir un producto no es preguntar por el catálogo.
+  if (/\b(cuanto|precio|quiero|dame)\b/.test(t)) return false;
+  return PREGUNTA_CATALOGO.test(t);
+}
+
+/** ¿La respuesta nombra el producto? Por la primera palabra de su nombre ("Disney" de "Disney+"). */
+function nombraProducto(respuesta: string, nombre: string): boolean {
+  const clave = foldAccents(nombre).toLowerCase().match(/[a-z0-9]+/)?.[0];
+  return clave ? foldAccents(respuesta).toLowerCase().includes(clave) : true;
 }
