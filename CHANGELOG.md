@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Mejorado
+- **Las monedas se eligen de una lista con buscador (T-176).** En Configuración → Datos del negocio, "Otras monedas que acepta" ya no son casillas: se escribe ("pesos", "dólares"), se elige de la lista y la moneda queda debajo como píldora, que se quita con la ✕. La lista está en el código y crece con cada país nuevo sin llenar la pantalla de casillas.
+
 ## [1.20.0] — 2026-12-02
 
 ### Arreglos
