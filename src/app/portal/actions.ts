@@ -26,6 +26,7 @@ import { pausarSiCatalogoVacio, puedeActivarse, quitarProductos } from "@/core/c
 import { combinarCatalogo, MAX_FILAS_IMPORTACION } from "@/core/catalogo/importar";
 import { esMonedaPrincipal, monedasExtraDe } from "@/core/moneda";
 import { cambiarModoDeVenta } from "@/core/catalogo/modo-venta";
+import { limpiarTelefono } from "@/core/engine/telefono-duena";
 import { invalidateBusinessCache } from "@/businesses/business-cache";
 import { cerrarCitaCumplida } from "@/core/engine/appointment-lifecycle";
 import { fromRow, toRow } from "@/core/storage/adapters/supabase/leads";
@@ -156,6 +157,10 @@ export async function guardarConfigParcial(
   if (patch.modoVenta === "pedido" || patch.modoVenta === "cita") {
     Object.assign(merged, cambiarModoDeVenta(merged as unknown as BusinessConfig, patch.modoVenta));
   }
+
+  // T-173: el número de avisos se guarda solo con dígitos ("+57 300 111 2233"
+  // → "573001112233"), que es como WhatsApp manda al remitente.
+  if ("notifyPhoneNumber" in patch) merged.notifyPhoneNumber = limpiarTelefono(patch.notifyPhoneNumber as string | undefined);
 
   // T-163: las extras nunca repiten la principal (si la dueña cambió la
   // moneda principal a una que estaba marcada como extra, se saca de extras).

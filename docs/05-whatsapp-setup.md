@@ -184,10 +184,10 @@ En **WhatsApp Manager → Plantillas de mensajes → Crear plantilla**:
 - **Cuerpo**:
 
 ```
-Tenés un pedido nuevo en {{1}}.
+Tiene un pedido nuevo en {{1}}.
 Cliente: {{2}}
 Pedido: {{3}}
-Tocá Aprobar o Rechazar, o respondé SÍ o NO con el número del pedido.
+Toque Aprobar o Rechazar, o responda SÍ o NO con el número del pedido.
 ```
 
 - **Botones** (T-31, recomendado): agregar dos botones de **respuesta rápida**, en este
