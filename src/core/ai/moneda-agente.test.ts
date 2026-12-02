@@ -73,7 +73,7 @@ describe("T-166: el total en todas las monedas, sin preguntar en cuál paga", ()
     const r = await runAgentTurn(conCarrito([{ serviceId: "netflix", cantidad: 1 }]), msg("eso es todo"), config, ia({ respuesta: "¡Perfecto!", acciones: [] }), persona, [], now);
     const texto = sinNbsp(r!.messages[0].text);
     expect(texto).not.toContain("¿En qué moneda");
-    expect(texto).toContain("Total: Bs. 3.850 · US$ 10 · 10 USDT");
+    expect(texto).toContain("Total:\n• Bolívares: Bs. 3.850\n• Dólares: US$ 10\n• USDT: 10 USDT");
     expect(r!.lead.stage).toBe("esperando_confirmacion");
     expect(r!.lead.monedaPago ?? null).toBeNull();
   });
@@ -97,7 +97,7 @@ describe("T-166: el total en todas las monedas, sin preguntar en cuál paga", ()
       [],
       now,
     );
-    expect(sinNbsp(r!.messages[0].text)).toContain("Total: Bs. 6.850 · US$ 18");
+    expect(sinNbsp(r!.messages[0].text)).toContain("Total:\n• Bolívares: Bs. 6.850\n• Dólares: US$ 18");
   });
 
   it("si el carrito cambia y la moneda que dijo ya no sirve, se olvida y el resumen vuelve a todas", async () => {
@@ -111,7 +111,7 @@ describe("T-166: el total en todas las monedas, sin preguntar en cuál paga", ()
       now,
     );
     expect(r!.lead.monedaPago).toBeNull();
-    expect(sinNbsp(r!.messages[0].text)).toContain("Total: Bs. 6.850 · US$ 18");
+    expect(sinNbsp(r!.messages[0].text)).toContain("Total:\n• Bolívares: Bs. 6.850\n• Dólares: US$ 18");
   });
 
   it("la IA ve el total en todas las monedas (para contestar «¿cuánto es?» sin inventar)", async () => {

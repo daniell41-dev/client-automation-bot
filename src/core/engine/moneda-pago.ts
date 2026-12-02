@@ -21,7 +21,7 @@
 
 import { costoEntrega, resumenCarrito, totalPedido } from "@/core/engine/flows/pedido";
 import { foldAccents } from "@/core/engine/text-normalize";
-import { formatoPrecioEntre, monedasEquivalentes, monedasExtraDe, redondearCentavos } from "@/core/moneda";
+import { formatoPrecioEntre, monedasEquivalentes, monedasExtraDe, nombreMonedaTitulo, redondearCentavos } from "@/core/moneda";
 import type { BusinessConfig, CartItem } from "@/core/types";
 
 /** Las monedas en que se puede pagar ESTE carrito, la principal primero. */
@@ -43,6 +43,7 @@ export function configDePago(config: BusinessConfig, moneda: string | null | und
   return {
     ...config,
     currency: moneda,
+    monedaDelNegocio: config.currency,
     services: config.services.map((s) => ({ ...s, price: s.preciosMoneda?.[moneda] ?? s.price, preciosMayor: undefined })),
     ...(config.catalogo && { catalogo: { ...config.catalogo, escalonesMayor: undefined } }),
     ...(config.pedidos && { pedidos: { ...config.pedidos, costoDomicilio: undefined } }),
@@ -89,7 +90,12 @@ export function resumenDelPedido(
   const lineas = resumen.split("\n");
   // `resumenCarrito` siempre termina con "Total: …": esa línea se reemplaza.
   if (totales.length < 2 || !lineas.at(-1)?.startsWith("Total:")) return resumen;
-  lineas[lineas.length - 1] = `Total: ${textoTotales(totales, config.locale)}`;
+  // T-175: una moneda por línea, con su nombre. En una línea ("Bs. 3.850 ·
+  // US$ 10 · 12 USDT · $ 1") se leía amontonado y "$ 1" parecía un dólar.
+  lineas[lineas.length - 1] = [
+    "Total:",
+    ...totales.map((t) => `• ${nombreMonedaTitulo(t.moneda)}: ${formatoPrecioEntre(t.total, t.moneda, config.currency, config.locale)}`),
+  ].join("\n");
   return lineas.join("\n");
 }
 
