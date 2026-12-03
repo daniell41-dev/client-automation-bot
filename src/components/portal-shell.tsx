@@ -40,8 +40,6 @@ export interface ShellNegocio {
   vendePedidos?: boolean;
   /** T-146: sin productos el asistente está en pausa y no se puede activar. */
   catalogoVacio?: boolean;
-  /** T-147: consultas a la IA del mes contra el tope del plan (solo del negocio abierto). */
-  topeIa?: { usadas: number; tope: number; agotado: boolean; cerca: boolean };
 }
 
 const tx = textos.portal.menu;
@@ -310,18 +308,6 @@ export function PortalShell({
               <Link href={`/portal/negocios/${negocio.slug}/catalogo`} className="font-bold underline">
                 {tx.irAlCatalogo}
               </Link>
-            </div>
-          )}
-          {/* T-147: el tope de IA del plan, antes de que se acabe y cuando se acabó. */}
-          {negocio.topeIa?.cerca && (
-            <div
-              role="status"
-              className={`mb-4 rounded-xl px-4 py-3 text-sm ${negocio.topeIa.agotado ? "bg-warn-bg font-semibold text-warn-ink" : "bg-surface-2 text-ink"}`}
-            >
-              {formato(negocio.topeIa.agotado ? tx.topeIaAgotado : tx.topeIaCerca, {
-                usadas: negocio.topeIa.usadas,
-                tope: negocio.topeIa.tope,
-              })}
             </div>
           )}
           {children}

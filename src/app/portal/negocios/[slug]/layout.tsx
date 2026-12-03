@@ -12,9 +12,6 @@ import { PortalShell, type ShellNegocio } from "@/components/portal-shell";
 import { toggleBotActivo } from "@/app/portal/actions";
 import { signOut } from "@/app/login/actions";
 import { textos } from "@/textos";
-import { consultarTopeIa } from "@/core/ia/tope";
-import { createAiUsageRepository } from "@/core/storage/factory";
-import { planDe } from "@/core/planes";
 
 export default async function NegocioLayout({
   children,
@@ -29,7 +26,7 @@ export default async function NegocioLayout({
 
   const { data: negocios } = await supabase
     .from("negocios")
-    .select("id, slug, plan, config, rubros(nombre)")
+    .select("slug, config, rubros(nombre)")
     .order("updated_at", { ascending: false });
 
   const shellNegocios: ShellNegocio[] = (negocios ?? []).map((n) => {
@@ -49,13 +46,6 @@ export default async function NegocioLayout({
   const activo = shellNegocios.find((n) => n.slug === slug);
   if (!activo) notFound();
 
-  // T-147: solo del negocio abierto (una consulta). La fila ya pasó por RLS
-  // arriba, así que es de esta dueña; el consumo se lee con la llave de
-  // servicio porque `uso_ia` no tiene políticas de lectura.
-  const fila = (negocios ?? []).find((n) => n.slug === slug);
-  if (fila?.id) {
-    activo.topeIa = await consultarTopeIa(createAiUsageRepository(), fila.id as string, planDe(fila.plan), new Date());
-  }
 
   return (
     <PortalShell
