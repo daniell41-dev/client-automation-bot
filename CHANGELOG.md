@@ -6,6 +6,11 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.24.0] — 2026-12-03
+
+### Mejorado
+- **Importar productos acepta el Excel tal cual (T-180).** Antes, al subir un .xlsx, la pantalla pedía abrirlo en Excel y guardarlo como CSV: una dueña lo intentó con su inventario y se encontró con instrucciones en vez de sus productos. Ahora el portal lee el Excel directamente (la primera hoja; si la tabla no empieza en la primera fila o columna, igual la encuentra) y sigue con la misma vista previa, el mismo reconocimiento de columnas y las mismas reglas que un CSV. Se lee en el navegador, sin librerías nuevas y sin subir el archivo a ningún lado. Solo el Excel antiguo (.xls) o un .ods piden guardarse como .xlsx.
+
 ## [1.23.0] — 2026-12-03
 
 ### Nuevo
