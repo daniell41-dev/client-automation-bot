@@ -64,7 +64,10 @@ export function parsePaymentReceipt(raw: string): PaymentReceiptDescription | nu
     .trim()
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/```\s*$/, "")
-    .trim();
+    .trim()
+    // T-188: algunos modelos escriben una frase antes o después del JSON
+    // ("Aquí está la lectura: {...}"). Se toma el objeto de punta a punta.
+    .replace(/^[^{]*(\{[\s\S]*\})[^}]*$/, "$1");
   if (!cleaned) return null;
 
   let json: unknown;

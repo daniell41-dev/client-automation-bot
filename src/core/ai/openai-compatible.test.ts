@@ -336,7 +336,7 @@ describe("OpenAICompatibleProvider.runAgent", () => {
 
     expect(result?.respuesta).toBe("hola");
     expect(bodyVisto!.reasoning_effort).toBe("low");
-    expect(bodyVisto!.max_tokens).toBe(1600);
+    expect(bodyVisto!.max_tokens).toBe(3000);
     expect(bodyVisto!.response_format).toEqual({ type: "json_object" });
   });
 
@@ -638,5 +638,41 @@ describe("OpenAICompatibleProvider.transcribeAudio (T-46)", () => {
       fetchImpl: vi.fn(async () => new Response("nope", { status: 500 })),
     });
     await expect(provider.transcribeAudio(audio)).rejects.toThrow("HTTP 500");
+  });
+});
+
+describe("lectura de imágenes con modelos que razonan (T-188)", () => {
+  it("pide razonamiento bajo, margen de tokens y JSON garantizado", async () => {
+    let body: Record<string, unknown> | undefined;
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      body = JSON.parse(String(init.body));
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"legible":"ilegible"}' } }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const provider = new OpenAICompatibleProvider({
+      name: "gemini",
+      baseURL: "https://api.example.com/v1",
+      apiKey: "k",
+      model: "gemini-3.6-flash",
+      supportsVision: true,
+      reasoningEffort: "low",
+      fetchImpl,
+    });
+    await provider.describePaymentReceipt({ base64: "UkVDSUJP", mimeType: "image/jpeg" });
+    expect(body).toMatchObject({ max_tokens: 2000, reasoning_effort: "low", response_format: { type: "json_object" } });
+  });
+});
+
+describe("presupuesto para modelos que razonan (T-189)", () => {
+  it("interpretar una opción, extraer una fecha y reformular tienen margen para el razonamiento", async () => {
+    const vistos: number[] = [];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      vistos.push(JSON.parse(String(init.body)).max_tokens);
+      return new Response(JSON.stringify({ choices: [{ message: { content: "1" } }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const provider = new OpenAICompatibleProvider({ name: "gemini", baseURL: "https://api.example.com/v1", apiKey: "k", model: "gemini-3.6-flash", reasoningEffort: "low", fetchImpl });
+    await provider.interpret({ text: "la primera", options: ["Recoger", "Domicilio"] } as never).catch(() => null);
+    await provider.extractDateTime({ text: "mañana a las 3", now: new Date().toISOString(), timeZone: "America/Bogota" } as never).catch(() => null);
+    expect(vistos.every((n) => n >= 600)).toBe(true);
+    expect(vistos).toHaveLength(2);
   });
 });
