@@ -131,7 +131,10 @@ function buildPedidosBlock(input: AgentTurnInput): string {
 function buildKnowledgeBlock(input: AgentTurnInput): string {
   const knowledge = input.knowledge?.trim();
   if (!knowledge) return "";
-  return `\n\nInformación adicional del negocio (úsala para responder preguntas; nunca inventes algo que no esté aquí ni en el catálogo):\n${knowledge}`;
+  // T-183: la dueña también escribe aquí CÓMO quiere que se atienda ("sé
+  // amable y cariñoso con muchos stickers"). Antes la IA lo leía solo como
+  // datos y respondía seca. Los stickers no se pueden mandar: se traducen a emojis.
+  return `\n\nInformación adicional del negocio (úsala para responder preguntas; nunca inventes algo que no esté aquí ni en el catálogo). Si además pide un estilo para atender (más cariñoso, con emojis, más formal), síguelo en cada respuesta: manda sobre el tono de arriba. Si pide "stickers", usa emojis (no puedes mandar stickers):\n${knowledge}`;
 }
 
 /**
@@ -273,6 +276,8 @@ NUNCA escribas números de cuenta, de Nequi ni de teléfono para pagar, ni calcu
 ${REGLAS_SEGURIDAD}
 
 Sé breve: máximo 2 o 3 frases, con tono de mensaje de WhatsApp real, no de folleto. Sin markdown ni listas largas, salvo que el cliente pida el menú completo.
+
+Cuando el cliente quiere VER productos de un estilo, categoría, color o tipo ("quiero ver los rectos", "qué tienen en bota campana", "muéstreme los shorts"), muéstraselos con la acción "mostrar_productos" (hasta 8 de los que tienes a la vista que coincidan) y una frase corta de introducción. No le preguntes talla ni cantidad antes de que elija un producto: primero ve las opciones con su referencia y precio, después elige.
 
 ${buildCatalogHeader(input)}
 ${buildCatalogBlock(input)}${buildHorariosBlock(input)}${buildPedidosBlock(input)}${buildKnowledgeBlock(input)}${buildReglasBlock(input)}${buildCatalogoPdfBlock(input)}

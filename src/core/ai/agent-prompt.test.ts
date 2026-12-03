@@ -545,3 +545,17 @@ describe("T-179: las tallas agotadas se le dicen a la IA", () => {
     expect(buildAgentSystemPrompt({ ...baseInput, services: [jean] })).not.toContain("AGOTADAS");
   });
 });
+
+describe("T-183: estilo de la dueña y ver productos de una categoría", () => {
+  it("la información del negocio también manda sobre el estilo, y los stickers se vuelven emojis", () => {
+    const prompt = buildAgentSystemPrompt({ ...baseInput, knowledge: "Sé cariñoso con muchos stickers" });
+    expect(prompt).toContain("síguelo en cada respuesta: manda sobre el tono de arriba");
+    expect(prompt).toContain('Si pide "stickers", usa emojis');
+  });
+
+  it("pedir ver un estilo se contesta mostrando productos, no preguntando talla", () => {
+    const prompt = buildAgentSystemPrompt(baseInput);
+    expect(prompt).toContain('"quiero ver los rectos"');
+    expect(prompt).toContain("No le preguntes talla ni cantidad antes de que elija un producto");
+  });
+});
