@@ -640,3 +640,24 @@ describe("OpenAICompatibleProvider.transcribeAudio (T-46)", () => {
     await expect(provider.transcribeAudio(audio)).rejects.toThrow("HTTP 500");
   });
 });
+
+describe("lectura de imágenes con modelos que razonan (T-188)", () => {
+  it("pide razonamiento bajo, margen de tokens y JSON garantizado", async () => {
+    let body: Record<string, unknown> | undefined;
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      body = JSON.parse(String(init.body));
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"legible":"ilegible"}' } }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const provider = new OpenAICompatibleProvider({
+      name: "gemini",
+      baseURL: "https://api.example.com/v1",
+      apiKey: "k",
+      model: "gemini-3.6-flash",
+      supportsVision: true,
+      reasoningEffort: "low",
+      fetchImpl,
+    });
+    await provider.describePaymentReceipt({ base64: "UkVDSUJP", mimeType: "image/jpeg" });
+    expect(body).toMatchObject({ max_tokens: 2000, reasoning_effort: "low", response_format: { type: "json_object" } });
+  });
+});
