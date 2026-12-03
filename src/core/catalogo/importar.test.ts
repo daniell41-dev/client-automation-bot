@@ -299,6 +299,10 @@ describe("importar el inventario de Tienda Nube por talla (T-178)", () => {
     expect(de("Z201")?.stock).toBe(4);
   });
 
+  it("T-179: guarda las unidades de cada talla", () => {
+    expect(de("Z201")?.stockPorOpcion).toEqual({ "6": 0, "8": 1, "10": 3 });
+  });
+
   it("un 0 de talla agotada no cuenta como «otro precio»", () => {
     expect(r.avisos.some((a) => a.mensaje.includes("otro precio"))).toBe(false);
   });

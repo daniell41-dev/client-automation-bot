@@ -37,6 +37,10 @@ export const serviceSchema = z
     reservable: z.boolean().optional(),
     modo: z.enum(["cita", "pedido"]).optional(),
     stock: z.number().int().nonnegative("El stock no puede ser negativo.").optional(),
+    // T-179: unidades por talla. La clave es la opción tal como está en el detalle.
+    stockPorOpcion: z
+      .record(z.string().trim().min(1).max(30), z.number().int().nonnegative("Las unidades no pueden ser negativas."))
+      .optional(),
     // T-104: referencia del mayorista y opciones (tallas, colores…).
     referencia: z.string().trim().min(1).max(40, "La referencia es muy larga.").optional(),
     variantes: z
