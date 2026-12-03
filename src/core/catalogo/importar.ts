@@ -130,11 +130,23 @@ export function encabezadosPlantilla(escalones: number[] = []): string[] {
  */
 function columnasPrecioMayor(encabezados: string[], escalones: number[]): (string | undefined)[] | undefined {
   const columnas = escalones.map((d) =>
-    encabezados.find((h) =>
-      [`precio desde ${d}`, `precio ${d}`, `precio x${d}`, `precio x ${d}`, `mayor ${d}`, `precio mayor ${d}`, `desde ${d}`].includes(clave(h)),
+    encabezados.find(
+      (h) =>
+        [`precio desde ${d}`, `precio ${d}`, `precio x${d}`, `precio x ${d}`, `mayor ${d}`, `precio mayor ${d}`, `desde ${d}`].includes(clave(h)) ||
+        esRangoMayor(clave(h), d),
     ),
   );
   return columnas.some(Boolean) ? columnas : undefined;
+}
+
+/**
+ * T-178: "Precio al Mayor 1 (6 a 11 unidades)", "Precio al Mayor 2 (12 a más
+ * und)": así le agregó las columnas a mano el mayorista de jeans a su
+ * exportación de Tienda Nube. El número que importa es el que ABRE el rango
+ * (6, 12), no el "1" o "2" del nombre, por eso se busca "6 a…" y no "6".
+ */
+function esRangoMayor(encabezado: string, desde: number): boolean {
+  return encabezado.includes("mayor") && new RegExp(`(^|[^\\d])${desde}\\s*(a|al|-|o)\\s*(\\d|mas\\b)`).test(encabezado);
 }
 
 export const ENCABEZADOS_PLANTILLA_AURELA = [
@@ -197,9 +209,9 @@ export function mapeoDeFormato(
   /** T-144: escalones al mayor del negocio, para encontrar sus columnas. */
   escalones: number[] = [],
 ): Partial<MapeoColumnas> {
-  // Tienda Nube no tiene precios por cantidad: su exportación no los trae.
-  if (formato === "tiendanube") return MAPEO_TIENDANUBE;
-  const base = formato === "aurela" ? MAPEO_AURELA : sugerirMapeo(encabezados);
+  // T-178: la exportación de Tienda Nube no trae precios por cantidad, pero un
+  // mayorista le agrega sus columnas a mano: se buscan igual que en los demás.
+  const base = formato === "tiendanube" ? MAPEO_TIENDANUBE : formato === "aurela" ? MAPEO_AURELA : sugerirMapeo(encabezados);
   const preciosMayor = columnasPrecioMayor(encabezados, escalones);
   return preciosMayor ? { ...base, preciosMayor } : base;
 }
@@ -225,6 +237,13 @@ export function leerPrecio(texto: string): number | null {
   else return null;
   const n = Math.round(Number(normal));
   return Number.isFinite(n) ? n : null;
+}
+
+/** Unidades de una fila: número entero ≥ 0, `undefined` si la celda está vacía, "invalido" si no es un número. */
+function leerUnidades(texto: string): number | undefined | "invalido" {
+  if (texto === "") return undefined;
+  const n = Number(texto.replace(/[.,]/g, ""));
+  return Number.isInteger(n) && n >= 0 ? n : "invalido";
 }
 
 function leerSiNo(texto: string): boolean | undefined {
@@ -271,7 +290,16 @@ interface Acumulado {
   fila: number;
   producto: Service;
   detalles: VariantesItem[];
+  /** T-178: se completan con las tallas siguientes (la primera puede venir agotada, en 0). */
+  preciosMayor: (number | null)[];
 }
+
+/**
+ * T-178: lo que Excel escribe cuando una fórmula falla. El inventario del
+ * mayorista traía 12 filas "#N/A": sin esto entraban como un producto
+ * llamado "#N/A" que la IA podía ofrecer.
+ */
+const ERROR_EXCEL = /^#(N\/A|REF!|VALUE!|DIV\/0!|NAME\?|NULL!|NUM!)$/i;
 
 export function leerProductos(
   encabezados: string[],
@@ -309,6 +337,11 @@ export function leerProductos(
     const numero = i + 2;
     const referencia = valor(fila, mapeo.referencia);
     const nombre = valor(fila, mapeo.nombre);
+    const errorExcel = [referencia, nombre].find((t) => ERROR_EXCEL.test(t));
+    if (errorExcel) {
+      avisos.push({ fila: numero, mensaje: `La fila trae un error de Excel (${errorExcel}); se saltó.` });
+      return;
+    }
     if (!referencia) {
       errores.push({ fila: numero, mensaje: "Falta la referencia." });
       return;
@@ -329,20 +362,37 @@ export function leerProductos(
       if (texto === "") return null;
       const p = leerPrecio(texto);
       if (p === null) avisos.push({ fila: numero, mensaje: `"${texto}" no es un precio al mayor de ${referencia}; ese escalón queda al detal.` });
-      return p;
+      // T-178: un 0 es una talla agotada, no un precio al mayor de $0.
+      return p === 0 ? null : p;
     });
     const precioNormal = leerPrecio(valor(fila, mapeo.precio));
     const promo = leerPrecio(valor(fila, mapeo.precioPromocional));
     const precio = opciones.usarPrecioPromocional && promo !== null && promo > 0 ? promo : precioNormal;
 
+    const stock = leerUnidades(valor(fila, mapeo.stock));
+    const disponible = leerSiNo(valor(fila, mapeo.disponible));
+
     if (existente) {
+      const producto = existente.producto;
       for (const d of detallesFila) for (const o of d.opciones) agregarOpcion(existente.detalles, d.nombre, o);
-      if (precio !== null && precio !== existente.producto.price) {
-        avisos.push({
-          fila: numero,
-          mensaje: `La referencia ${referencia} tiene otro precio en esta fila; se usó el de la fila ${existente.fila}.`,
-        });
+      // T-178: Tienda Nube deja en 0 el precio de una talla agotada. Si la
+      // primera fila era esa, el producto quedaba en $0 con otras tallas a
+      // $75.000: el primer precio de verdad manda, y un 0 nunca es "otro precio".
+      if (precio !== null && precio > 0) {
+        if (producto.price === 0) producto.price = precio;
+        else if (precio !== producto.price) {
+          avisos.push({
+            fila: numero,
+            mensaje: `La referencia ${referencia} tiene otro precio en esta fila; se usó el de la fila ${existente.fila}.`,
+          });
+        }
       }
+      preciosMayor.forEach((p, j) => {
+        if (p !== null && existente.preciosMayor[j] == null) existente.preciosMayor[j] = p;
+      });
+      // T-178: el stock viene por talla; el producto tiene las unidades de todas.
+      if (typeof stock === "number" && producto.stock !== undefined) producto.stock += stock;
+      if (disponible === true) producto.disponible = true;
       return;
     }
 
@@ -355,17 +405,15 @@ export function leerProductos(
       return;
     }
 
-    const stockTexto = valor(fila, mapeo.stock);
-    const stock = stockTexto === "" ? undefined : Number(stockTexto.replace(/[.,]/g, ""));
-    if (stock !== undefined && !(Number.isInteger(stock) && stock >= 0)) {
+    if (stock === "invalido") {
       avisos.push({ fila: numero, mensaje: `Las unidades de ${referencia} no son un número; se cargó sin control de unidades.` });
     }
-    const disponible = leerSiNo(valor(fila, mapeo.disponible));
     const categoria = valor(fila, mapeo.categoria);
 
     porReferencia.set(llave, {
       fila: numero,
       detalles: detallesFila,
+      preciosMayor,
       producto: {
         id: idDeReferencia(referencia),
         name: limpiarNombre(nombre, referencia),
@@ -376,8 +424,7 @@ export function leerProductos(
         referencia,
         ...(categoria && { categoria }),
         ...(disponible !== undefined && { disponible }),
-        ...(stock !== undefined && Number.isInteger(stock) && stock >= 0 && { stock }),
-        ...(preciosMayor.some((p) => p !== null) && { preciosMayor }),
+        ...(typeof stock === "number" && { stock }),
       },
     });
   });
@@ -385,7 +432,15 @@ export function leerProductos(
   // Cada producto pasa por el mismo schema que el editor del Menú (regla 5):
   // así el error sale aquí, con su fila, y no al guardar todo el catálogo.
   const productos: Service[] = [];
-  for (const { fila, producto, detalles } of porReferencia.values()) {
+  for (const { fila, producto: base, detalles, preciosMayor } of porReferencia.values()) {
+    const producto: Service = preciosMayor.some((p) => p !== null) ? { ...base, preciosMayor } : base;
+    // T-178: sin precio en ninguna talla y sin unidades es un producto agotado
+    // del inventario, no uno de $0: si quedara disponible, la IA lo ofrecería
+    // gratis. Con unidades o sin columna de stock se respeta lo que diga el archivo.
+    if (producto.price === 0 && producto.stock === 0 && producto.disponible !== false) {
+      producto.disponible = false;
+      avisos.push({ fila, mensaje: `${producto.referencia} no tiene precio ni unidades en ninguna talla; se cargó como no disponible.` });
+    }
     const completo: Service = detalles.length ? { ...producto, detalles: detalles.slice(0, 3) } : producto;
     if (detalles.length > 3) {
       avisos.push({ fila, mensaje: `${producto.referencia} tiene más de 3 tipos de opciones; se cargaron los 3 primeros.` });
