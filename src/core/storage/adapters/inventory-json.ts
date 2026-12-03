@@ -53,6 +53,16 @@ export class JsonInventoryRepository implements InventoryRepository {
     return `${negocio}|${serviceId}`;
   }
 
+  async getStock(negocio: string, serviceIds: string[]): Promise<Record<string, number>> {
+    const map = await this.readAll();
+    const out: Record<string, number> = {};
+    for (const id of serviceIds) {
+      const fila = map[this.key(negocio, id)];
+      if (fila) out[id] = fila.stock;
+    }
+    return out;
+  }
+
   async setStock(negocio: string, serviceId: string, stock: number): Promise<void> {
     const map = await this.readAll();
     const key = this.key(negocio, serviceId);

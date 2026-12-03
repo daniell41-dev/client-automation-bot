@@ -22,7 +22,7 @@ import { createUserClient, getUserRole } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { errorLlaveWompi, type CampoWompi } from "@/core/payments/wompi-llaves";
 import { motivoConfigInvalida, parseBusinessConfig, servicesSchema } from "@/core/config-schema";
-import { conStockPorOpcion, filasDeStock } from "@/core/catalogo/stock-opcion";
+import { conStockPorOpcion, filasDeStock, filasQueCambiaron } from "@/core/catalogo/stock-opcion";
 import { pausarSiCatalogoVacio, puedeActivarse, quitarProductos } from "@/core/catalogo/eliminar";
 import { combinarCatalogo, MAX_FILAS_IMPORTACION } from "@/core/catalogo/importar";
 import { esMonedaPrincipal, monedasExtraDe } from "@/core/moneda";
@@ -196,7 +196,7 @@ export async function guardarConfigParcial(
   // stock por ítem" sea, sencillamente, el mismo campo que ya existe en el
   // editor de catálogo desde T-21/PR2, sin una pantalla aparte.
   if ("services" in patch) {
-    await sincronizarStock(data[0].id, config.services).catch((err) => {
+    await sincronizarStock(data[0].id, config.services, actual.services).catch((err) => {
       // No bloquea el guardado: el catálogo YA se guardó bien. Sin stock
       // sincronizado, el peor caso es que ese producto quede "sin límite"
       // hasta el próximo guardado — nunca que el guardado en sí falle.
@@ -260,7 +260,7 @@ export async function importarProductos(_prev: ActionState, formData: FormData):
   if (error) return { error: formato(tt.noSePudoImportar2, { message: error.message }) };
   if (!data?.length) return { error: tt.negocioNoEncontradoO };
 
-  await sincronizarStock(data[0].id, config.services).catch((err) => {
+  await sincronizarStock(data[0].id, config.services, actual.services).catch((err) => {
     console.error("[inventario] no se pudo sincronizar el stock tras importar:", err);
   });
   invalidateBusinessCache();
@@ -294,7 +294,7 @@ export async function deshacerImportacion(_prev: ActionState, formData: FormData
   if (error) return { error: formato(tt.noSePudoDeshacer2, { message: error.message }) };
   if (!data?.length) return { error: tt.negocioNoEncontradoO };
 
-  await sincronizarStock(data[0].id, config.services).catch((err) => {
+  await sincronizarStock(data[0].id, config.services, actual.services).catch((err) => {
     console.error("[inventario] no se pudo sincronizar el stock al deshacer:", err);
   });
   invalidateBusinessCache();
@@ -365,10 +365,18 @@ export async function eliminarProductos(_prev: ActionState, formData: FormData):
  * campo sigue "sin límite", nunca se crea una fila para él (ver migración
  * 0010: sin fila = sin control de stock).
  */
-async function sincronizarStock(negocioId: string, services: Service[]): Promise<void> {
+async function sincronizarStock(negocioId: string, services: Service[], antes: Service[] = []): Promise<void> {
   const inventory = createInventoryRepository();
-  // T-179: el total del producto y, si lleva unidades por talla, una fila por talla.
-  await Promise.all(services.flatMap(filasDeStock).map((f) => inventory.setStock(negocioId, f.clave, f.stock)));
+  // T-190: solo lo que la dueña cambió; lo demás conserva lo que descontaron
+  // las ventas. Una fila que todavía no existe en el inventario se crea igual.
+  const todas = services.flatMap(filasDeStock);
+  const existentes = await inventory.getStock(negocioId, todas.map((f) => f.clave));
+  const cambiadas = new Set(filasQueCambiaron(antes, services).map((f) => f.clave));
+  await Promise.all(
+    todas
+      .filter((f) => cambiadas.has(f.clave) || !(f.clave in existentes))
+      .map((f) => inventory.setStock(negocioId, f.clave, f.stock)),
+  );
 }
 
 /** Toggle "Bot activo / Pausa" de la topbar del panel. */

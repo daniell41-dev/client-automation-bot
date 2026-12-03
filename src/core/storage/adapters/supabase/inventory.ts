@@ -17,6 +17,10 @@ export class SupabaseInventoryRepository implements InventoryRepository {
     await this.db.setStock(negocio, serviceId, stock);
   }
 
+  async getStock(negocio: string, serviceIds: string[]): Promise<Record<string, number>> {
+    return serviceIds.length ? this.db.selectStock(negocio, serviceIds) : {};
+  }
+
   async decrementCart(negocio: string, items: StockItem[]): Promise<StockResult> {
     const result = await this.db.decrementStockCarrito(
       negocio,
