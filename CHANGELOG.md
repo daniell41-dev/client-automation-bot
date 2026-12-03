@@ -6,6 +6,8 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.25.3] — 2026-12-03
+
 ### Arreglos
 - **Ya no sale "Lo que manejamos: Jeans>Skinny…" debajo de una respuesta que no lo pedía (T-184).** En la prueba, el cliente escribió "Perdón, me equivoqué, quiero 3 de la talla 10": la IA lo entendió y lo anotó, pero como "perdón" y "equivoqué" no son productos, el sistema creyó que buscaba algo que no hay y agregó la lista de categorías, escrita tal cual venía del archivo ("Jeans>Skinny, Jeans>Recto…"). Ahora las categorías se agregan solo cuando la IA no entendió el mensaje como parte del pedido, y se escriben agrupadas: "Jeans (skinny, recto y bota campana) y Shorts (short)".
 
