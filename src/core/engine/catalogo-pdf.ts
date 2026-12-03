@@ -23,6 +23,17 @@ export function pideCatalogo(texto: string): boolean {
   return /\bcatalogos?\b/.test(foldAccents(texto));
 }
 
+const PREGUNTA_CATALOGO =
+  /\b(que|cuales)\b.{0,25}\b(vend\w*|tien\w*|ofrec\w*|hay|manej\w*|productos?|servicios?)\b|\bmas cosas\b|\botros? (productos?|servicios?)\b|\bcatalogo\b|\bmenu\b/;
+
+/** T-174: "¿qué venden?", "¿no tienen más cosas?", "pásame el catálogo". */
+export function preguntaQueVenden(texto: string): boolean {
+  const t = foldAccents(texto).toLowerCase();
+  // "¿cuánto cuesta…?" o pedir un producto no es preguntar por el catálogo.
+  if (/\b(cuanto|precio|quiero|dame)\b/.test(t)) return false;
+  return PREGUNTA_CATALOGO.test(t);
+}
+
 /**
  * El nombre que ve el cliente siempre termina en ".pdf": sin la extensión,
  * algunos teléfonos no saben con qué abrir el archivo.
@@ -33,17 +44,21 @@ function nombreConExtension(nombre: string): string {
 
 /**
  * El mensaje con el PDF, o `null` si no toca mandarlo en este turno.
- * `clienteNuevo`: es el primer mensaje de este contacto (no había lead).
+ * `saludo`: es el primer mensaje de este contacto (no había lead) o pidió
+ * "empezar de nuevo" (T-181: en la prueba del mayorista, después de reiniciar
+ * la conversación el PDF nunca salía, aunque la dueña lo tenía "al saludar").
  */
 export function mensajeCatalogo(
   config: BusinessConfig,
   para: string,
   texto: string,
-  clienteNuevo: boolean,
+  saludo: boolean,
 ): OutgoingMessage | null {
   const catalogo = config.catalogoPdf;
   if (!catalogo) return null;
-  const toca = (clienteNuevo && catalogo.enviarAlSaludar) || pideCatalogo(texto);
+  // T-181: "¿qué venden?" es pedir el catálogo con otras palabras: el PDF es
+  // la mejor respuesta, sobre todo con cientos de productos.
+  const toca = (saludo && catalogo.enviarAlSaludar) || pideCatalogo(texto) || preguntaQueVenden(texto);
   if (!toca) return null;
   return {
     to: para,

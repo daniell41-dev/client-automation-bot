@@ -6,6 +6,11 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.25.0] — 2026-12-03
+
+### Arreglos
+- **"¿Qué venden?" en un catálogo grande muestra todo lo que maneja el negocio, y manda el PDF (T-181).** En la prueba con 136 jeans, el asistente volvió a saludar ("¡Hola! Vendemos jeans hermosos…") y mostró 5 skinny al azar, y el catálogo en PDF no llegó aunque estaba "al saludar". Ahora, con más de 8 productos, "¿qué venden?" se contesta con las categorías agrupadas ("• Jeans: skinny, recto y bota campana", "• Shorts", "• Overoles"…), el precio más bajo y la pregunta de qué estilo busca. El PDF sale también cuando el cliente pregunta qué venden, y al "empezar de nuevo" si la dueña lo tiene al saludar. "Empecemos de nuevo" (y "comencemos de nuevo") ahora reinicia la conversación como "empezar de nuevo".
+
 ## [1.24.0] — 2026-12-03
 
 ### Mejorado

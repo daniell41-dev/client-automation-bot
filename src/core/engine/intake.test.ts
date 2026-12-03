@@ -464,3 +464,9 @@ describe("extraerFechaDeFrase (T-88)", () => {
     expect(extraerFechaDeFrase("Tinte")).toBeUndefined();
   });
 });
+
+describe("isResetRequest — variantes (T-181)", () => {
+  it.each(["Empecemos de nuevo", "empecemos de cero", "comencemos de nuevo"])("«%s» reinicia", (t) => {
+    expect(isResetRequest(t)).toBe(true);
+  });
+});
