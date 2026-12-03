@@ -145,6 +145,12 @@ export interface Service {
    */
   stock?: number;
   /**
+   * T-179: unidades por opción del ÚNICO detalle del producto (la talla):
+   * { "6": 0, "8": 1 }. Con el mapa, `stock` es la suma (lo calcula
+   * `conStockPorOpcion`). Ver `core/catalogo/stock-opcion.ts`.
+   */
+  stockPorOpcion?: Record<string, number>;
+  /**
    * T-104: código con el que el negocio y sus clientes nombran el producto
    * ("102", "JX-55"). En ropa al por mayor se pide por referencia, no por
    * nombre: "mándeme la 102". El bot la reconoce y la muestra en el pedido.

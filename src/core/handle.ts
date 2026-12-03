@@ -57,7 +57,8 @@ import { pedidoFinalizado, cerrarPedidoFinalizado } from "@/core/engine/pedido-l
 import { inactivo, limpiarDatosCapturados, reseteablePorInactividad } from "@/core/engine/session-lifecycle";
 import { mensajeCatalogo } from "@/core/engine/catalogo-pdf";
 import { describirOrigen, registrarOrigen } from "@/core/engine/origen";
-import { cantidadesPorProducto, nombreItem, resumenCarrito, totalPedido } from "@/core/engine/flows/pedido";
+import { nombreItem, resumenCarrito, totalPedido } from "@/core/engine/flows/pedido";
+import { esClaveDeOpcion, lineasDeStock, nombresDeFaltantes } from "@/core/catalogo/stock-opcion";
 import { BOTON_APROBAR, BOTON_RECHAZAR, BOTON_RESTO, interpretarDecisionDueña } from "@/core/engine/approval";
 import { transition } from "@/core/engine/lead-state";
 import { pagoVencido, pedidoPendienteDeDecision, transicionarPedido } from "@/core/engine/pedido-estado";
@@ -382,12 +383,14 @@ function etiquetaPedido(lead: Lead, pedido: Pedido | undefined): string {
 async function devolverStock(
   inventory: InventoryRepository | undefined,
   negocio: string,
-  items: { serviceId: string; cantidad: number }[] | undefined,
+  items: CartItem[] | undefined,
+  services: Service[],
 ): Promise<void> {
   if (!inventory || !items?.length) return;
   try {
-    // T-104: sumadas por producto (dos tallas del mismo jean son un solo stock).
-    await inventory.incrementCart(negocio, cantidadesPorProducto(items));
+    // T-104: sumadas por producto (dos tallas del mismo jean son un solo
+    // stock). T-179: y a cada talla con unidades propias, su parte.
+    await inventory.incrementCart(negocio, lineasDeStock(items, services));
   } catch (err) {
     console.error("[Stock] no se pudo devolver el stock de un pedido no concretado:", err);
   }
@@ -402,6 +405,7 @@ async function vencerPedido(
   inventory: InventoryRepository | undefined,
   pedido: Pedido,
   negocio: string,
+  services: Service[],
 ): Promise<void> {
   try {
     await pedidos.actualizarEstado(pedido.id, transicionarPedido(pedido.estado, "vencido"));
@@ -409,7 +413,7 @@ async function vencerPedido(
     console.error(`[Pedidos] no se pudo vencer el pedido #${pedido.numero}:`, err);
     return;
   }
-  if (pedido.stockReservado) await devolverStock(inventory, negocio, pedido.items);
+  if (pedido.stockReservado) await devolverStock(inventory, negocio, pedido.items, services);
 }
 
 /** Deja al lead como recién llegado, sin el carrito del pedido que no se concretó. */
@@ -771,7 +775,7 @@ export async function handleIncoming(
     try {
       const pedido = await pedidos.abiertoDeLead(existing.id);
       if (pedido && pagoVencido(pedido.estado, pedido.creadoEn, now)) {
-        await vencerPedido(pedidos, inventory, pedido, negocioParaStock ?? config.slug);
+        await vencerPedido(pedidos, inventory, pedido, negocioParaStock ?? config.slug, config.services);
         existing = soltarPedidoDelLead(existing);
       }
     } catch (err) {
@@ -978,13 +982,12 @@ export async function handleIncoming(
       if (inventory) {
         const resultado = await inventory.decrementCart(
           negocioParaStock ?? config.slug,
-          cantidadesPorProducto(lead.items!),
+          lineasDeStock(lead.items!, config.services),
         );
         if (!resultado.ok) {
           stockOk = false;
-          const nombres = (resultado.faltantes ?? [])
-            .map((id) => config.services.find((s) => s.id === id)?.name ?? id)
-            .join(", ");
+          // T-179: "Jean recto (talla 6)": la talla que se acabó, que es lo que el cliente puede cambiar.
+          const nombres = nombresDeFaltantes(resultado.faltantes ?? [], config.services).join(", ");
           // Mismo criterio que `limpiarDatosCapturados`: reset de estado
           // manejado por el motor, no una transición del usuario — se asigna
           // directo en vez de pasar por `transition()`.
@@ -1414,6 +1417,9 @@ async function alertasDeStockBajo(
   const umbral = config.catalogo?.stockMinimo ?? DEFAULT_STOCK_MINIMO;
   const alertas: string[] = [];
   for (const item of restante) {
+    // T-179: el aviso es por producto. Por talla casi siempre quedan pocas
+    // unidades y avisaría en cada venta; la dueña dejaría de leerlos.
+    if (esClaveDeOpcion(item.serviceId)) continue;
     if (item.stock > umbral) continue;
     const corresponde = await inventory.markLowStockAlert(negocio, item.serviceId);
     if (!corresponde) continue; // ya se avisó hoy de este producto
@@ -1488,7 +1494,7 @@ export async function handleOwnerApproval(
             pendientes.push(p);
             continue;
           }
-          await vencerPedido(pedidos, inventory, p, negocioKey);
+          await vencerPedido(pedidos, inventory, p, negocioKey, config.services);
           const leadVencido = await repo.getById(p.leadId);
           if (leadVencido?.stage === "esperando_aprobacion") await repo.save(soltarPedidoDelLead(leadVencido));
         }
@@ -1600,7 +1606,7 @@ export async function handleOwnerApproval(
   const devolver = pedido
     ? (pedido.stockReservado ? pedido.items : undefined)
     : (config.pagos?.wompi?.enabled ? undefined : lead.items);
-  await devolverStock(inventory, negocioKey, devolver);
+  await devolverStock(inventory, negocioKey, devolver, config.services);
 
   // Rechazado: mismo criterio que "reiniciar" — se limpia lo de ESTE pedido,
   // no toda la identidad del lead (mismo `id`/`contact`).
@@ -1841,7 +1847,7 @@ async function decidirSoloElPedido(
       },
     };
   }
-  await devolverStock(inventory, negocioKey, pedido.stockReservado ? pedido.items : undefined);
+  await devolverStock(inventory, negocioKey, pedido.stockReservado ? pedido.items : undefined, config.services);
   await cerrarDecisionDelPedido(pedidos, comprobantes, pedido, "rechazado");
   return respuestasRechazo(message, config, pedido, pedido.contacto, etiqueta, nombreVars, pedidos);
 }
@@ -1998,12 +2004,10 @@ export async function handleWompiWebhookEvent(
   if (inventory && itemsPedido.length > 0) {
     const resultado = await inventory.decrementCart(
       negocioParaStock ?? config.slug,
-      cantidadesPorProducto(itemsPedido),
+      lineasDeStock(itemsPedido, config.services),
     );
     if (!resultado.ok) {
-      const nombres = (resultado.faltantes ?? [])
-        .map((id) => config.services.find((s) => s.id === id)?.name ?? id)
-        .join(", ");
+      const nombres = nombresDeFaltantes(resultado.faltantes ?? [], config.services).join(", ");
       // No se confirma el lead: el pago YA se cobró pero no hay cómo
       // cumplirlo — queda tal cual para que la dueña lo resuelva a mano
       // (reembolso/reposición), nunca silencioso.

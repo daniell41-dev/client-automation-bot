@@ -518,6 +518,11 @@
         "alDetal": "Al detal: {precio}",
         "ayuda": "Vacío = ese escalón se cobra al detal. Los escalones se cambian en Configuración."
       },
+      "stockPorOpcion": {
+        "titulo": "Unidades por {detalle}",
+        "ayuda": "Escriba cuántas hay de cada una (0 = agotada). El total se calcula solo y el asistente virtual no vende una {detalle} agotada. Vacío = sin límite propio.",
+        "calculado": "Se calcula con las unidades por {detalle}."
+      },
       "tasa": {
         "calculado": "Calculado con su tasa del día (1 US$ = {tasa}): cambie el precio en dólares, o la tasa en Configuración."
       },
