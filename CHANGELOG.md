@@ -6,6 +6,11 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.22.0] — 2026-12-03
+
+### Arreglos
+- **El inventario de Tienda Nube con una fila por talla entra bien (T-178).** Con el inventario real de un mayorista de jeans (137 referencias, 829 tallas), 70 productos quedaban en $0 y sin unidades: el precio y el stock se tomaban solo de la primera talla, y Tienda Nube deja en 0 las tallas agotadas. Ahora el precio sale de las tallas que lo tienen, las unidades son la suma de todas las tallas, y un 0 de talla agotada ya no se avisa como "otro precio". Las columnas que el mayorista agrega a mano ("Precio al Mayor 1 (6 a 11 unidades)", "Precio al Mayor 2 (12 a más)") se reconocen solas si el negocio tiene esos escalones. Un producto sin precio ni unidades en ninguna talla entra como no disponible (la IA no lo ofrece a $0), y las filas con un error de Excel ("#N/A") se saltan con un aviso en vez de crear un producto llamado "#N/A". El stock sigue siendo por producto, no por talla.
+
 ## [1.21.0] — 2026-12-02
 
 ### Nuevo
