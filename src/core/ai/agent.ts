@@ -73,6 +73,7 @@ import {
   quitarDelCarrito,
 } from "@/core/engine/flows/pedido";
 import { formatoPrecio, otrosPreciosDe } from "@/core/moneda";
+import { opcionesAgotadas } from "@/core/catalogo/stock-opcion";
 import {
   configDePago,
   leerMonedaElegida,
@@ -163,6 +164,7 @@ function buildAgentInput(
       ...(detallesDe(s).length > 0 && { detalles: detallesDe(s) }),
       ...(preciosMayorDe(s, config).length > 0 && { preciosMayor: preciosMayorDe(s, config) }),
       ...(otrosPreciosDe(s, config).length > 0 && { otrosPrecios: otrosPreciosDe(s, config) }),
+      ...(opcionesAgotadas(s).length > 0 && { agotadas: opcionesAgotadas(s) }),
     })),
     ...(busqueda && {
       catalogoParcial: {

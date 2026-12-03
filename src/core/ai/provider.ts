@@ -74,6 +74,8 @@ export interface AgentServiceSummary {
   preciosMayor?: { desde: number; precio: number }[];
   /** T-163: el precio en otras monedas que acepta el negocio, puesto por la dueña. */
   otrosPrecios?: { moneda: string; precio: number }[];
+  /** T-179: opciones (tallas) con 0 unidades según el catálogo. */
+  agotadas?: string[];
 }
 
 /** Lo que el motor ya sabe del cliente antes de este turno. */

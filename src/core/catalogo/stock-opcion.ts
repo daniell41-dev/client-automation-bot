@@ -1,0 +1,147 @@
+/**
+ * T-179: unidades por opción (por talla) de un producto.
+ *
+ * El mayorista de jeans tiene 4 unidades de la R0018, pero ninguna en talla 6.
+ * Con stock solo por producto, el asistente aceptaba "6 de la talla 6" y el
+ * pedido llegaba a la dueña sin poder cumplirse. Ahora un producto con UN solo
+ * detalle (la talla) puede llevar `stockPorOpcion`: { "6": 0, "8": 1, … }.
+ *
+ * Decisiones:
+ * - **Sin migración.** La tabla `inventario` (0010) ya guarda un contador por
+ *   texto (`service_id`): la talla se guarda como otra fila con la clave
+ *   "ref-r0018::8". El descuento sigue siendo UNA llamada atómica que lleva el
+ *   total del producto Y la fila de cada talla: si una talla no alcanza, no se
+ *   descuenta nada.
+ * - **Solo con un detalle.** Con talla Y color, la línea del carrito guarda la
+ *   combinación ("Talla 30, Color Azul") y el stock tendría que ser por
+ *   combinación; eso es otra tarea. Con varios detalles se ignora el mapa.
+ * - **El total es la suma.** Con unidades por talla, `stock` deja de ser algo
+ *   que la dueña escribe: se calcula, para que nunca se contradigan.
+ * - **Una talla que no está en el mapa no tiene límite propio** (igual que un
+ *   producto sin fila en 0010): el total del producto la sigue limitando.
+ */
+
+import type { CartItem, Service } from "@/core/types";
+import { detallesDe } from "@/core/engine/detalles";
+
+const SEPARADOR = "::";
+
+const doblar = (t: string) =>
+  t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+/** La clave en `inventario.service_id`: el id del producto, o "id::talla" para una talla. */
+export function claveStock(serviceId: string, opcion?: string): string {
+  return opcion === undefined ? serviceId : `${serviceId}${SEPARADOR}${doblar(opcion)}`;
+}
+
+/** ¿Es la fila de una talla (y no el total de un producto)? */
+export function esClaveDeOpcion(clave: string): boolean {
+  return clave.includes(SEPARADOR);
+}
+
+/**
+ * Las unidades por opción que valen para este producto: solo con un detalle y
+ * solo de opciones que existen (si la dueña quitó la talla 16 del producto,
+ * sus unidades no deben seguir contando). `undefined` si no aplica.
+ */
+export function stockPorOpcionDe(service: Service): Record<string, number> | undefined {
+  const detalles = detallesDe(service);
+  if (!service.stockPorOpcion || detalles.length !== 1) return undefined;
+  const opciones = detalles[0].opciones;
+  const valido: Record<string, number> = {};
+  for (const [opcion, unidades] of Object.entries(service.stockPorOpcion)) {
+    const real = opciones.find((o) => doblar(o) === doblar(opcion));
+    if (real !== undefined) valido[real] = (valido[real] ?? 0) + unidades;
+  }
+  return Object.keys(valido).length ? valido : undefined;
+}
+
+/**
+ * El producto listo para guardar: el mapa limpio y el total igual a la suma.
+ * Lo usan el portal y la importación antes de pasar por Zod (regla 5).
+ */
+export function conStockPorOpcion(service: Service): Service {
+  const mapa = stockPorOpcionDe(service);
+  if (!mapa) {
+    if (service.stockPorOpcion === undefined) return service;
+    const resto = { ...service };
+    delete resto.stockPorOpcion;
+    return resto;
+  }
+  return { ...service, stockPorOpcion: mapa, stock: Object.values(mapa).reduce((a, b) => a + b, 0) };
+}
+
+/** Las filas de `inventario` que hay que fijar al guardar: el total y una por talla. */
+export function filasDeStock(service: Service): { clave: string; stock: number }[] {
+  if (service.stock === undefined) return [];
+  const mapa = stockPorOpcionDe(service);
+  return [
+    { clave: claveStock(service.id), stock: service.stock },
+    ...Object.entries(mapa ?? {}).map(([opcion, stock]) => ({ clave: claveStock(service.id, opcion), stock })),
+  ];
+}
+
+/**
+ * Qué descontar (o devolver) por un carrito: el total de cada producto y,
+ * para los que tienen unidades por talla, la talla de cada línea. Reemplaza a
+ * `cantidadesPorProducto` en el inventario.
+ */
+export function lineasDeStock(items: CartItem[], services: Service[]): { serviceId: string; cantidad: number }[] {
+  const porClave = new Map<string, number>();
+  const sumar = (clave: string, cantidad: number) => porClave.set(clave, (porClave.get(clave) ?? 0) + cantidad);
+  for (const item of items) {
+    sumar(claveStock(item.serviceId), item.cantidad);
+    const service = services.find((s) => s.id === item.serviceId);
+    const mapa = service ? stockPorOpcionDe(service) : undefined;
+    if (mapa && item.variante !== undefined && Object.keys(mapa).some((o) => doblar(o) === doblar(item.variante!))) {
+      sumar(claveStock(item.serviceId, item.variante), item.cantidad);
+    }
+  }
+  return [...porClave].map(([serviceId, cantidad]) => ({ serviceId, cantidad }));
+}
+
+/**
+ * Cómo nombrarle al cliente lo que se acabó: "Jean recto (talla 8)". Si se
+ * acabó una talla Y el total, se nombra solo la talla: es lo que el cliente
+ * puede cambiar.
+ */
+export function nombresDeFaltantes(claves: string[], services: Service[]): string[] {
+  const conTalla = new Set(claves.filter(esClaveDeOpcion).map((c) => c.split(SEPARADOR)[0]));
+  const nombres: string[] = [];
+  for (const clave of claves) {
+    const [id, opcion] = clave.split(SEPARADOR);
+    if (opcion === undefined && conTalla.has(id)) continue;
+    const service = services.find((s) => s.id === id);
+    if (!service) {
+      nombres.push(id);
+      continue;
+    }
+    if (opcion === undefined) {
+      nombres.push(service.name);
+      continue;
+    }
+    const detalle = detallesDe(service)[0];
+    const real = detalle?.opciones.find((o) => doblar(o) === opcion) ?? opcion;
+    nombres.push(`${service.name} (${(detalle?.nombre ?? "opción").toLowerCase()} ${real})`);
+  }
+  return nombres;
+}
+
+/** Las opciones en 0 según el catálogo, para que la IA no las ofrezca ("Tallas agotadas: 6, 10"). */
+export function opcionesAgotadas(service: Service): string[] {
+  const mapa = stockPorOpcionDe(service);
+  return mapa ? Object.entries(mapa).filter(([, n]) => n === 0).map(([o]) => o) : [];
+}
+
+/**
+ * El cambio que hace el Catálogo cuando la dueña escribe las unidades de una
+ * talla (`undefined` = borró la celda). Devuelve el mapa y el total juntos
+ * para que la pantalla nunca muestre un total que no es la suma.
+ */
+export function cambiarStockDeOpcion(service: Service, opcion: string, unidades: number | undefined): Pick<Service, "stockPorOpcion" | "stock"> {
+  const mapa = { ...(service.stockPorOpcion ?? {}) };
+  if (unidades === undefined) delete mapa[opcion];
+  else mapa[opcion] = unidades;
+  if (Object.keys(mapa).length === 0) return { stockPorOpcion: undefined, stock: service.stock };
+  return { stockPorOpcion: mapa, stock: Object.values(mapa).reduce((a, b) => a + b, 0) };
+}

@@ -532,3 +532,16 @@ describe("T-172: los precios en otras monedas llevan el nombre de su moneda", ()
     expect(prompt).toContain("También: US$ 10 (dólares) · $ 1 COP (pesos colombianos)");
   });
 });
+
+describe("T-179: las tallas agotadas se le dicen a la IA", () => {
+  const jean = { id: "jean", name: "Jean", description: "Denim", price: 75000, modo: "pedido" as const, detalles: [{ nombre: "Talla", opciones: ["6", "8", "10"] }] };
+
+  it("marca las tallas en 0 para que no las ofrezca ni las anote", () => {
+    const prompt = buildAgentSystemPrompt({ ...baseInput, services: [{ ...jean, agotadas: ["6", "10"] }] });
+    expect(prompt).toContain("[AGOTADAS: 6, 10 — no las ofrezcas ni las anotes");
+  });
+
+  it("sin tallas agotadas no agrega nada", () => {
+    expect(buildAgentSystemPrompt({ ...baseInput, services: [jean] })).not.toContain("AGOTADAS");
+  });
+});

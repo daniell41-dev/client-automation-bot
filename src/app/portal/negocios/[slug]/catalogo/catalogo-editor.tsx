@@ -13,6 +13,7 @@ import Link from "next/link";
 import { Check, FileUp, ListChecks, Pencil, Plus, X } from "lucide-react";
 import { mostrarDetalles, mostrarReferencia } from "@/core/catalogo-campos";
 import { detallesDe, preguntaDetalles } from "@/core/engine/detalles";
+import { cambiarStockDeOpcion } from "@/core/catalogo/stock-opcion";
 import type { CatalogoConfig, Service } from "@/core/types";
 import { productosSchema } from "@/core/config-schema";
 import { guardarConfigParcial, type ActionState } from "@/app/portal/actions";
@@ -593,6 +594,8 @@ export function CatalogoEditor({
                     type="number"
                     min={0}
                     value={selected.stock ?? ""}
+                    // T-179: con unidades por talla, el total es la suma y no se escribe a mano.
+                    readOnly={selected.stockPorOpcion !== undefined && detallesDe(selected).length === 1}
                     onChange={(e) =>
                       patchService(selected.id, {
                         stock: e.target.value === "" ? undefined : Number(e.target.value),
@@ -600,6 +603,43 @@ export function CatalogoEditor({
                     }
                     placeholder={tt.unidadesDisponibles}
                   />
+                  {selected.stockPorOpcion !== undefined && detallesDe(selected).length === 1 && (
+                    <p className="mt-1 text-xs text-ink-mid">
+                      {formato(tt.stockPorOpcion.calculado, { detalle: detallesDe(selected)[0].nombre.toLowerCase() })}
+                    </p>
+                  )}
+                </div>
+              )}
+              {/* T-179: unidades por talla. Solo con UN detalle: con talla y color
+                  el stock tendría que ser por combinación (otra tarea). */}
+              {mostrarStock && detallesDe(selected).length === 1 && (
+                <div className="sm:col-span-2 rounded-xl border border-line p-3">
+                  <p className="text-sm font-semibold text-ink">
+                    {formato(tt.stockPorOpcion.titulo, { detalle: detallesDe(selected)[0].nombre.toLowerCase() })}
+                  </p>
+                  <p className="mb-3 text-xs text-ink-mid">
+                    {formato(tt.stockPorOpcion.ayuda, { detalle: detallesDe(selected)[0].nombre.toLowerCase() })}
+                  </p>
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                    {detallesDe(selected)[0].opciones.map((opcion) => (
+                      <label key={opcion} className="flex flex-col gap-1 text-xs font-semibold text-ink-mid">
+                        {opcion}
+                        <input
+                          className={inputCls}
+                          type="number"
+                          min={0}
+                          inputMode="numeric"
+                          value={selected.stockPorOpcion?.[opcion] ?? ""}
+                          onChange={(e) =>
+                            patchService(
+                              selected.id,
+                              cambiarStockDeOpcion(selected, opcion, e.target.value === "" ? undefined : Math.max(0, Math.floor(Number(e.target.value)))),
+                            )
+                          }
+                        />
+                      </label>
+                    ))}
+                  </div>
                 </div>
               )}
               {/* T-104: referencia del mayorista y opciones (tallas, colores…).

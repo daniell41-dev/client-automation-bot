@@ -6,6 +6,11 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.23.0] — 2026-12-03
+
+### Nuevo
+- **Unidades por talla (T-179).** Un producto con un solo detalle (la talla) puede llevar las unidades de cada talla: el importador las toma del inventario de Tienda Nube (una fila por talla) y en el Catálogo se editan en "Unidades por talla" (0 = agotada; el total se calcula solo). Al confirmar un pedido se descuentan el total y la talla en un solo paso: si la talla no alcanza, no se descuenta nada y el cliente lee "se nos acabó el stock de: Jean recto (talla 6)", aunque el producto tenga unidades en otras tallas. Al rechazarse o vencer el pedido, las unidades vuelven a su talla. La IA ve las tallas agotadas y no las ofrece. El aviso de stock bajo a la dueña sigue siendo por producto (por talla avisaría en cada venta). Con talla Y color el stock sigue siendo por producto. Sin migración: cada talla es otra fila de la tabla de inventario.
+
 ## [1.22.0] — 2026-12-03
 
 ### Arreglos

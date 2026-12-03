@@ -41,6 +41,12 @@ function buildCatalogBlock(input: AgentTurnInput): string {
           : detalles.length === 1
             ? ` ${detallesParaPrompt(detalles)} [TIENE OPCIONES: pregunta cuál y manda "variante" en guardar_cantidad, una acción por cada opción]`
             : "";
+      // T-179: las tallas en 0 según el catálogo. Es una guía para no
+      // ofrecerlas: lo que manda es el descuento al confirmar, que mira las
+      // unidades reales y frena el pedido si una talla ya no alcanza.
+      const agotadas = s.agotadas?.length
+        ? ` [AGOTADAS: ${s.agotadas.join(", ")} — no las ofrezcas ni las anotes; si el cliente pide una, dile que está agotada y ofrécele las otras]`
+        : "";
       // T-142: el mayor va marcado como reservado: el negocio solo lo da a quien lo pregunta.
       const mayor = s.preciosMayor?.length
         ? ` Al mayor: ${s.preciosMayor.map((e) => `desde ${e.desde} und. ${formatPrice(input, e.precio)}`).join(", ")} [SOLO si el cliente pregunta por precio al mayor o por cantidad; se cuentan TODAS las unidades del pedido, de cualquier referencia, y el sistema lo aplica solo al total].`
@@ -54,7 +60,7 @@ function buildCatalogBlock(input: AgentTurnInput): string {
             .map((o) => `${formatoPrecioEntre(o.precio, o.moneda, input.currency, input.locale)} (${nombreMoneda(o.moneda)})`)
             .join(" · ")} [precios puestos por el negocio, cada uno en la moneda que dice; acepta pagos en todas; nunca conviertas entre monedas].`
         : "";
-      return `- id="${s.id}" | ${s.name}${categoria}: ${s.description}. Precio: ${formatPrice(input, s.price)}.${otros}${mayor}${duracion}${ref}${opciones}${camino}`;
+      return `- id="${s.id}" | ${s.name}${categoria}: ${s.description}. Precio: ${formatPrice(input, s.price)}.${otros}${mayor}${duracion}${ref}${opciones}${agotadas}${camino}`;
     })
     .join("\n");
 }

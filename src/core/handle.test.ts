@@ -487,6 +487,40 @@ describe("handleIncoming — valida y descuenta stock al pedir aprobación (T-21
     expect(notifier.sent).toHaveLength(0); // nunca se le pide aprobación a la dueña por algo que no se puede cumplir
   });
 
+  it("T-179: una talla agotada frena la confirmación y se nombra la talla, aunque el producto tenga unidades", async () => {
+    const conTallas: BusinessConfig = {
+      ...tiendaConNotify,
+      services: tiendaConNotify.services.map((s) =>
+        s.id === "harina" ? { ...s, detalles: [{ nombre: "Talla", opciones: ["6", "8"] }], stockPorOpcion: { "6": 0, "8": 5 }, stock: 5 } : s,
+      ),
+    };
+    const repo = new InMemoryRepo();
+    const inventory = new InMemoryInventory();
+    await inventory.setStock("tienda-1", "harina", 5);
+    await inventory.setStock("tienda-1", "harina::6", 0);
+    await inventory.setStock("tienda-1", "harina::8", 5);
+    const notifier = fakeNotifier();
+    const paso = (t: string) => handleIncoming(msg(t), conTallas, repo, new Date(), undefined, undefined, undefined, notifier, inventory, "tienda-1");
+    for (const t of ["harina", "Laura", "2", "no, eso es todo"]) await paso(t);
+    // La talla la anota la IA en una conversación real; aquí se pone directo.
+    repo.leads[0].items = [{ serviceId: "harina", cantidad: 2, variante: "6" }];
+
+    const { messages } = await paso("sí");
+
+    expect(repo.leads[0].stage).toBe("carrito_abierto");
+    expect(messages[0].text).toContain("Harina 1 Kg (talla 6)");
+    expect(inventory.stock.get("tienda-1|harina")).toBe(5); // no se descontó nada: el descuento es todo o nada
+    expect(notifier.sent).toHaveLength(0);
+
+    // En la talla 8 sí hay: se descuentan el total y la talla.
+    repo.leads[0].items = [{ serviceId: "harina", cantidad: 2, variante: "8" }];
+    await paso("no, eso es todo");
+    await paso("sí");
+    expect(inventory.stock.get("tienda-1|harina")).toBe(3);
+    expect(inventory.stock.get("tienda-1|harina::8")).toBe(3);
+    expect(notifier.sent).toHaveLength(1);
+  });
+
   it("un producto sin stock configurado nunca bloquea la confirmación", async () => {
     const repo = new InMemoryRepo();
     const inventory = new InMemoryInventory(); // "harina" nunca se cargó

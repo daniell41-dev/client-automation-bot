@@ -22,6 +22,7 @@ import { createUserClient, getUserRole } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { errorLlaveWompi, type CampoWompi } from "@/core/payments/wompi-llaves";
 import { motivoConfigInvalida, parseBusinessConfig, servicesSchema } from "@/core/config-schema";
+import { conStockPorOpcion, filasDeStock } from "@/core/catalogo/stock-opcion";
 import { pausarSiCatalogoVacio, puedeActivarse, quitarProductos } from "@/core/catalogo/eliminar";
 import { combinarCatalogo, MAX_FILAS_IMPORTACION } from "@/core/catalogo/importar";
 import { esMonedaPrincipal, monedasExtraDe } from "@/core/moneda";
@@ -171,6 +172,10 @@ export async function guardarConfigParcial(
     merged.monedasExtra = extras.length > 0 ? extras : undefined;
   }
 
+  // T-179: con unidades por talla, el total es la suma y se quitan las tallas
+  // que el producto ya no tiene. Se hace antes de Zod para validar lo que se guarda.
+  if (Array.isArray(merged.services)) merged.services = (merged.services as Service[]).map(conStockPorOpcion);
+
   const config = parseBusinessConfig(merged);
   if (!config) return { error: formato(tt.noSePudoGuardarMotivo, { motivo: motivoConfigInvalida(merged) ?? tt.cambiosNoCumplenForma }) };
   config.slug = slug; // el slug del motor nunca cambia desde los editores
@@ -241,7 +246,7 @@ export async function importarProductos(_prev: ActionState, formData: FormData):
   });
   const config = parseBusinessConfig({
     ...actual,
-    services: catalogo,
+    services: catalogo.map(conStockPorOpcion),
     respaldoCatalogo: { fecha: new Date().toISOString(), services: actual.services, motivo: "importacion" },
   });
   if (!config) return { error: tt.noSePudoImportar };
@@ -362,11 +367,8 @@ export async function eliminarProductos(_prev: ActionState, formData: FormData):
  */
 async function sincronizarStock(negocioId: string, services: Service[]): Promise<void> {
   const inventory = createInventoryRepository();
-  await Promise.all(
-    services
-      .filter((s) => s.stock !== undefined)
-      .map((s) => inventory.setStock(negocioId, s.id, s.stock!)),
-  );
+  // T-179: el total del producto y, si lleva unidades por talla, una fila por talla.
+  await Promise.all(services.flatMap(filasDeStock).map((f) => inventory.setStock(negocioId, f.clave, f.stock)));
 }
 
 /** Toggle "Bot activo / Pausa" de la topbar del panel. */

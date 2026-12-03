@@ -21,6 +21,7 @@
  *   mala no tumba la importación: se informa y las demás siguen.
  */
 
+import { conStockPorOpcion } from "@/core/catalogo/stock-opcion";
 import { servicesSchema } from "@/core/config-schema";
 import { foldAccents } from "@/core/engine/text-normalize";
 import type { Service, VariantesItem } from "@/core/types";
@@ -292,6 +293,8 @@ interface Acumulado {
   detalles: VariantesItem[];
   /** T-178: se completan con las tallas siguientes (la primera puede venir agotada, en 0). */
   preciosMayor: (number | null)[];
+  /** T-179: unidades de cada talla, de las filas "una por talla" de Tienda Nube. */
+  stockPorOpcion: Record<string, number>;
 }
 
 /**
@@ -371,6 +374,11 @@ export function leerProductos(
 
     const stock = leerUnidades(valor(fila, mapeo.stock));
     const disponible = leerSiNo(valor(fila, mapeo.disponible));
+    // T-179: una fila con UNA opción (la talla) y sus unidades es el stock de esa talla.
+    const opcionFila = detallesFila.length === 1 && detallesFila[0].opciones.length === 1 ? detallesFila[0].opciones[0] : undefined;
+    const sumarTalla = (acumulado: Record<string, number>) => {
+      if (opcionFila !== undefined && typeof stock === "number") acumulado[opcionFila] = (acumulado[opcionFila] ?? 0) + stock;
+    };
 
     if (existente) {
       const producto = existente.producto;
@@ -392,6 +400,7 @@ export function leerProductos(
       });
       // T-178: el stock viene por talla; el producto tiene las unidades de todas.
       if (typeof stock === "number" && producto.stock !== undefined) producto.stock += stock;
+      sumarTalla(existente.stockPorOpcion);
       if (disponible === true) producto.disponible = true;
       return;
     }
@@ -410,10 +419,13 @@ export function leerProductos(
     }
     const categoria = valor(fila, mapeo.categoria);
 
+    const stockPorOpcion: Record<string, number> = {};
+    sumarTalla(stockPorOpcion);
     porReferencia.set(llave, {
       fila: numero,
       detalles: detallesFila,
       preciosMayor,
+      stockPorOpcion,
       producto: {
         id: idDeReferencia(referencia),
         name: limpiarNombre(nombre, referencia),
@@ -432,7 +444,7 @@ export function leerProductos(
   // Cada producto pasa por el mismo schema que el editor del Menú (regla 5):
   // así el error sale aquí, con su fila, y no al guardar todo el catálogo.
   const productos: Service[] = [];
-  for (const { fila, producto: base, detalles, preciosMayor } of porReferencia.values()) {
+  for (const { fila, producto: base, detalles, preciosMayor, stockPorOpcion } of porReferencia.values()) {
     const producto: Service = preciosMayor.some((p) => p !== null) ? { ...base, preciosMayor } : base;
     // T-178: sin precio en ninguna talla y sin unidades es un producto agotado
     // del inventario, no uno de $0: si quedara disponible, la IA lo ofrecería
@@ -441,7 +453,11 @@ export function leerProductos(
       producto.disponible = false;
       avisos.push({ fila, mensaje: `${producto.referencia} no tiene precio ni unidades en ninguna talla; se cargó como no disponible.` });
     }
-    const completo: Service = detalles.length ? { ...producto, detalles: detalles.slice(0, 3) } : producto;
+    let completo: Service = detalles.length ? { ...producto, detalles: detalles.slice(0, 3) } : producto;
+    // T-179: con una sola talla por fila, el archivo trae las unidades de cada talla.
+    if (detalles.length === 1 && producto.stock !== undefined && Object.keys(stockPorOpcion).length) {
+      completo = conStockPorOpcion({ ...completo, stockPorOpcion });
+    }
     if (detalles.length > 3) {
       avisos.push({ fila, mensaje: `${producto.referencia} tiene más de 3 tipos de opciones; se cargaron los 3 primeros.` });
     }
@@ -468,7 +484,7 @@ export interface ResumenImportacion {
 }
 
 /** Lo que el archivo puede cambiar de un producto existente. El resto (modo, palabras clave, notas) es de la dueña. */
-const CAMPOS_BASE = ["name", "description", "price", "categoria", "disponible", "stock", "detalles"] as const;
+const CAMPOS_BASE = ["name", "description", "price", "categoria", "disponible", "stock", "stockPorOpcion", "detalles"] as const;
 type CampoImportado = (typeof CAMPOS_BASE)[number] | "preciosMayor";
 
 /**
