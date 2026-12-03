@@ -13,7 +13,7 @@ import Link from "next/link";
 import { Check, FileUp, ListChecks, Pencil, Plus, X } from "lucide-react";
 import { mostrarDetalles, mostrarReferencia } from "@/core/catalogo-campos";
 import { detallesDe, preguntaDetalles } from "@/core/engine/detalles";
-import { cambiarStockDeOpcion } from "@/core/catalogo/stock-opcion";
+import { cambiarStockDeOpcion, claveStock } from "@/core/catalogo/stock-opcion";
 import type { CatalogoConfig, Service } from "@/core/types";
 import { productosSchema } from "@/core/config-schema";
 import { guardarConfigParcial, type ActionState } from "@/app/portal/actions";
@@ -93,6 +93,7 @@ export function CatalogoEditor({
   rubro,
   catalogo,
   initialServices,
+  stockReal = {},
   currency,
   monedasExtra = [],
   tasaDolar,
@@ -106,6 +107,8 @@ export function CatalogoEditor({
   /** T-21: forma del catálogo de este negocio — qué campos mostrar y cómo llamar a un ítem. */
   catalogo?: CatalogoConfig;
   initialServices: Service[];
+  /** T-190: unidades que quedan de verdad, por clave de inventario ("id" o "id::talla"). */
+  stockReal?: Record<string, number>;
   currency: string;
   /** T-163: otras monedas que acepta el negocio (cada producto pone su precio). */
   monedasExtra?: string[];
@@ -603,6 +606,11 @@ export function CatalogoEditor({
                     }
                     placeholder={tt.unidadesDisponibles}
                   />
+                  {stockReal[claveStock(selected.id)] !== undefined && (
+                    <p className="mt-1 text-xs font-semibold text-ink">
+                      {formato(tt.stockReal.quedan, { n: stockReal[claveStock(selected.id)] })}
+                    </p>
+                  )}
                   {selected.stockPorOpcion !== undefined && detallesDe(selected).length === 1 && (
                     <p className="mt-1 text-xs text-ink-mid">
                       {formato(tt.stockPorOpcion.calculado, { detalle: detallesDe(selected)[0].nombre.toLowerCase() })}
@@ -637,6 +645,11 @@ export function CatalogoEditor({
                             )
                           }
                         />
+                        {stockReal[claveStock(selected.id, opcion)] !== undefined && (
+                          <span className="font-normal text-ink">
+                            {formato(tt.stockReal.quedanCorto, { n: stockReal[claveStock(selected.id, opcion)] })}
+                          </span>
+                        )}
                       </label>
                     ))}
                   </div>

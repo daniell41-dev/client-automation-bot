@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Arreglos
+- **El Catálogo muestra las unidades que quedan de verdad, y guardar ya no borra lo vendido (T-190).** En la prueba, el Catálogo decía "talla 8: 20" mientras el inventario real ya estaba en 0 (las ventas y los pedidos por aprobar se descuentan en otra tabla), y el asistente respondió "se nos acabó" con razón, pero la pantalla no lo mostraba. Peor: guardar cualquier cambio del catálogo (un precio) volvía a fijar todas las unidades a lo escrito y borraba lo vendido. Ahora debajo del total y de cada talla dice "Quedan X" con el inventario real, y al guardar solo se actualizan las unidades que la dueña cambió (o las que todavía no existían en el inventario).
+
 ## [1.25.6] — 2026-12-03
 
 ### Arreglos
