@@ -48,7 +48,8 @@ import { prometeCierre } from "@/core/ai/promete-cierre";
 import { quitarTratamientoAdivinado } from "@/core/ai/trato";
 import { buscarProductos, recortarDescripcion, UMBRAL_CATALOGO_GRANDE } from "@/core/catalogo/buscar";
 import { foldAccents } from "@/core/engine/text-normalize";
-import { categoriasNombradas, lineaCategorias, listaDeProductos, MAX_EN_LISTA } from "@/core/catalogo/lista";
+import { preguntaQueVenden } from "@/core/engine/catalogo-pdf";
+import { categoriasNombradas, lineaCategorias, listaDeProductos, MAX_EN_LISTA, resumenDelCatalogo } from "@/core/catalogo/lista";
 import {
   detallesDe,
   leerDetalles,
@@ -828,7 +829,13 @@ export async function runAgentTurn(
   // nombrado.
   if (respuestaFinal === aiResult.respuesta) {
     const parcial = input.catalogoParcial;
-    if (parcial?.sinResultados) {
+    const disponiblesTodos = availableServices(config.services);
+    // T-181: "¿qué venden?" con un catálogo grande: el resumen por categorías
+    // reemplaza lo que haya dicho la IA (en la prueba, un saludo repetido y 5
+    // skinny al azar). Va primero: "venden" no es un producto y no debe caer en "sin resultados".
+    if (preguntaQueVenden(message.text) && disponiblesTodos.length > MAX_EN_LISTA) {
+      respuestaFinal = resumenDelCatalogo(disponiblesTodos, config);
+    } else if (parcial?.sinResultados) {
       const linea = lineaCategorias(parcial.categorias);
       if (linea && categoriasNombradas(respuestaFinal, parcial.categorias) < 2) {
         respuestaFinal = `${respuestaFinal}\n\n${linea}`;
@@ -911,16 +918,8 @@ export async function runAgentTurn(
 const INTRO_CATALOGO = "¡Con gusto! Esto es lo que tenemos:";
 const CIERRE_CATALOGO = "¿Cuál le gustaría?";
 
-const PREGUNTA_CATALOGO =
-  /\b(que|cuales)\b.{0,25}\b(vend\w*|tien\w*|ofrec\w*|hay|manej\w*|productos?|servicios?)\b|\bmas cosas\b|\botros? (productos?|servicios?)\b|\bcatalogo\b|\bmenu\b/;
-
-/** T-174: "¿qué venden?", "¿no tienen más cosas?", "pásame el catálogo". */
-export function preguntaQueVenden(texto: string): boolean {
-  const t = foldAccents(texto).toLowerCase();
-  // "¿cuánto cuesta…?" o pedir un producto no es preguntar por el catálogo.
-  if (/\b(cuanto|precio|quiero|dame)\b/.test(t)) return false;
-  return PREGUNTA_CATALOGO.test(t);
-}
+// T-181: vive en `engine/catalogo-pdf.ts` (también decide cuándo va el PDF); se re-exporta por los tests de T-174.
+export { preguntaQueVenden };
 
 /** ¿La respuesta nombra el producto? Por la primera palabra de su nombre ("Disney" de "Disney+"). */
 function nombraProducto(respuesta: string, nombre: string): boolean {

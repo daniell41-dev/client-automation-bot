@@ -1068,7 +1068,7 @@ export async function handleIncoming(
 
   // T-121: el catálogo en PDF va al final, detrás del saludo o la respuesta,
   // en los dos modos. Lo decide `mensajeCatalogo` (al saludar o si lo pidió).
-  const catalogo = mensajeCatalogo(config, message.from, message.text, clienteNuevo);
+  const catalogo = mensajeCatalogo(config, message.from, message.text, clienteNuevo || isResetRequest(message.text));
   if (catalogo) messages.push(catalogo);
 
   await repo.save(lead);

@@ -435,6 +435,11 @@ const RESET_KEYWORDS = [
   "reinicia",
   "empezar de nuevo",
   "empezar de cero",
+  // T-181: así lo escribió la dueña en la prueba y no se reconocía.
+  "empecemos de nuevo",
+  "empecemos de cero",
+  "comenzar de nuevo",
+  "comencemos de nuevo",
   "volver a empezar",
   "cancelar",
   "cancela",
