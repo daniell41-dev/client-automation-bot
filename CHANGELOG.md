@@ -6,6 +6,11 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.25.4] — 2026-12-03
+
+### Arreglos
+- **El asistente ya no pierde el nombre que el cliente le da (T-185).** En la prueba, el asistente pidió el nombre, el cliente contestó "Valero" y la IA no lo guardó: le pareció un apellido y pidió "su nombre real"; después del "Sí" volvió a preguntar "¿A nombre de quién va el pedido?". Ahora la IA tiene la instrucción de tomar como nombre lo que el cliente conteste a esa pregunta (aunque parezca apellido o apodo), y si aun así no lo guarda, el sistema lo guarda: si el asistente acababa de pedir el nombre y la respuesta es claramente un nombre (de 1 a 4 palabras, solo letras, no un "sí" ni un saludo). Además, con productos en el carrito ya no se pega la lista de categorías debajo de una respuesta del pedido.
+
 ## [1.25.3] — 2026-12-03
 
 ### Arreglos

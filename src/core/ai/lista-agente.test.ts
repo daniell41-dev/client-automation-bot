@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { runAgentTurn } from "@/core/ai/agent";
+import { nombreComoRespuesta, runAgentTurn } from "@/core/ai/agent";
 import type { AgentResponse } from "@/core/ai/agent-schema";
 import type { AgentTurnInput, ILLMProvider } from "@/core/ai/provider";
 import type { BusinessConfig, IncomingMessage, PersonaConfig, Service } from "@/core/types";
@@ -128,5 +128,35 @@ describe("T-152: lo que no está en el catálogo", () => {
       acciones: [{ tipo: "guardar_cantidad", servicioId: "ref-b100", cantidad: 3 }],
     });
     expect(texto).not.toContain("Lo que manejamos");
+  });
+});
+
+describe("T-185: el nombre que el cliente da cuando se lo piden", () => {
+  it("«Valero» como respuesta a «¿su nombre?» se guarda aunque la IA no lo declare, y no se pegan categorías", async () => {
+    const existente = {
+      ...(await runAgentTurn(null, msg("hola"), config, ia({ respuesta: "Hola", acciones: [] }), persona, [], now))!.lead,
+      items: [{ serviceId: "ref-b100", cantidad: 3 }],
+      serviceId: "ref-b100",
+    };
+    const historial = [{ role: "assistant" as const, text: "¡Excelente elección! Por favor, dígame su nombre para dejar todo listo.", timestamp: now.toISOString() }];
+    const r = await runAgentTurn(
+      existente,
+      msg("Valero"),
+      config,
+      ia({ respuesta: "¡Mucho gusto, Valero! ¿Me regala su nombre real?", acciones: [] }),
+      persona,
+      historial,
+      now,
+    );
+    expect(r!.lead.name).toBe("Valero");
+    expect(r!.messages[0].text).not.toContain("Lo que manejamos");
+  });
+
+  it("nombreComoRespuesta acepta nombres y rechaza respuestas que no lo son", () => {
+    expect(nombreComoRespuesta("Valero")).toBe("Valero");
+    expect(nombreComoRespuesta("Ana María")).toBe("Ana María");
+    expect(nombreComoRespuesta("Sí")).toBeUndefined();
+    expect(nombreComoRespuesta("quiero 3 de la talla 10")).toBeUndefined();
+    expect(nombreComoRespuesta("hola")).toBeUndefined();
   });
 });

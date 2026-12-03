@@ -286,7 +286,7 @@ Datos que ya tienes de este cliente: ${buildDatosConocidos(input)}.${buildConfir
 
 Acciones disponibles (declara las que correspondan a este turno, pueden ser varias si el cliente dio varios datos juntos, o ninguna):
 - {"tipo": "elegir_servicio", "servicioId": "<id>"}: el cliente eligió (o cambió) de servicio. Usa el id EXACTO del catálogo de arriba.
-- {"tipo": "guardar_nombre", "nombre": "<nombre>"}: el cliente dio su nombre real (no una pregunta, no un saludo).
+- {"tipo": "guardar_nombre", "nombre": "<nombre>"}: el cliente dio su nombre (no una pregunta, no un saludo). Si le pediste el nombre y contesta con una o pocas palabras ("Valero", "Ana María"), ESE es su nombre aunque parezca un apellido o un apodo: guárdalo y nunca le pidas "su nombre real".
 - {"tipo": "guardar_fecha", "fecha": "<texto de la fecha>"}: el cliente dio una fecha/hora real (no una pregunta). Solo para ítems marcados [SE AGENDA] — un ítem [SE VENDE] nunca necesita fecha.
 - {"tipo": "guardar_modalidad", "modalidad": "<opción exacta>"}: SOLO si este negocio pregunta modalidad de entrega (ver arriba) — usa el texto EXACTO de una de sus opciones.
 - {"tipo": "guardar_direccion", "direccion": "<dirección>"}: la dirección de entrega que dio el cliente, SOLO si eligió entrega a domicilio. Cópiala tal cual la escribió.
