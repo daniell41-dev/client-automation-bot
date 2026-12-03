@@ -328,10 +328,17 @@ export class OpenAICompatibleProvider implements ILLMProvider {
       { type: "image_url", image_url: { url: `data:${input.mimeType};base64,${input.base64}` } },
     ];
     const url = `${this.baseURL.replace(/\/$/, "")}/chat/completions`;
+    // T-188: con gemini-3.6-flash la lectura del comprobante devolvía "JSON
+    // inválido": el modelo razona por defecto y ese razonamiento se come los
+    // 500 tokens, así que el JSON llegaba cortado. Se pide el mismo
+    // razonamiento bajo que en el resto de los métodos, más margen de tokens
+    // y JSON garantizado por el proveedor (la respuesta es solo un objeto).
     const body = {
       model: this.model,
       temperature: 0,
-      max_tokens: 500,
+      max_tokens: 2000,
+      response_format: { type: "json_object" },
+      ...(this.reasoningEffort ? { reasoning_effort: this.reasoningEffort } : {}),
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content },

@@ -113,3 +113,10 @@ describe("parsePaymentReceipt", () => {
     expect(parsePaymentReceipt("")).toBeNull();
   });
 });
+
+describe("parsePaymentReceipt — texto alrededor del JSON (T-188)", () => {
+  it("acepta una frase antes y después del objeto", () => {
+    const raw = 'Aquí está la lectura del comprobante:\n{"banco":"bancolombia","monto":80,"moneda":"COP","legible":"completo"}\nEspero que sirva.';
+    expect(parsePaymentReceipt(raw)).toMatchObject({ banco: "bancolombia", monto: 80, legible: "completo" });
+  });
+});
