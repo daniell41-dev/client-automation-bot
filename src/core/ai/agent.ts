@@ -835,7 +835,11 @@ export async function runAgentTurn(
     // skinny al azar). Va primero: "venden" no es un producto y no debe caer en "sin resultados".
     if (preguntaQueVenden(message.text) && disponiblesTodos.length > MAX_EN_LISTA) {
       respuestaFinal = resumenDelCatalogo(disponiblesTodos, config);
-    } else if (parcial?.sinResultados) {
+    } else if (parcial?.sinResultados && !acciones.some((a) => a.tipo !== "fuera_de_contexto" && a.tipo !== "mostrar_productos")) {
+      // T-184: solo si la IA no entendió el mensaje como parte del pedido. En
+      // la prueba, "Perdón, me equivoqué, quiero 3 de la talla 10" no encontró
+      // productos por "perdón" y "equivoqué", y debajo de una respuesta
+      // correcta salió "Lo que manejamos: Jeans>Skinny, …", que no venía al caso.
       const linea = lineaCategorias(parcial.categorias);
       if (linea && categoriasNombradas(respuestaFinal, parcial.categorias) < 2) {
         respuestaFinal = `${respuestaFinal}\n\n${linea}`;

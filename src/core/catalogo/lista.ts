@@ -83,7 +83,20 @@ export const MAX_EN_LISTA = 8;
  * empujarle un jean cualquiera, se le muestra qué hay para que elija.
  */
 export function lineaCategorias(categorias: { nombre: string }[], max = MAX_EN_LISTA): string {
-  const nombres = categorias.slice(0, max).map((c) => c.nombre);
+  // T-184: "Jeans>Skinny, Jeans>Recto…" (así vienen de Tienda Nube u otra
+  // tienda) salía tal cual al cliente. Se agrupan: "Jeans (skinny y recto)".
+  const grupos = new Map<string, string[]>();
+  for (const { nombre } of categorias) {
+    if (!nombre.trim() || nombre.trim().startsWith("#")) continue;
+    const [grupo, ...resto] = nombre.split(">").map((p) => p.trim()).filter(Boolean);
+    if (!grupo) continue;
+    const subs = grupos.get(grupo) ?? [];
+    const sub = resto.join(" ").toLowerCase();
+    if (sub && !subs.includes(sub)) subs.push(sub);
+    grupos.set(grupo, subs);
+  }
+  const unir = (xs: string[]) => (xs.length === 1 ? xs[0] : `${xs.slice(0, -1).join(", ")} y ${xs.at(-1)}`);
+  const nombres = [...grupos.entries()].slice(0, max).map(([g, subs]) => (subs.length ? `${g} (${unir(subs)})` : g));
   if (nombres.length === 0) return "";
   const texto = nombres.length === 1 ? nombres[0] : `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}`;
   return `Lo que manejamos: ${texto}.`;
