@@ -6,6 +6,8 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.25.6] — 2026-12-03
+
 ### Arreglos
 - **Los comprobantes se vuelven a leer con el modelo nuevo de IA (T-188).** Al pasar a `gemini-3.6-flash`, el asistente contestaba "No pude leer bien el comprobante" a capturas claras: el modelo razona antes de responder y ese razonamiento se comía el espacio de la respuesta, así que el JSON con la lectura llegaba cortado ("JSON inválido" en los registros). Ahora la lectura de imágenes (comprobantes y fotos de productos) pide razonamiento bajo, tiene más margen y exige JSON al proveedor; además se acepta un JSON con una frase antes o después.
 
