@@ -120,4 +120,13 @@ describe("T-152: lo que no está en el catálogo", () => {
     const respuesta = "No tenemos chaquetas; manejamos Skinny, Short, Bota, Overol y Mom.";
     expect(await turno("tienen chaquetas?", { respuesta, acciones: [] })).toBe(respuesta);
   });
+
+  it("T-184: si la IA entendió el mensaje como parte del pedido, no se agregan las categorías", async () => {
+    // "perdón" y "equivoqué" no son productos: la búsqueda no encuentra nada, pero la IA sí entendió.
+    const texto = await turno("Perdón me equivoqué quiero 3 de esas", {
+      respuesta: "¡No se preocupe! Le anoté 3 de la B100.",
+      acciones: [{ tipo: "guardar_cantidad", servicioId: "ref-b100", cantidad: 3 }],
+    });
+    expect(texto).not.toContain("Lo que manejamos");
+  });
 });
