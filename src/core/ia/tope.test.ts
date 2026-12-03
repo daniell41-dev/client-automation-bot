@@ -46,3 +46,11 @@ describe("tope de IA por plan (T-147)", () => {
     expect((await consultarTopeIa(repo, "n1", "plus", new Date())).agotado).toBe(false);
   });
 });
+
+describe("topes por plan (T-187)", () => {
+  it("Pro trae 2.000 consultas al mes", () => {
+    expect(TOPE_IA_MENSUAL.pro).toBe(2000);
+    expect(estadoTopeIa(1999, "pro").agotado).toBe(false);
+    expect(estadoTopeIa(2000, "pro").agotado).toBe(true);
+  });
+});

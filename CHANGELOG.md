@@ -6,6 +6,14 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.25.5] — 2026-12-03
+
+### Mejorado
+- **El tope de IA lo ve solo el admin, y el Pro trae 2.000 consultas (T-187).** Decisión del usuario: las dueñas no ven nada del tope de consultas a la IA; se quita el aviso del portal (al 80 % y al agotarse). El consumo sigue en Back office → Negocios ("IA (mes)"). El plan Pro sube de 1.500 a 2.000 consultas al mes (~US$20 de costo máximo): con 10 a 20 mensajes por pedido, 1.500 alcanzaban para 75 a 150 conversaciones y un mayorista se quedaba corto en temporada.
+
+### Arreglos
+- **La conversación ya no queda colgada a mitad del pedido (T-186).** En la prueba, con el jean y la entrega ya anotados, el asistente respondió "¡Muy bien! Ya casi terminamos su pedido" y no preguntó nada más: faltaba el nombre y el cliente no sabía qué escribir. Ahora, si el cliente ya venía pidiendo, al pedido le falta algo y la respuesta de la IA no pregunta nada, el sistema agrega la pregunta de lo que falta (talla, entrega, dirección o nombre), con los datos reales del pedido.
+
 ## [1.25.4] — 2026-12-03
 
 ### Arreglos
