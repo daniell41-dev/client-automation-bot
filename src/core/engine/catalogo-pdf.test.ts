@@ -53,4 +53,10 @@ describe("mensajeCatalogo (T-121)", () => {
     expect(mensajeCatalogo(config(false), "573001", "Que venden ?", false)?.documento?.url).toBe(URL_PDF);
     expect(mensajeCatalogo(config(false), "573001", "quiero la R0018", false)).toBeNull();
   });
+
+  it("T-182: si ya salió en esta conversación, no se repite al saludar ni con «¿qué venden?»; sí si lo pide", () => {
+    expect(mensajeCatalogo(config(true), "573001", "Que venden ?", false, true)).toBeNull();
+    expect(mensajeCatalogo(config(true), "573001", "hola", true, true)).toBeNull();
+    expect(mensajeCatalogo(config(true), "573001", "me lo mandas otra vez, el catálogo?", false, true)?.documento?.url).toBe(URL_PDF);
+  });
 });

@@ -53,9 +53,16 @@ export function mensajeCatalogo(
   para: string,
   texto: string,
   saludo: boolean,
+  /**
+   * T-182: el PDF ya salió en esta conversación. En la prueba llegó dos veces
+   * seguidas (al "empecemos de nuevo" y un minuto después con "¿qué venden?"):
+   * 24 MB repetidos. Ya enviado, solo se repite si el cliente lo pide.
+   */
+  yaEnviado = false,
 ): OutgoingMessage | null {
   const catalogo = config.catalogoPdf;
   if (!catalogo) return null;
+  if (yaEnviado && !pideCatalogo(texto)) return null;
   // T-181: "¿qué venden?" es pedir el catálogo con otras palabras: el PDF es
   // la mejor respuesta, sobre todo con cientos de productos.
   const toca = (saludo && catalogo.enviarAlSaludar) || pideCatalogo(texto) || preguntaQueVenden(texto);

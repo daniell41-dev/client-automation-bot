@@ -55,7 +55,7 @@ import { validarCita } from "@/core/engine/horarios";
 import { citaCumplida, cerrarCitaCumplida } from "@/core/engine/appointment-lifecycle";
 import { pedidoFinalizado, cerrarPedidoFinalizado } from "@/core/engine/pedido-lifecycle";
 import { inactivo, limpiarDatosCapturados, reseteablePorInactividad } from "@/core/engine/session-lifecycle";
-import { mensajeCatalogo } from "@/core/engine/catalogo-pdf";
+import { mensajeCatalogo, TEXTO_CATALOGO } from "@/core/engine/catalogo-pdf";
 import { describirOrigen, registrarOrigen } from "@/core/engine/origen";
 import { nombreItem, resumenCarrito, totalPedido } from "@/core/engine/flows/pedido";
 import { esClaveDeOpcion, lineasDeStock, nombresDeFaltantes } from "@/core/catalogo/stock-opcion";
@@ -1068,7 +1068,15 @@ export async function handleIncoming(
 
   // T-121: el catálogo en PDF va al final, detrás del saludo o la respuesta,
   // en los dos modos. Lo decide `mensajeCatalogo` (al saludar o si lo pidió).
-  const catalogo = mensajeCatalogo(config, message.from, message.text, clienteNuevo || isResetRequest(message.text));
+  // T-182: el historial de ESTA conversación (se vacía al reiniciar) dice si el PDF ya salió.
+  const catalogoYaEnviado = (session?.history ?? []).some((t) => t.role === "assistant" && t.text === TEXTO_CATALOGO);
+  const catalogo = mensajeCatalogo(
+    config,
+    message.from,
+    message.text,
+    clienteNuevo || isResetRequest(message.text),
+    catalogoYaEnviado && !isResetRequest(message.text),
+  );
   if (catalogo) messages.push(catalogo);
 
   await repo.save(lead);
