@@ -6,6 +6,11 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.25.2] — 2026-12-03
+
+### Arreglos
+- **"Quiero ver los rectos" muestra los rectos, y el asistente atiende con el estilo que pidió la dueña (T-183).** En la prueba, el cliente pidió ver los jeans rectos y la IA preguntó de una vez talla y cantidad, sin mostrar ningún producto (la búsqueda sí los encontraba). Ahora, cuando el cliente quiere ver un estilo, categoría o color, la IA muestra hasta 8 opciones con referencia y precio, y pregunta talla y cantidad después de que elija. Y lo que la dueña escribe en "Información del negocio" sobre cómo atender ("sé cariñoso, con muchos stickers") se sigue en cada respuesta: manda sobre el tono elegido; los stickers se traducen a emojis porque el asistente no puede mandar stickers.
+
 ## [1.25.1] — 2026-12-03
 
 ### Arreglos
