@@ -22,6 +22,7 @@ import {
   createSessionRepository,
 } from "@/core/storage/factory";
 import { createLLMProvider } from "@/core/ai/factory";
+import { consultarTopeIa } from "@/core/ia/tope";
 import { handleIncoming } from "@/core/handle";
 import type { Channel, IncomingMessage } from "@/core/types";
 
@@ -74,10 +75,12 @@ export async function POST(request: Request): Promise<Response> {
   // T-07/T-08: negocioId (UUID real) si el negocio vive en Supabase; si no,
   // el slug (fallback JSON local) — igual criterio que el webhook real.
   const repo = createLeadRepository(business, resolved.negocioId);
-  const llm = createLLMProvider({
-    repo: createAiUsageRepository(),
-    negocio: resolved.negocioId ?? business.slug,
-  });
+  // T-147: la demo es pública y con la IA paga cada mensaje cuesta: mismo
+  // tope mensual que cualquier negocio, para que nadie pueda inflar la factura.
+  const usoIa = createAiUsageRepository();
+  const negocioUso = resolved.negocioId ?? business.slug;
+  const tope = await consultarTopeIa(usoIa, negocioUso, resolved.plan, new Date(), business.timezone);
+  const llm = tope.agotado ? null : createLLMProvider({ repo: usoIa, negocio: negocioUso });
   const sessionRepo = llm
     ? createSessionRepository(business, resolved.negocioId)
     : undefined;

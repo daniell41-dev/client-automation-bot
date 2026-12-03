@@ -25,4 +25,9 @@ export interface AiUsageEntry {
 
 export interface AiUsageRepository {
   registrar(entry: AiUsageEntry): Promise<void>;
+  /**
+   * T-147: consultas a la IA del negocio desde el día `desde` ("2026-12-01"),
+   * para compararlas con el tope del plan (`core/ia/tope.ts`).
+   */
+  consultasDesde(negocio: string, desde: string): Promise<number>;
 }

@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { consultarTopeIa, estadoTopeIa, inicioDeMes, TOPE_IA_MENSUAL } from "@/core/ia/tope";
+import type { AiUsageRepository } from "@/core/storage/usage-repository";
+import { PLANES } from "@/core/planes";
+
+describe("tope de IA por plan (T-147)", () => {
+  it("cada plan tiene un tope, y cada plan de arriba trae más que el de abajo", () => {
+    const topes = PLANES.map((p) => TOPE_IA_MENSUAL[p]);
+    expect(topes.every((t) => t > 0)).toBe(true);
+    expect([...topes].sort((a, b) => a - b)).toEqual(topes);
+  });
+
+  it("Plus: 500 consultas, aviso desde el 80 % y agotado al llegar", () => {
+    expect(estadoTopeIa(399, "plus")).toEqual({ usadas: 399, tope: 500, agotado: false, cerca: false });
+    expect(estadoTopeIa(400, "plus")).toMatchObject({ agotado: false, cerca: true });
+    expect(estadoTopeIa(500, "plus")).toMatchObject({ agotado: true, cerca: true });
+  });
+
+  it("el mes se cuenta en hora de Colombia, no en UTC", () => {
+    // 1 de enero a las 2 a. m. UTC = 31 de diciembre a las 9 p. m. en Bogotá.
+    expect(inicioDeMes(new Date("2027-01-01T02:00:00.000Z"))).toBe("2026-12-01");
+    expect(inicioDeMes(new Date("2027-01-01T06:00:00.000Z"))).toBe("2027-01-01");
+  });
+
+  it("lee el consumo desde el primer día del mes", async () => {
+    let desdePedido = "";
+    const repo: AiUsageRepository = {
+      async registrar() {},
+      async consultasDesde(_negocio, desde) {
+        desdePedido = desde;
+        return 520;
+      },
+    };
+    const estado = await consultarTopeIa(repo, "n1", "plus", new Date("2026-12-15T15:00:00.000Z"));
+    expect(desdePedido).toBe("2026-12-01");
+    expect(estado.agotado).toBe(true);
+  });
+
+  it("si la base no responde, sigue con IA (no castiga al negocio por un error de medición)", async () => {
+    const repo: AiUsageRepository = {
+      async registrar() {},
+      async consultasDesde() {
+        throw new Error("Supabase caído");
+      },
+    };
+    expect((await consultarTopeIa(repo, "n1", "plus", new Date())).agotado).toBe(false);
+  });
+});

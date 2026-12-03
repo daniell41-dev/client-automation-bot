@@ -73,7 +73,9 @@
       "asistenteActivo": "Asistente activo",
       "asistenteEnPausa": "Asistente en pausa",
       "catalogoVacioPausa": "Su catálogo está vacío: el asistente está en pausa hasta que agregue productos y lo vuelva a activar.",
-      "irAlCatalogo": "Ir al catálogo"
+      "irAlCatalogo": "Ir al catálogo",
+      "topeIaAgotado": "Este mes ya se usaron las {tope} consultas a la IA de su plan. El asistente sigue atendiendo con respuestas guiadas (sin IA) hasta el 1 del mes que viene.",
+      "topeIaCerca": "Lleva {usadas} de {tope} consultas a la IA de este mes. Al llegar al tope, el asistente sigue atendiendo con respuestas guiadas (sin IA)."
     },
     "configuracion": {
       "diasSemana": [
@@ -835,9 +837,11 @@
         "Estado",
         "Leads",
         "WhatsApp (mes)",
+        "IA (mes)",
         "Plan"
       ],
-      "sinNegocios": "Todavía no hay negocios creados."
+      "sinNegocios": "Todavía no hay negocios creados.",
+      "consultasIaTitulo": "Consultas a la IA este mes / tope del plan. Al llegar al tope el asistente atiende sin IA hasta el mes siguiente."
     },
     "rubro": {
       "rubro": "Rubro: ",

@@ -69,4 +69,14 @@ export class JsonAiUsageRepository implements AiUsageRepository {
     };
     await this.writeAll(map);
   }
+
+  async consultasDesde(negocio: string, desde: string): Promise<number> {
+    const map = await this.readAll();
+    return Object.entries(map)
+      .filter(([key]) => {
+        const [n, dia] = key.split("|");
+        return n === negocio && dia >= desde;
+      })
+      .reduce((total, [, c]) => total + c.llamadas, 0);
+  }
 }

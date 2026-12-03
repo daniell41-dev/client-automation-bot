@@ -11,6 +11,9 @@ function fakeUsageRepo(): AiUsageRepository & { entries: AiUsageEntry[] } {
     async registrar(entry) {
       entries.push(entry);
     },
+    async consultasDesde() {
+      return entries.reduce((t, e) => t + (e.llamadas ?? 0), 0);
+    },
   };
 }
 
@@ -304,6 +307,9 @@ describe("ResilientProvider — registra consumo en uso_ia (T-07)", () => {
     const brokenRepo: AiUsageRepository = {
       async registrar() {
         throw new Error("Supabase caído");
+      },
+      async consultasDesde() {
+        return 0;
       },
     };
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});

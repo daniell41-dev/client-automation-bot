@@ -18,6 +18,7 @@ import {
   getBusinessByPhoneNumberId,
 } from "@/businesses/registry";
 import { cached } from "@/businesses/business-cache";
+import { PLAN_POR_DEFECTO, planDe, type PlanId } from "@/core/planes";
 
 /** Info extra del negocio que necesita la capa web (no el motor). */
 export interface ResolvedBusiness {
@@ -38,6 +39,8 @@ export interface ResolvedBusiness {
    * resuelta por slug (solo el mapeo inverso phone->slug).
    */
   whatsappPhoneNumberId?: string;
+  /** T-147: plan del negocio, para el tope mensual de IA. Plus si no se sabe. */
+  plan: PlanId;
 }
 
 /** Busca por slug: Supabase primero, registry estático como fallback. */
@@ -68,13 +71,14 @@ async function fetchBySlug(slug: string): Promise<ResolvedBusiness | null> {
           esDemo: row.es_demo,
           negocioId: row.id,
           whatsappPhoneNumberId: row.whatsapp_phone_number_id ?? undefined,
+          plan: planDe(row.plan),
         };
       }
       console.warn(`[resolve] config inválida en DB para negocio "${slug}"`);
     }
   }
   const fallback = getBusinessBySlug(slug);
-  return fallback ? { config: fallback, esDemo: false } : null;
+  return fallback ? { config: fallback, esDemo: false, plan: PLAN_POR_DEFECTO } : null;
 }
 
 async function fetchByPhoneNumberId(
@@ -87,12 +91,12 @@ async function fetchByPhoneNumberId(
       // T-177: con la tasa del día, el precio principal sale del precio en dólares.
       const parseada = parseBusinessConfig(row.config);
       const config = parseada && aplicarTasa(parseada);
-      if (config) return { config, esDemo: row.es_demo, negocioId: row.id };
+      if (config) return { config, esDemo: row.es_demo, negocioId: row.id, plan: planDe(row.plan) };
       console.warn(
         `[resolve] config inválida en DB para phone_number_id "${phoneNumberId}"`,
       );
     }
   }
   const fallback = getBusinessByPhoneNumberId(phoneNumberId);
-  return fallback ? { config: fallback, esDemo: false } : null;
+  return fallback ? { config: fallback, esDemo: false, plan: PLAN_POR_DEFECTO } : null;
 }
