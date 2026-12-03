@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Nuevo
+- **Tope mensual de consultas a la IA por plan (T-147).** Para pasar a la IA paga sin perder margen: Plus (el plan de $79.900) trae 500 consultas al mes (~US$5 con Gemini 3.6 Flash); Pro 1.500 y Premium 4.000, provisionales. Al llegar al tope el asistente sigue atendiendo con el motor guiado, sin IA, hasta el mes siguiente. La dueña ve un aviso en el portal desde el 80 % y el admin ve "IA (mes)" en Back office → Negocios. La demo pública también tiene tope. Paso a paso para activar la IA paga en `docs/22-ia-paga.md`.
+
 ## [1.25.2] — 2026-12-03
 
 ### Arreglos

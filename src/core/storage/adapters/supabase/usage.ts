@@ -20,4 +20,8 @@ export class SupabaseAiUsageRepository implements AiUsageRepository {
       imagenes: entry.imagenes,
     });
   }
+
+  async consultasDesde(negocio: string, desde: string): Promise<number> {
+    return this.db.sumarLlamadasIa(negocio, desde);
+  }
 }

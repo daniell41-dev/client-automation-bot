@@ -11,8 +11,10 @@ import { RubroTile, camposDelNegocio } from "@/components/rubro-visual";
 import { mesDeUso } from "@/core/storage/whatsapp-usage-repository";
 import { NuevoNegocioForm } from "./nuevo-negocio-form";
 import { PillPlan } from "@/components/pill-plan";
-import { PLAN_POR_DEFECTO, planDe } from "@/core/planes";
+import { PLAN_POR_DEFECTO, planDe, type PlanId } from "@/core/planes";
 import { textos } from "@/textos";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { estadoTopeIa, inicioDeMes } from "@/core/ia/tope";
 
 /** T-131+: textos de esta pantalla en `src/textos/es.json` (backoffice.negocios). */
 const tt = textos.backoffice.negocios;
@@ -60,6 +62,19 @@ export default async function NegociosPage() {
   // (todos se ven como Plus) y no el listado entero.
   const { data: planes } = await supabase.from("negocios").select("id, plan");
   const planPorNegocio = new Map((planes ?? []).map((p) => [p.id as string, planDe(p.plan)]));
+
+  // T-147: consultas a la IA del mes contra el tope del plan. `uso_ia` no
+  // tiene políticas de lectura (solo la escribe el bot), así que se lee con
+  // la llave de servicio; esta página ya es solo para admins.
+  const admin = createAdminClient();
+  const usoIaRes = admin
+    ? await admin.from("uso_ia").select("negocio_id, llamadas").gte("dia", inicioDeMes(new Date()))
+    : null;
+  const consultasPorNegocio = new Map<string, number>();
+  for (const u of usoIaRes?.data ?? []) {
+    consultasPorNegocio.set(u.negocio_id as string, (consultasPorNegocio.get(u.negocio_id as string) ?? 0) + Number(u.llamadas));
+  }
+  const sinUsoIa = !usoIaRes || Boolean(usoIaRes.error);
 
   const rows = (negocios ?? []) as unknown as NegocioRow[];
   const leadsPorNegocio = new Map<string, number>();
@@ -134,6 +149,12 @@ export default async function NegociosPage() {
               {leadsPorNegocio.get(row.slug) ?? 0}
             </span>,
             <UsoWhatsapp key="w" uso={usoPorNegocio.get(row.id)} sinTabla={Boolean(usoRes.error)} />,
+            <UsoIa
+              key="ia"
+              usadas={consultasPorNegocio.get(row.id) ?? 0}
+              plan={planPorNegocio.get(row.id) ?? PLAN_POR_DEFECTO}
+              sinTabla={sinUsoIa}
+            />,
             <PillPlan key="p" plan={planPorNegocio.get(row.id) ?? PLAN_POR_DEFECTO} />,
           ],
         }))}
@@ -163,6 +184,18 @@ function UsoWhatsapp({
       {" "}
       <span className="text-xs">
         ({uso?.plantillas ?? 0}{tt.plant}{uso?.recibidos ?? 0}{tt.recib}</span>
+    </span>
+  );
+}
+
+/** T-147: "312 / 500", en naranja desde el 80 % del tope del plan. */
+function UsoIa({ usadas, plan, sinTabla }: { usadas: number; plan: PlanId; sinTabla: boolean }) {
+  if (sinTabla) return <span className="text-ink-soft">—</span>;
+  const estado = estadoTopeIa(usadas, plan);
+  return (
+    <span className={estado.cerca ? "text-warn-ink" : "text-ink-mid"} title={tt.consultasIaTitulo}>
+      <span className="font-display font-bold">{estado.usadas}</span>
+      <span className="text-xs"> / {estado.tope}</span>
     </span>
   );
 }

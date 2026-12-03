@@ -123,6 +123,7 @@ describe("processWompiWebhookPayload", () => {
     resolveMock.mockResolvedValue({
       config: business,
       esDemo: false,
+      plan: "plus",
       negocioId: "neg-1",
       whatsappPhoneNumberId: "111111111111111",
     });

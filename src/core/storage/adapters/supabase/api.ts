@@ -78,6 +78,8 @@ export interface NegocioRow {
   config: unknown;
   whatsapp_phone_number_id: string | null;
   es_demo: boolean;
+  /** T-147: el plan del negocio (migración 0032), para su tope de IA. */
+  plan?: string | null;
 }
 
 /** Fila de la tabla `comprobantes` (T-24.1, migración 0013). */
@@ -176,6 +178,11 @@ export interface SupabaseDb {
     /** T-23.5: cuántas de esas llamadas fueron `describeImage` (migración 0012). */
     imagenes?: number;
   }): Promise<void>;
+  /**
+   * T-147: consultas a la IA del negocio desde `desde` ("2026-12-01"),
+   * sumando todos los proveedores. Es lo que se compara contra el tope del plan.
+   */
+  sumarLlamadasIa(negocioId: string, desde: string): Promise<number>;
   /**
    * T-43: suma un delta a los contadores de WhatsApp del mes del negocio
    * (migración 0021). Atómico en la base por el mismo motivo que
@@ -359,7 +366,7 @@ class RealSupabaseDb implements SupabaseDb {
   async selectNegocioBySlug(slug: string): Promise<NegocioRow | null> {
     const { data, error } = await this.client
       .from("negocios")
-      .select("id, slug, config, whatsapp_phone_number_id, es_demo")
+      .select("id, slug, config, whatsapp_phone_number_id, es_demo, plan")
       .eq("slug", slug)
       .maybeSingle();
     if (error) throw error;
@@ -369,7 +376,7 @@ class RealSupabaseDb implements SupabaseDb {
   async selectNegocioByPhoneNumberId(id: string): Promise<NegocioRow | null> {
     const { data, error } = await this.client
       .from("negocios")
-      .select("id, slug, config, whatsapp_phone_number_id, es_demo")
+      .select("id, slug, config, whatsapp_phone_number_id, es_demo, plan")
       .eq("whatsapp_phone_number_id", id)
       .maybeSingle();
     if (error) throw error;
@@ -396,7 +403,7 @@ class RealSupabaseDb implements SupabaseDb {
   async listNegociosConWhatsapp(): Promise<NegocioRow[]> {
     const { data, error } = await this.client
       .from("negocios")
-      .select("id, slug, config, whatsapp_phone_number_id, es_demo")
+      .select("id, slug, config, whatsapp_phone_number_id, es_demo, plan")
       .not("whatsapp_phone_number_id", "is", null);
     if (error) throw error;
     return (data as NegocioRow[] | null) ?? [];
@@ -430,6 +437,18 @@ class RealSupabaseDb implements SupabaseDb {
       p_imagenes: entry.imagenes ?? 0,
     });
     if (error) throw error;
+  }
+
+  async sumarLlamadasIa(negocioId: string, desde: string): Promise<number> {
+    // Un mes son ~31 filas por proveedor: se suman acá en vez de crear una
+    // función en la base (no hace falta migración para leer).
+    const { data, error } = await this.client
+      .from("uso_ia")
+      .select("llamadas")
+      .eq("negocio_id", negocioId)
+      .gte("dia", desde);
+    if (error) throw error;
+    return (data ?? []).reduce((total, fila) => total + Number(fila.llamadas ?? 0), 0);
   }
 
   async recordWhatsAppUsage(entry: {
