@@ -557,9 +557,9 @@
     "importar": {
       "volverAlMenu": " Volver al menú",
       "importarProductos": "Importar productos",
-      "cargueTodosSusProductos": "Cargue todos sus productos de una vez desde un archivo. Si vende en Tienda Nube, suba la exportación de productos tal cual. Si un producto ya existe (misma referencia), se actualiza; los que no vengan en el archivo no se tocan.",
+      "cargueTodosSusProductos": "Cargue todos sus productos de una vez desde su archivo de Excel o CSV, tal como lo tiene (también la exportación de Tienda Nube u otra tienda). Si un producto ya existe (misma referencia), se actualiza; los que no vengan en el archivo no se tocan.",
       "elegirOtroArchivo": "Elegir otro archivo",
-      "elegirArchivoCsv": "Elegir archivo (CSV)",
+      "elegirArchivoCsv": "Elegir archivo (Excel o CSV)",
       "descargarPlantilla": " Descargar plantilla",
       "filas": " filas",
       "columnasQueSeLeen": "Columnas que se leen: referencia, nombre, precio, precios al mayor (\"Precio desde 6\"…), categoría, descripción, tallas, colores, unidades disponibles y disponible. Las demás (costos, proveedores, medidas) se ignoran y nunca se guardan. Si el archivo no trae precios al mayor, los que ya cargó no se tocan.",
@@ -600,7 +600,8 @@
         "disponible": "Disponible (Sí/No)"
       },
       "avisos": {
-        "excel": "Este archivo es de Excel. Ábralo en Excel y use Archivo → Guardar como → «CSV UTF-8» (o «CSV delimitado por comas»), y suba ese.",
+        "excel": "Este archivo es de una versión antigua de Excel (.xls) o de otro programa (.ods). Ábralo y guárdelo como «Libro de Excel (.xlsx)», y súbalo de nuevo.",
+        "excelIlegible": "No se pudo leer este Excel. Revise que se abra bien en Excel, o guárdelo como «CSV UTF-8» y súbalo.",
         "muyPesado": "El archivo pesa más de 5 MB. Revise que sea la lista de productos.",
         "vacio": "El archivo está vacío o no tiene filas de productos."
       },

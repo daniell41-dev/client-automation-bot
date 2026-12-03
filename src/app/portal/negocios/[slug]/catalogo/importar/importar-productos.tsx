@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowLeft, Download, FileUp } from "lucide-react";
 import { parsearCsv, type TablaCsv } from "@/core/catalogo/csv";
+import { esXlsx, leerXlsx } from "@/lib/xlsx";
 import {
   encabezadosPlantilla,
   combinarCatalogo,
@@ -119,15 +120,27 @@ export function ImportarProductos({
     setAviso("");
     setTabla(null);
     if (!file) return;
-    if (/\.(xlsx?|ods)$/i.test(file.name)) {
-      setAviso(tt.avisos.excel);
-      return;
-    }
     if (file.size > 5 * 1024 * 1024) {
       setAviso(tt.avisos.muyPesado);
       return;
     }
-    const t = parsearCsv(decodificar(await file.arrayBuffer()));
+    const bytes = await file.arrayBuffer();
+    // T-180: el Excel se lee tal cual. Se mira el contenido y no solo el
+    // nombre: un .xlsx renombrado a .csv también es un ZIP de Excel.
+    let t: TablaCsv;
+    if (esXlsx(bytes)) {
+      try {
+        t = await leerXlsx(bytes);
+      } catch {
+        setAviso(tt.avisos.excelIlegible);
+        return;
+      }
+    } else if (/\.(xls|ods)$/i.test(file.name)) {
+      setAviso(tt.avisos.excel);
+      return;
+    } else {
+      t = parsearCsv(decodificar(bytes));
+    }
     if (t.encabezados.length === 0 || t.filas.length === 0) {
       setAviso(tt.avisos.vacio);
       return;
@@ -164,7 +177,7 @@ export function ImportarProductos({
           <label className="inline-flex cursor-pointer items-center gap-2 rounded-[10px] bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary-hover">
             <FileUp className="h-4 w-4" />
             {archivo ? tt.elegirOtroArchivo : tt.elegirArchivoCsv}
-            <input type="file" accept=".csv,text/csv,.xlsx,.xls" className="sr-only" onChange={(e) => elegirArchivo(e.target.files?.[0])} />
+            <input type="file" accept=".xlsx,.csv,text/csv,.xls,.ods" className="sr-only" onChange={(e) => elegirArchivo(e.target.files?.[0])} />
           </label>
           <button
             type="button"
