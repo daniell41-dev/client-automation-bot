@@ -26,11 +26,16 @@ import type { AiUsageRepository } from "@/core/storage/usage-repository";
  */
 export const TOPE_IA_MENSUAL: Record<PlanId, number> = {
   plus: 500,
-  pro: 1500,
+  // T-187: 2.000 (antes 1.500) para el mayorista de jeans: con ~10-20
+  // mensajes por pedido, 1.500 son 75-150 conversaciones y se quedaba corto.
+  pro: 2000,
   premium: 4000,
 };
 
-/** Desde qué porcentaje del tope se le avisa a la dueña que se está acercando. */
+/**
+ * Desde qué porcentaje del tope se marca "cerca" (lo ve SOLO el admin en el
+ * back office: T-187, decisión del usuario: las dueñas no ven nada del tope).
+ */
 export const AVISO_TOPE_IA = 0.8;
 
 export interface EstadoTopeIa {

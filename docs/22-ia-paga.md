@@ -90,7 +90,7 @@ lista (US$1,50 entrada / US$7,50 salida por millón de tokens, desde el 1 de ene
 | Plan | Consultas a la IA por mes | Costo máximo aprox. |
 |---|---|---|
 | Plus ($79.900) | 500 | ~US$5 |
-| Pro (precio por definir) | 1.500 | ~US$15 |
+| Pro (precio por definir) | 2.000 | ~US$20 |
 | Premium (precio por definir) | 4.000 | ~US$40 |
 
 - Los topes están en `src/core/ia/tope.ts` (`TOPE_IA_MENSUAL`).
@@ -99,8 +99,8 @@ lista (US$1,50 entrada / US$7,50 salida por millón de tokens, desde el 1 de ene
 - **Al llegar al tope el asistente no se apaga**: sigue atendiendo con el motor guiado
   (menú, pedidos, citas, comprobantes), que no usa IA. Lo que se pierde hasta el 1 del
   mes siguiente es la conversación libre.
-- La dueña ve un aviso en el portal desde el 80 %; el admin ve "IA (mes)" en Back office
-  → Negocios.
+- Solo el admin ve el consumo: "IA (mes)" en Back office → Negocios. La dueña no ve
+  nada del tope (decisión del usuario, T-187).
 - La demo pública también tiene tope: nadie puede inflar la factura escribiéndole.
 
 Precios: <https://ai.google.dev/gemini-api/docs/pricing>. Revisarlos cuando Google
