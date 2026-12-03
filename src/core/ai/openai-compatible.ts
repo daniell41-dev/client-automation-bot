@@ -186,6 +186,20 @@ interface ChatCompletionResponse {
   choices?: { message?: { content?: string }; finish_reason?: string }[];
 }
 
+/**
+ * T-189: cuántos tokens puede usar cada tipo de llamada. Los modelos que
+ * razonan (gemini-3.6-flash, gpt-oss) gastan ese razonamiento del MISMO
+ * presupuesto que la respuesta: con los topes de antes (30 para interpretar
+ * una opción, 40 para una fecha, 512 para reformular, 500 para una imagen)
+ * la respuesta llegaba vacía o cortada y el asistente caía al modo guiado.
+ * Es un techo, no un gasto: se cobra lo que el modelo usa, y con
+ * razonamiento bajo usa poco.
+ */
+const PRESUPUESTO_CORTO = 600;
+const PRESUPUESTO_TEXTO = 1500;
+const PRESUPUESTO_AGENTE = 3000;
+const PRESUPUESTO_IMAGEN = 2000;
+
 export class OpenAICompatibleProvider implements ILLMProvider {
   readonly model: string;
   readonly supportsVision: boolean;
@@ -250,7 +264,7 @@ export class OpenAICompatibleProvider implements ILLMProvider {
         { role: "system", content: buildSystemPrompt(ctx) },
         { role: "user", content: buildUserMessage(ctx) },
       ],
-      { temperature: 0.7, maxTokens: 512, reasoningEffort: this.reasoningEffort },
+      { temperature: 0.7, maxTokens: PRESUPUESTO_TEXTO, reasoningEffort: this.reasoningEffort },
     );
   }
 
@@ -260,7 +274,7 @@ export class OpenAICompatibleProvider implements ILLMProvider {
         { role: "system", content: buildDateExtractionPrompt(input) },
         { role: "user", content: input.text },
       ],
-      { temperature: 0, maxTokens: 40, reasoningEffort: this.reasoningEffort },
+      { temperature: 0, maxTokens: PRESUPUESTO_CORTO, reasoningEffort: this.reasoningEffort },
     );
     return parseExtractedDateTime(raw);
   }
@@ -271,7 +285,7 @@ export class OpenAICompatibleProvider implements ILLMProvider {
         { role: "system", content: buildInterpretPrompt(input) },
         { role: "user", content: input.text },
       ],
-      { temperature: 0, maxTokens: 30, reasoningEffort: this.reasoningEffort },
+      { temperature: 0, maxTokens: PRESUPUESTO_CORTO, reasoningEffort: this.reasoningEffort },
     );
     return parseInterpretation(raw, input.options);
   }
@@ -288,7 +302,7 @@ export class OpenAICompatibleProvider implements ILLMProvider {
       // determinista.
       {
         temperature: 0.4,
-        maxTokens: 1600,
+        maxTokens: PRESUPUESTO_AGENTE,
         jsonMode: true,
         reasoningEffort: this.reasoningEffort,
       },
@@ -336,7 +350,7 @@ export class OpenAICompatibleProvider implements ILLMProvider {
     const body = {
       model: this.model,
       temperature: 0,
-      max_tokens: 2000,
+      max_tokens: PRESUPUESTO_IMAGEN,
       response_format: { type: "json_object" },
       ...(this.reasoningEffort ? { reasoning_effort: this.reasoningEffort } : {}),
       messages: [
