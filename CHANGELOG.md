@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Arreglos
+- **El catálogo en PDF no se repite, y el "desde" ya no dice $1 (T-182).** En la prueba, el PDF de 24 MB llegó dos veces seguidas: al "empecemos de nuevo" y un minuto después con "¿qué venden?". Ahora sale una sola vez por conversación; se repite solo si el cliente lo vuelve a pedir ("¿me pasas el catálogo?"). Y "Precios desde $ 1" salía por un producto cargado a $1: el "desde" ignora los precios que no llegan al 10 % del precio típico del catálogo.
+
 ## [1.25.0] — 2026-12-03
 
 ### Arreglos

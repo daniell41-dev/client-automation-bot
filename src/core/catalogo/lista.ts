@@ -95,6 +95,18 @@ export function categoriasNombradas(texto: string, categorias: { nombre: string 
   return categorias.filter((c) => t.includes(clave(c.nombre))).length;
 }
 
+/**
+ * T-182: el precio "desde" sin productos de prueba. En la demo salió
+ * "Precios desde $ 1" por un producto cargado a $1: un precio menor al 10 %
+ * del precio típico (la mediana) no representa al catálogo y se ignora.
+ */
+export function precioDesde(disponibles: Service[]): number | undefined {
+  const precios = disponibles.map((s) => s.price).filter((p) => p > 0).sort((a, b) => a - b);
+  if (precios.length === 0) return undefined;
+  const mediana = precios[Math.floor(precios.length / 2)];
+  return precios.find((p) => p >= mediana * 0.1);
+}
+
 /** "Jeans>Bota Campana" → "bota campana": la subcategoría, en minúscula para leerla en una frase. */
 const enFrase = (t: string) => t.trim().toLowerCase();
 
@@ -120,8 +132,7 @@ export function resumenDelCatalogo(disponibles: Service[], config: BusinessConfi
     if (sub) subs.set(sub, (subs.get(sub) ?? 0) + 1);
     grupos.set(grupo, subs);
   }
-  const conPrecio = disponibles.filter((s) => s.price > 0);
-  const desde = conPrecio.length ? Math.min(...conPrecio.map((s) => s.price)) : undefined;
+  const desde = precioDesde(disponibles);
   const lineas = [...grupos.entries()]
     // Primero la categoría con más productos: es por lo que más le escriben.
     .sort((a, b) => [...b[1].values()].reduce((x, y) => x + y, 0) - [...a[1].values()].reduce((x, y) => x + y, 0))
