@@ -176,6 +176,11 @@ export function makeFakeSupabaseDb(): FakeSupabaseDb {
       fila.plantillas += entry.plantillas ?? 0;
     },
 
+    // Las filas falsas no llevan día: todo cuenta como del mes actual.
+    async sumarLlamadasIa(negocioId) {
+      return usoIa.filter((u) => u.negocio_id === negocioId).reduce((t, u) => t + u.llamadas, 0);
+    },
+
     async recordAiUsage(entry) {
       const fila = usoIa.find(
         (u) => u.negocio_id === entry.negocioId && u.proveedor === entry.proveedor,

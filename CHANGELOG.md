@@ -6,6 +6,14 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.25.3] — 2026-12-03
+
+### Arreglos
+- **Ya no sale "Lo que manejamos: Jeans>Skinny…" debajo de una respuesta que no lo pedía (T-184).** En la prueba, el cliente escribió "Perdón, me equivoqué, quiero 3 de la talla 10": la IA lo entendió y lo anotó, pero como "perdón" y "equivoqué" no son productos, el sistema creyó que buscaba algo que no hay y agregó la lista de categorías, escrita tal cual venía del archivo ("Jeans>Skinny, Jeans>Recto…"). Ahora las categorías se agregan solo cuando la IA no entendió el mensaje como parte del pedido, y se escriben agrupadas: "Jeans (skinny, recto y bota campana) y Shorts (short)".
+
+### Nuevo
+- **Tope mensual de consultas a la IA por plan (T-147).** Para pasar a la IA paga sin perder margen: Plus (el plan de $79.900) trae 500 consultas al mes (~US$5 con Gemini 3.6 Flash); Pro 1.500 y Premium 4.000, provisionales. Al llegar al tope el asistente sigue atendiendo con el motor guiado, sin IA, hasta el mes siguiente. La dueña ve un aviso en el portal desde el 80 % y el admin ve "IA (mes)" en Back office → Negocios. La demo pública también tiene tope. Paso a paso para activar la IA paga en `docs/22-ia-paga.md`.
+
 ## [1.25.2] — 2026-12-03
 
 ### Arreglos

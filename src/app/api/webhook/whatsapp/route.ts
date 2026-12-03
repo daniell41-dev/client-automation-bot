@@ -36,6 +36,7 @@ import {
 } from "@/core/storage/factory";
 import { ventanaAbierta } from "@/core/storage/ventana-duena-repository";
 import { createLLMProvider } from "@/core/ai/factory";
+import { consultarTopeIa } from "@/core/ia/tope";
 import { handleIncoming, handleOwnerApproval } from "@/core/handle";
 import type { IncomingMessage } from "@/core/types";
 import { esLaDuena } from "@/core/engine/telefono-duena";
@@ -193,10 +194,15 @@ export async function processWebhookPayload(payload: unknown): Promise<void> {
       // Meta) — el provider se arma POR MENSAJE para que T-07 atribuya el
       // consumo al negocio correcto en `uso_ia`. `negocioId` (UUID real) si
       // el negocio vive en Supabase; si no, el slug (fallback JSON local).
-      const llm = createLLMProvider({
-        repo: createAiUsageRepository(),
-        negocio: resolved.negocioId ?? business.slug,
-      });
+      // T-147: con la IA paga, cada negocio tiene un tope de consultas al mes
+      // según su plan. Al llegar, atiende con el motor guiado (sin IA, sin
+      // costo) hasta el mes siguiente; el portal se lo avisa a la dueña.
+      const usoIa = createAiUsageRepository();
+      const tope = await consultarTopeIa(usoIa, negocioUso, resolved.plan, new Date(), business.timezone);
+      if (tope.agotado) {
+        console.warn(`[IA] ${business.slug}: tope del mes alcanzado (${tope.usadas}/${tope.tope}); responde sin IA`);
+      }
+      const llm = tope.agotado ? null : createLLMProvider({ repo: usoIa, negocio: negocioUso });
 
       const repo = createLeadRepository(business, resolved.negocioId);
       const sessionRepo = llm

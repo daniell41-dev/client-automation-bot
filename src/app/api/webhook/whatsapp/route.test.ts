@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHmac } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -116,7 +116,7 @@ describe("POST /api/webhook/whatsapp", () => {
     delete process.env.WHATSAPP_ALLOW_UNSIGNED;
     afterCalls.length = 0;
     resolveMock.mockReset();
-    resolveMock.mockResolvedValue({ config: business, esDemo: false });
+    resolveMock.mockResolvedValue({ config: business, esDemo: false, plan: "plus" });
   });
 
   afterEach(async () => {
@@ -209,7 +209,7 @@ describe("processWebhookPayload — idempotencia por message.id", () => {
     delete process.env.SUPABASE_URL;
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     resolveMock.mockReset();
-    resolveMock.mockResolvedValue({ config: business, esDemo: false });
+    resolveMock.mockResolvedValue({ config: business, esDemo: false, plan: "plus" });
   });
 
   afterEach(async () => {
@@ -235,10 +235,22 @@ describe("processWebhookPayload — idempotencia por message.id", () => {
   });
 
   it("T-169: un mensaje a un negocio en pausa deja una línea en los registros", async () => {
-    resolveMock.mockResolvedValue({ config: { ...business, botActivo: false }, esDemo: false });
+    resolveMock.mockResolvedValue({ config: { ...business, botActivo: false }, esDemo: false, plan: "plus" });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     await processWebhookPayload(makePayload("wamid.EN-PAUSA", "Hola"));
     expect(warn.mock.calls.some((c) => String(c[0]).includes("asistente en pausa"))).toBe(true);
+    warn.mockRestore();
+  });
+
+  it("T-147: con el tope de IA del mes agotado, responde sin IA y lo deja en los registros", async () => {
+    // 500 consultas este mes = el tope del plan Plus.
+    const usoFile = join(dir, "uso-ia.json");
+    const hoy = new Date().toISOString().slice(0, 10);
+    await writeFile(usoFile, JSON.stringify({ [`estetica-bella|${hoy}|gemini`]: { llamadas: 500, tokensIn: 0, tokensOut: 0, fallbacks: 0, imagenes: 0 } }));
+    process.env.AI_USAGE_FILE = usoFile;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await processWebhookPayload(makePayload("wamid.TOPE", "Hola"));
+    expect(warn.mock.calls.some((c) => String(c[0]).includes("tope del mes alcanzado (500/500)"))).toBe(true);
     warn.mockRestore();
   });
 

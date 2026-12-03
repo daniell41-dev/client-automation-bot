@@ -78,6 +78,10 @@ describe("lineaCategorias", () => {
     const muchas = Array.from({ length: 12 }, (_, i) => ({ nombre: `C${i}` }));
     expect(lineaCategorias(muchas)).toBe("Lo que manejamos: C0, C1, C2, C3, C4, C5, C6 y C7.");
     expect(lineaCategorias([])).toBe("");
+    // T-184: "Jeans>Skinny" de Tienda Nube u otra tienda se agrupa; "#N/A" no sale.
+    expect(lineaCategorias([{ nombre: "Jeans>Skinny" }, { nombre: "Jeans>Recto" }, { nombre: "Shorts>Short" }, { nombre: "#N/A" }])).toBe(
+      "Lo que manejamos: Jeans (skinny y recto) y Shorts (short).",
+    );
   });
 
   it("cuenta las que la IA ya nombró, sin importar tildes ni mayúsculas", () => {
