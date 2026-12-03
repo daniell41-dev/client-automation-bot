@@ -8,6 +8,7 @@ import { runAgentTurn } from "@/core/ai/agent";
 import type { AgentResponse } from "@/core/ai/agent-schema";
 import type { ILLMProvider } from "@/core/ai/provider";
 import type { BusinessConfig, IncomingMessage, PersonaConfig, Service } from "@/core/types";
+import { precioDesde } from "@/core/catalogo/lista";
 
 const jean = (n: number, categoria: string, price = 75000): Service => ({
   id: `j${n}`,
@@ -78,5 +79,14 @@ describe("«¿qué venden?» con un catálogo grande (T-181)", () => {
   it("si pregunta por algo concreto, sigue la respuesta normal de la IA", async () => {
     const r = await runAgentTurn(null, msg("tienen jeans rectos?"), config, ia({ respuesta: "Sí, tenemos rectos.", acciones: [] }), persona, [], now);
     expect(r!.messages[0].text).toContain("Sí, tenemos rectos.");
+  });
+});
+
+describe("precioDesde (T-182)", () => {
+  it("ignora un producto de prueba a $1: no representa al catálogo", () => {
+    expect(precioDesde([...services, { ...jean(30, "Jeans>Skinny", 1) }])).toBe(65000);
+  });
+  it("sin precios no hay «desde»", () => {
+    expect(precioDesde([{ ...jean(31, "Jeans>Skinny", 0) }])).toBeUndefined();
   });
 });
