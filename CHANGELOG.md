@@ -6,6 +6,8 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.25.8] — 2026-12-03
+
 ### Arreglos
 - **El seguimiento automático también le escribe al cliente que ya compró y deja un pedido nuevo a medias (T-191).** Un cliente con una compra aprobada queda como "pagado"; si después armaba otro pedido y no lo confirmaba, el seguimiento lo descartaba: no le llegaba el mensaje automático y no aparecía en "Probar con un cliente" (en la prueba, el número de la dueña ya tenía un pedido aprobado). Ahora, si tiene productos en el carrito y una etapa pendiente, se le escribe igual. Un cliente marcado como perdido sigue sin recibirlo.
 
