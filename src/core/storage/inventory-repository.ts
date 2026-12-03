@@ -31,6 +31,12 @@ export interface InventoryRepository {
    */
   setStock(negocio: string, serviceId: string, stock: number): Promise<void>;
   /**
+   * T-190: las unidades que quedan de verdad (lo que descuentan las ventas),
+   * para mostrarlas en el Catálogo. Solo vienen las claves que tienen fila:
+   * una que no aparece no tiene control de stock.
+   */
+  getStock(negocio: string, serviceIds: string[]): Promise<Record<string, number>>;
+  /**
    * Valida y descuenta TODO el carrito de una — o nada, si algún producto no
    * alcanza. Un producto sin stock configurado (nunca se llamó `setStock`)
    * se considera sin límite y nunca bloquea la operación.

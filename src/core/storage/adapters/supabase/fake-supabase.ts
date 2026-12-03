@@ -203,6 +203,11 @@ export function makeFakeSupabaseDb(): FakeSupabaseDb {
       }
     },
 
+    async selectStock(negocioId, serviceIds) {
+      return Object.fromEntries(
+        inventario.filter((i) => i.negocio_id === negocioId && serviceIds.includes(i.service_id)).map((i) => [i.service_id, i.stock]),
+      );
+    },
     async setStock(negocioId, serviceId, stock) {
       const fila = inventario.find(
         (i) => i.negocio_id === negocioId && i.service_id === serviceId,

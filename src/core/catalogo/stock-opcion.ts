@@ -145,3 +145,16 @@ export function cambiarStockDeOpcion(service: Service, opcion: string, unidades:
   if (Object.keys(mapa).length === 0) return { stockPorOpcion: undefined, stock: service.stock };
   return { stockPorOpcion: mapa, stock: Object.values(mapa).reduce((a, b) => a + b, 0) };
 }
+
+/**
+ * T-190: solo las filas que la dueña cambió. Antes, cada guardado del
+ * Catálogo volvía a fijar TODAS las unidades a lo escrito, y así borraba lo
+ * que ya habían descontado las ventas: en la prueba la talla 8 decía 20 en
+ * la pantalla mientras el inventario real ya iba en 0, y guardar otra cosa
+ * (el precio) la devolvía a 20. Ahora una talla solo se fija si su número
+ * escrito cambió o es nueva.
+ */
+export function filasQueCambiaron(antes: Service[], despues: Service[]): { clave: string; stock: number }[] {
+  const previas = new Map(antes.flatMap(filasDeStock).map((f) => [f.clave, f.stock]));
+  return despues.flatMap(filasDeStock).filter((f) => previas.get(f.clave) !== f.stock);
+}

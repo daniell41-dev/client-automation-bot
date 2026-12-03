@@ -518,9 +518,13 @@
         "alDetal": "Al detal: {precio}",
         "ayuda": "Vacío = ese escalón se cobra al detal. Los escalones se cambian en Configuración."
       },
+      "stockReal": {
+        "quedan": "Quedan {n} ahora (ya descontadas las ventas y los pedidos por aprobar).",
+        "quedanCorto": "Quedan {n}"
+      },
       "stockPorOpcion": {
         "titulo": "Unidades por {detalle}",
-        "ayuda": "Escriba cuántas hay de cada una (0 = agotada). El total se calcula solo y el asistente virtual no vende una {detalle} agotada. Vacío = sin límite propio.",
+        "ayuda": "Escriba cuántas hay de cada una (0 = agotada). El total se calcula solo y el asistente virtual no vende una {detalle} agotada. Vacío = sin límite propio. Cambie un número solo para corregir el inventario: al guardar, solo se actualizan las que cambie.",
         "calculado": "Se calcula con las unidades por {detalle}."
       },
       "tasa": {

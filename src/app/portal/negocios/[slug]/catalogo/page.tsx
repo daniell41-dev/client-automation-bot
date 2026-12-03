@@ -9,6 +9,8 @@ import { CatalogoEditor } from "./catalogo-editor";
 import { textos } from "@/textos";
 import { monedasExtraDe } from "@/core/moneda";
 import { aplicarTasa, usaTasa } from "@/core/catalogo/tasa";
+import { filasDeStock } from "@/core/catalogo/stock-opcion";
+import { createInventoryRepository } from "@/core/storage/factory";
 
 export const dynamic = "force-dynamic";
 
@@ -22,12 +24,19 @@ export default async function CatalogoPage({
 
   const { data: negocio } = await supabase
     .from("negocios")
-    .select("config, updated_at, rubros(nombre)")
+    .select("id, config, updated_at, rubros(nombre)")
     .eq("slug", slug)
     .maybeSingle();
   if (!negocio) notFound();
   const config = parseBusinessConfig(negocio.config);
   if (!config) notFound();
+
+  // T-190: lo que queda de verdad (las ventas lo descuentan en otra tabla);
+  // si no se puede leer, el editor simplemente no muestra "Quedan".
+  const claves = config.services.flatMap(filasDeStock).map((f) => f.clave);
+  const stockReal = negocio.id && claves.length
+    ? await createInventoryRepository().getStock(negocio.id as string, claves).catch(() => ({}))
+    : {};
 
   const rubro =
     (negocio.rubros as unknown as { nombre: string } | null)?.nombre ?? "";
@@ -42,6 +51,7 @@ export default async function CatalogoPage({
       catalogo={config.catalogo}
       // T-177: con la tasa del día, el precio principal ya calculado.
       initialServices={aplicarTasa(config).services}
+      stockReal={stockReal}
       currency={config.currency}
       monedasExtra={monedasExtraDe(config.currency, config.monedasExtra)}
       tasaDolar={usaTasa(config) ? config.tasaDolar : undefined}

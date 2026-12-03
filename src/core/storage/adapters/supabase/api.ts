@@ -199,6 +199,8 @@ export interface SupabaseDb {
    * el portal al guardar el catálogo, para cada ítem con `stock` declarado.
    */
   setStock(negocioId: string, serviceId: string, stock: number): Promise<void>;
+  /** T-190: stock actual de varias claves de `inventario` (las que no tienen fila no vienen). */
+  selectStock(negocioId: string, serviceIds: string[]): Promise<Record<string, number>>;
   /**
    * Descuenta atómicamente TODO un carrito, o nada si algún producto no
    * alcanza — vía `descontar_stock_carrito` (bloquea las filas involucradas
@@ -473,6 +475,16 @@ class RealSupabaseDb implements SupabaseDb {
       p_stock: stock,
     });
     if (error) throw error;
+  }
+
+  async selectStock(negocioId: string, serviceIds: string[]): Promise<Record<string, number>> {
+    const { data, error } = await this.client
+      .from("inventario")
+      .select("service_id, stock")
+      .eq("negocio_id", negocioId)
+      .in("service_id", serviceIds);
+    if (error) throw error;
+    return Object.fromEntries((data ?? []).map((r: { service_id: string; stock: number }) => [r.service_id, r.stock]));
   }
 
   async returnStockCarrito(

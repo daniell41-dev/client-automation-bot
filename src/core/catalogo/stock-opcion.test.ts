@@ -97,3 +97,24 @@ describe("unidades por talla (T-179)", () => {
     expect(cambiarStockDeOpcion(soloUna, "8", undefined)).toEqual({ stockPorOpcion: undefined, stock: 1 });
   });
 });
+
+describe("guardar el Catálogo no pisa el inventario real (T-190)", () => {
+  it("solo fija las tallas cuyo número escrito cambió o son nuevas", async () => {
+    const { filasQueCambiaron } = await import("@/core/catalogo/stock-opcion");
+    const cambiado: Service = { ...jean, stockPorOpcion: { "6": 0, "8": 5, "10": 3 }, stock: 8 };
+    expect(filasQueCambiaron([jean], [cambiado])).toEqual([
+      { clave: "ref-z1", stock: 8 },
+      { clave: "ref-z1::8", stock: 5 },
+    ]);
+  });
+
+  it("cambiar solo el precio no toca ninguna unidad", async () => {
+    const { filasQueCambiaron } = await import("@/core/catalogo/stock-opcion");
+    expect(filasQueCambiaron([jean, correa], [{ ...jean, price: 80000 }, correa])).toEqual([]);
+  });
+
+  it("un producto nuevo fija todas sus filas", async () => {
+    const { filasQueCambiaron } = await import("@/core/catalogo/stock-opcion");
+    expect(filasQueCambiaron([], [correa])).toEqual([{ clave: "correa", stock: 5 }]);
+  });
+});
