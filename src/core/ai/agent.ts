@@ -592,6 +592,16 @@ export async function runAgentTurn(
     }
   }
 
+  // T-185: el asistente pidió el nombre, el cliente contestó "Valero" y la IA
+  // no lo guardó (le pareció un apellido y pidió "su nombre real"); después
+  // del "Sí" volvió a preguntar "¿a nombre de quién?". Si la respuesta a esa
+  // pregunta es claramente un nombre, se guarda aunque la IA no lo declare.
+  if (!lead.name && !acciones.some((a) => a.tipo === "guardar_nombre" || a.tipo === "reiniciar")) {
+    const ultimaDelAsistente = [...history].reverse().find((t) => t.role === "assistant")?.text ?? "";
+    const nombre = nombreComoRespuesta(message.text);
+    if (nombre && PIDE_NOMBRE.test(foldAccents(ultimaDelAsistente).toLowerCase())) lead.name = nombre;
+  }
+
   // T-51: "dame una bandeja paisa" llegaba como `elegir_servicio` sin
   // `guardar_cantidad`, el carrito quedaba vacío y el pedido nunca se podía
   // cerrar. Un producto que se vende y que el cliente eligió entra al carrito
@@ -835,7 +845,13 @@ export async function runAgentTurn(
     // skinny al azar). Va primero: "venden" no es un producto y no debe caer en "sin resultados".
     if (preguntaQueVenden(message.text) && disponiblesTodos.length > MAX_EN_LISTA) {
       respuestaFinal = resumenDelCatalogo(disponiblesTodos, config);
-    } else if (parcial?.sinResultados && !acciones.some((a) => a.tipo !== "fuera_de_contexto" && a.tipo !== "mostrar_productos")) {
+    } else if (
+      parcial?.sinResultados &&
+      !acciones.some((a) => a.tipo !== "fuera_de_contexto" && a.tipo !== "mostrar_productos") &&
+      // T-185: con productos en el carrito el cliente está cerrando su pedido
+      // ("Valero" como respuesta al nombre no es buscar algo que no hay).
+      !(lead.items?.length)
+    ) {
       // T-184: solo si la IA no entendió el mensaje como parte del pedido. En
       // la prueba, "Perdón, me equivoqué, quiero 3 de la talla 10" no encontró
       // productos por "perdón" y "equivoqué", y debajo de una respuesta
@@ -921,6 +937,24 @@ export async function runAgentTurn(
 
 const INTRO_CATALOGO = "¡Con gusto! Esto es lo que tenemos:";
 const CIERRE_CATALOGO = "¿Cuál le gustaría?";
+
+/** T-185: el último mensaje del asistente le pedía el nombre al cliente. */
+const PIDE_NOMBRE = /\b(su nombre|tu nombre|a nombre de quien|como (le|te|lo|la) llamo|con quien tengo el gusto)\b/;
+
+/** Palabras sueltas que responden pero no son un nombre. */
+const NO_ES_NOMBRE = /^(si|sí|no|ok|okay|vale|listo|dale|gracias|claro|bueno|perfecto|hola|buenas)$/i;
+
+/**
+ * T-185: "Valero", "Ana María", "José Pérez": de 1 a 4 palabras, solo letras.
+ * `undefined` si el mensaje es otra cosa (una pregunta, un pedido, un "sí").
+ */
+export function nombreComoRespuesta(texto: string): string | undefined {
+  const t = texto.trim().replace(/[.!¡]+$/g, "").trim();
+  if (!t || t.length > 40) return undefined;
+  if (!/^[\p{L}][\p{L}'’-]*(\s+[\p{L}][\p{L}'’-]*){0,3}$/u.test(t)) return undefined;
+  if (NO_ES_NOMBRE.test(t) || isGreeting(t) || isMenuRequest(t) || isResetRequest(t)) return undefined;
+  return t;
+}
 
 // T-181: vive en `engine/catalogo-pdf.ts` (también decide cuándo va el PDF); se re-exporta por los tests de T-174.
 export { preguntaQueVenden };
