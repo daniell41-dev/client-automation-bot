@@ -262,3 +262,67 @@ describe("precios al mayor en la importación (T-144)", () => {
     expect(combinarCatalogo(actual, vacios, { conPreciosMayor: true }).catalogo[0]).not.toHaveProperty("preciosMayor");
   });
 });
+
+/**
+ * T-178: el inventario real del mayorista de jeans (Tienda Nube con dos
+ * columnas de precio al mayor agregadas a mano). Las tallas agotadas traen
+ * precio 0, el stock viene por talla y hay filas "#N/A" de una fórmula rota.
+ * Datos inventados con la misma forma.
+ */
+describe("importar el inventario de Tienda Nube por talla (T-178)", () => {
+  const ENC = `${ENCABEZADOS_TN};Precio al Mayor 1  (6 a 11 undades);Precio al Mayor 2  (12 a mas und )`;
+  const fila = (ref: string, talla: string, precio: string, stock: string, m1 = "", m2 = "", nombre = `Jean recto ref: ${ref}`) =>
+    `jean-${ref};${nombre};Jeans>Recto;Talla;${talla};;;;;${precio};0;0.35;20;20;4;${stock};${ref}T${talla};;SÍ;NO;Jean de prueba;jeans;SEO;SEO desc;Marca;SÍ;${ref};Femenino;Adulto;40000;${m1};${m2}`;
+  const csv = [
+    ENC,
+    // La primera talla está agotada y sin precio; las otras sí lo tienen.
+    fila("Z201", "6", "0", "0", "0", "0"),
+    fila("Z201", "8", "75000", "1", "55000", "53000"),
+    fila("Z201", "10", "75000", "3", "55000", "53000"),
+    // Sin precio ni unidades en ninguna talla.
+    fila("Z202", "6", "0", "0", "0", "0"),
+    fila("Z202", "8", "0", "0", "0", "0"),
+    // Una fórmula rota en Excel.
+    "#N/A;#N/A;#N/A;Talla;6;;;;;0;0;0;0;0;0;0;;;SÍ;NO;;;;;;;#N/A;;;;;",
+  ].join("\n");
+  const { encabezados, filas } = parsearCsv(csv);
+  const escalones = [6, 12];
+  const mapeo = { ...MAPEO_TIENDANUBE, ...mapeoDeFormato(detectarFormato(encabezados), encabezados, escalones) };
+  const r = leerProductos(encabezados, filas, mapeo);
+  const de = (ref: string) => r.productos.find((p) => p.referencia === ref);
+
+  it("el precio sale de las tallas que lo tienen, no de la primera fila", () => {
+    expect(de("Z201")?.price).toBe(75000);
+  });
+
+  it("las unidades son la suma de todas las tallas", () => {
+    expect(de("Z201")?.stock).toBe(4);
+  });
+
+  it("un 0 de talla agotada no cuenta como «otro precio»", () => {
+    expect(r.avisos.some((a) => a.mensaje.includes("otro precio"))).toBe(false);
+  });
+
+  it("reconoce solas las columnas «Precio al Mayor 1 (6 a 11…)» y «(12 a más…)»", () => {
+    expect(mapeo.preciosMayor).toEqual(["Precio al Mayor 1  (6 a 11 undades)", "Precio al Mayor 2  (12 a mas und )"]);
+    expect(de("Z201")?.preciosMayor).toEqual([55000, 53000]);
+  });
+
+  it("sin precio y sin unidades, entra como no disponible y lo avisa", () => {
+    expect(de("Z202")).toMatchObject({ price: 0, stock: 0, disponible: false });
+    expect(r.avisos.some((a) => a.mensaje.includes("Z202") && a.mensaje.includes("no disponible"))).toBe(true);
+  });
+
+  it("las filas con un error de Excel (#N/A) se saltan con aviso, sin crear un producto", () => {
+    expect(r.productos.map((p) => p.referencia)).toEqual(["Z201", "Z202"]);
+    expect(r.errores).toEqual([]);
+    expect(r.avisos).toContainEqual({ fila: 7, mensaje: expect.stringContaining("#N/A") });
+  });
+
+  it("dos precios de verdad distintos entre tallas siguen avisando", () => {
+    const t = parsearCsv([ENC, fila("Z203", "6", "70000", "1"), fila("Z203", "8", "72000", "1")].join("\n"));
+    const r2 = leerProductos(t.encabezados, t.filas, MAPEO_TIENDANUBE);
+    expect(r2.productos[0].price).toBe(70000);
+    expect(r2.avisos.some((a) => a.mensaje.includes("otro precio"))).toBe(true);
+  });
+});
