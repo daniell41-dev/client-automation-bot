@@ -104,7 +104,15 @@ function puedeRecibirSeguimiento(lead: Lead, now: Date): boolean {
   if (lead.noContactar) return false;
   // T-155: la dueña lo está atendiendo; un mensaje automático en medio sobra.
   if (enAtencionHumana(lead, now)) return false;
-  if (!needsFollowUp(lead.state) || !ETAPAS_PENDIENTES.has(lead.stage)) return false;
+  if (!ETAPAS_PENDIENTES.has(lead.stage)) return false;
+  // T-191: un cliente que ya compró una vez queda en "pagado" y, si arma un
+  // pedido NUEVO y lo deja a medias, también hay que retomarlo. En la prueba
+  // el número de la dueña ya tenía un pedido aprobado y nunca aparecía en
+  // "Probar con un cliente" (ni le iba a llegar el automático). La etapa dice
+  // que hay algo pendiente; un carrito con productos dice que es un pedido nuevo.
+  // "perdido" sí queda fuera siempre: ahí se dejó de insistir a propósito.
+  const yaComproYVolvio = (lead.state === "pagado" || lead.state === "agendado") && (lead.items?.length ?? 0) > 0;
+  if (!needsFollowUp(lead.state) && !yaComproYVolvio) return false;
   if (!lead.items?.length && !lead.serviceId) return false;
   const minutos = minutosDesdeElCliente(lead, now);
   return minutos >= 0 && minutos < VENTANA_MIN;

@@ -300,3 +300,18 @@ describe("T-113: el esquema solo acepta tiempos dentro de la ventana", () => {
     expect(valida({ diasSinEnvio: [7] })).toBe(false);
   });
 });
+
+describe("T-191: el cliente que ya compró y deja un pedido nuevo a medias", () => {
+  const ahora = masTarde(3);
+
+  it("aparece como candidato y le toca el seguimiento", () => {
+    const vuelve = lead({ id: "vuelve", state: "pagado", stage: "esperando_confirmacion" });
+    expect(candidatosSeguimiento([vuelve], config, ahora).map((l) => l.id)).toEqual(["vuelve"]);
+    expect(decidirSeguimiento(vuelve, config, ahora)?.umbral).toBe("2h");
+  });
+
+  it("su pedido ya cerrado (sin nada pendiente) no recibe seguimiento", () => {
+    expect(candidatosSeguimiento([lead({ state: "pagado", stage: "datos_completos" })], config, ahora)).toEqual([]);
+    expect(candidatosSeguimiento([lead({ state: "pagado", stage: "carrito_abierto", items: [], serviceId: undefined })], config, ahora)).toEqual([]);
+  });
+});
