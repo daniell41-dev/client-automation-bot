@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Arreglos
+- **La conversación ya no queda colgada a mitad del pedido (T-186).** En la prueba, con el jean y la entrega ya anotados, el asistente respondió "¡Muy bien! Ya casi terminamos su pedido" y no preguntó nada más: faltaba el nombre y el cliente no sabía qué escribir. Ahora, si el cliente ya venía pidiendo, al pedido le falta algo y la respuesta de la IA no pregunta nada, el sistema agrega la pregunta de lo que falta (talla, entrega, dirección o nombre), con los datos reales del pedido.
+
 ## [1.25.4] — 2026-12-03
 
 ### Arreglos

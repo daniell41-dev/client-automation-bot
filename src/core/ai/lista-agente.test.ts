@@ -160,3 +160,25 @@ describe("T-185: el nombre que el cliente da cuando se lo piden", () => {
     expect(nombreComoRespuesta("hola")).toBeUndefined();
   });
 });
+
+describe("T-186: la conversación no queda colgada", () => {
+  it("si falta el nombre y la IA no pregunta nada, el sistema agrega la pregunta", async () => {
+    const lead = {
+      ...(await runAgentTurn(null, msg("hola"), config, ia({ respuesta: "Hola", acciones: [] }), persona, [], now))!.lead,
+      items: [{ serviceId: "ref-b100", cantidad: 2 }],
+      serviceId: "ref-b100",
+    };
+    const r = await runAgentTurn(lead, msg("Recoger"), config, ia({ respuesta: "¡Muy bien! Ya casi terminamos su pedido.", acciones: [] }), persona, [], now);
+    expect(r!.messages[0].text).toBe("¡Muy bien! Ya casi terminamos su pedido.\n\n¿A nombre de quién?");
+  });
+
+  it("si la IA ya pregunta algo, no se agrega nada", async () => {
+    const lead = {
+      ...(await runAgentTurn(null, msg("hola"), config, ia({ respuesta: "Hola", acciones: [] }), persona, [], now))!.lead,
+      items: [{ serviceId: "ref-b100", cantidad: 2 }],
+      serviceId: "ref-b100",
+    };
+    const r = await runAgentTurn(lead, msg("ok"), config, ia({ respuesta: "¿Me regala su nombre?", acciones: [] }), persona, [], now);
+    expect(r!.messages[0].text).toBe("¿Me regala su nombre?");
+  });
+});

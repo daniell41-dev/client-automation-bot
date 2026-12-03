@@ -837,6 +837,26 @@ export async function runAgentTurn(
   // cliente pidió algo que no hay ("chaquetas"), en vez de una lista de
   // productos que no pidió van las categorías, salvo que la IA ya las haya
   // nombrado.
+  // T-186: en la prueba, con el jean y la entrega ya anotados, la IA contestó
+  // "¡Muy bien! Ya casi terminamos su pedido" y no preguntó nada: faltaba el
+  // nombre y la conversación quedó colgada. Si el pedido está a medias y la
+  // respuesta no le pregunta nada al cliente, se le suma la pregunta de lo
+  // que falta (la arma el motor con los datos reales).
+  if (
+    respuestaFinal === aiResult.respuesta &&
+    esPedido &&
+    // Ya venía pidiendo (carrito de antes de este turno): está cerrando el
+    // pedido. Si el producto entró recién, el cliente está preguntando por él.
+    (existing?.items?.length ?? 0) > 0 &&
+    (lead.items?.length ?? 0) > 0 &&
+    !listoParaConfirmar &&
+    lead.stage !== "datos_completos" &&
+    lead.stage !== "esperando_aprobacion" &&
+    !respuestaFinal.includes("?")
+  ) {
+    respuestaFinal = `${respuestaFinal}\n\n${preguntaQueFaltaPedido(lead, config)}`;
+  }
+
   if (respuestaFinal === aiResult.respuesta) {
     const parcial = input.catalogoParcial;
     const disponiblesTodos = availableServices(config.services);
