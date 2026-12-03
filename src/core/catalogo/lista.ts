@@ -94,3 +94,49 @@ export function categoriasNombradas(texto: string, categorias: { nombre: string 
   const t = clave(texto);
   return categorias.filter((c) => t.includes(clave(c.nombre))).length;
 }
+
+/** "Jeans>Bota Campana" → "bota campana": la subcategoría, en minúscula para leerla en una frase. */
+const enFrase = (t: string) => t.trim().toLowerCase();
+
+/**
+ * T-181: la respuesta a "¿qué venden?" en un catálogo grande. En la prueba
+ * con 136 jeans, la IA saludó otra vez ("¡Hola! Vendemos jeans hermosos…") y
+ * mostró 5 skinny al azar: el cliente no se enteraba de que también hay
+ * rectos, shorts u overoles. Aquí sale todo lo que maneja el negocio, agrupado
+ * por categoría ("Jeans>Skinny" de Tienda Nube u otra tienda → "Jeans: skinny,
+ * recto…"), con el precio más bajo, y se le pregunta qué busca. Lo arma el
+ * código: siempre completo y con precios del catálogo.
+ */
+export function resumenDelCatalogo(disponibles: Service[], config: BusinessConfig): string {
+  const grupos = new Map<string, Map<string, number>>();
+  for (const s of disponibles) {
+    const cat = s.categoria?.trim();
+    // Una fórmula rota de Excel ("#N/A") no es una categoría.
+    if (!cat || cat.startsWith("#")) continue;
+    const [grupo, ...resto] = cat.split(">").map((p) => p.trim()).filter(Boolean);
+    if (!grupo) continue;
+    const subs = grupos.get(grupo) ?? new Map<string, number>();
+    const sub = resto.join(" ");
+    if (sub) subs.set(sub, (subs.get(sub) ?? 0) + 1);
+    grupos.set(grupo, subs);
+  }
+  const conPrecio = disponibles.filter((s) => s.price > 0);
+  const desde = conPrecio.length ? Math.min(...conPrecio.map((s) => s.price)) : undefined;
+  const lineas = [...grupos.entries()]
+    // Primero la categoría con más productos: es por lo que más le escriben.
+    .sort((a, b) => [...b[1].values()].reduce((x, y) => x + y, 0) - [...a[1].values()].reduce((x, y) => x + y, 0))
+    .slice(0, MAX_EN_LISTA)
+    .map(([grupo, subs]) => {
+      const nombres = [...subs.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => enFrase(n));
+      if (nombres.length === 0) return `• ${grupo}`;
+      const lista = nombres.length === 1 ? nombres[0] : `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}`;
+      return `• ${grupo}: ${lista}`;
+    });
+  return [
+    "¡Con gusto! Esto es lo que manejamos:",
+    ...(lineas.length ? ["", ...lineas] : []),
+    ...(desde !== undefined ? ["", `Precios desde ${formatoPrecio(desde, config.currency, config.locale)}.`] : []),
+    "",
+    "¿Qué estilo le interesa? Si tiene la referencia, también me la puede decir.",
+  ].join("\n");
+}

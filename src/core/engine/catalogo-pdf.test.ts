@@ -48,4 +48,9 @@ describe("mensajeCatalogo (T-121)", () => {
     const c = { ...config(true), catalogoPdf: { url: URL_PDF, nombreArchivo: "Catálogo 2026", enviarAlSaludar: true } };
     expect(mensajeCatalogo(c, "573001", "hola", true)?.documento?.nombreArchivo).toBe("Catálogo 2026.pdf");
   });
+
+  it("T-181: «¿qué venden?» también trae el PDF, con o sin el interruptor de saludo", () => {
+    expect(mensajeCatalogo(config(false), "573001", "Que venden ?", false)?.documento?.url).toBe(URL_PDF);
+    expect(mensajeCatalogo(config(false), "573001", "quiero la R0018", false)).toBeNull();
+  });
 });
