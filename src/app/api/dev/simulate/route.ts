@@ -24,6 +24,7 @@ import {
 import { createLLMProvider } from "@/core/ai/factory";
 import { consultarTopeIa } from "@/core/ia/tope";
 import { handleIncoming } from "@/core/handle";
+import { DEMO_PUBLICA } from "@/app/landing-config";
 import type { Channel, IncomingMessage } from "@/core/types";
 
 export const runtime = "nodejs";
@@ -57,8 +58,9 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  // En producción solo se permite chatear con negocios de demostración.
-  if (process.env.NODE_ENV === "production" && !resolved.esDemo) {
+  // En producción solo se permite chatear con negocios de demostración, y
+  // solo si la demo pública está encendida (T-192: cada mensaje gasta IA paga).
+  if (process.env.NODE_ENV === "production" && (!DEMO_PUBLICA || !resolved.esDemo)) {
     return new Response("Not found", { status: 404 });
   }
   const business = resolved.config;

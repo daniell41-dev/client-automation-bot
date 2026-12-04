@@ -41,7 +41,8 @@ export const ETIQUETAS_WHATSAPP: Record<OrigenWhatsApp, string> = {
 };
 
 /** Sin número válido el botón no puede quedar muerto: la demo es lo siguiente mejor. */
-const SIN_NUMERO = "/demo";
+// T-192: antes llevaba a /demo; con la demo apagada, al inicio de la página.
+const SIN_NUMERO = "/";
 
 /** Número colombiano en formato internacional, sin "+": 57 + 10 dígitos. */
 const NUMERO_COLOMBIA = /^57\d{10}$/;

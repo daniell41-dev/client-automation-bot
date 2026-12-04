@@ -4,6 +4,8 @@
  */
 
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { DEMO_PUBLICA } from "@/app/landing-config";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { Logo } from "@/components/logo";
 import { DemoChat } from "./demo-chat";
@@ -16,6 +18,8 @@ const tt = textos.demo.paginaChat;
 export const dynamic = "force-dynamic";
 
 export default async function DemoChatPage() {
+  // T-192: demo pública apagada (la IA se paga por consulta).
+  if (!DEMO_PUBLICA) notFound();
   const supabase = createAnonClient();
   let slug = "estetica-bella"; // fallback: registry estático en desarrollo
 

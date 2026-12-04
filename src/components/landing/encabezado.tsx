@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { textos } from "@/textos";
+import { DEMO_PUBLICA } from "@/app/landing-config";
 
 /** T-131+: textos de esta pantalla en `src/textos/es.json` (landing.encabezado). */
 const tt = textos.landing.encabezado;
@@ -13,10 +14,13 @@ export function Encabezado() {
         <Logo variant="dark" />
       </Link>
       <nav className="flex items-center gap-1 text-sm sm:gap-2">
-        <Link
-          href="/demo"
-          className="inline-flex min-h-12 items-center rounded-[10px] border border-white/20 px-3 font-semibold text-white transition-colors hover:bg-white/10 sm:px-4"
-        >{tt.verLaDemo}</Link>
+        {/* T-192: sin demo pública, el encabezado solo deja "Entrar". */}
+        {DEMO_PUBLICA && (
+          <Link
+            href="/demo"
+            className="inline-flex min-h-12 items-center rounded-[10px] border border-white/20 px-3 font-semibold text-white transition-colors hover:bg-white/10 sm:px-4"
+          >{tt.verLaDemo}</Link>
+        )}
         <Link href="/login" className="inline-flex min-h-12 items-center px-2 font-medium text-white/60 transition-colors hover:text-white sm:px-3">{tt.entrar}</Link>
       </nav>
     </header>
