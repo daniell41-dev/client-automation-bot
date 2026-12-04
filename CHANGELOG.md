@@ -6,6 +6,8 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.25.9] — 2026-12-04
+
 ### Cambios
 - **La demo pública queda apagada (T-192).** Ahora que la IA se paga por consulta, cualquier visitante de la portada podía chatear con el asistente de prueba y cada mensaje costaba. Se quitaron los botones "Ver la demo" y "Pruebe la demo", `/demo` y `/demo/chat` responden "no encontrado", la API del simulador vuelve a estar cerrada en producción y la demo sale del mapa del sitio. Los botones de WhatsApp de ventas siguen igual; sin número configurado se quedan en la portada en vez de llevar a la demo. Para volver a abrirla basta con poner `DEMO_PUBLICA = true` en `src/app/landing-config.ts`.
 
