@@ -4,6 +4,8 @@
  */
 
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { DEMO_PUBLICA } from "@/app/landing-config";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { parseBusinessConfig } from "@/core/config-schema";
 import { Logo } from "@/components/logo";
@@ -19,6 +21,8 @@ const tt = textos.demo.inicio;
 export const dynamic = "force-dynamic";
 
 export default async function DemoPage() {
+  // T-192: demo pública apagada (la IA se paga por consulta).
+  if (!DEMO_PUBLICA) notFound();
   const supabase = createAnonClient();
 
   const [{ data: rubros }, { data: negocios }] = supabase

@@ -33,7 +33,7 @@ describe("enlaceWhatsApp (T-80)", () => {
   it("T-83: el botón del comprobante pregunta por la revisión de comprobantes", () => {
     const url = new URL(enlaceWhatsApp("comprobante", NUMERO));
     expect(url.searchParams.get("text")).toBe("Hola, quiero saber cómo Aurela revisa los comprobantes.");
-    expect(enlaceWhatsApp("comprobante", undefined)).toBe("/demo");
+    expect(enlaceWhatsApp("comprobante", undefined)).toBe("/");
   });
 
   it("codifica el mensaje: tildes y signos no rompen el enlace", () => {
@@ -44,11 +44,13 @@ describe("enlaceWhatsApp (T-80)", () => {
     expect(enlaceWhatsApp("hero", "+57 300 123-4567")).toContain(`wa.me/${NUMERO}?`);
   });
 
-  it("sin número, o con uno que no es colombiano, lleva a la demo", () => {
-    expect(enlaceWhatsApp("hero", undefined)).toBe("/demo");
-    expect(enlaceWhatsApp("hero", "")).toBe("/demo");
-    expect(enlaceWhatsApp("cierre", "3001234567")).toBe("/demo"); // falta el 57
-    expect(enlaceWhatsApp("cierre", "5730012345")).toBe("/demo"); // incompleto
+  // T-192: la demo pública se apagó (la IA se paga por consulta); sin número
+  // el botón se queda en la portada en vez de llevar a una página que ya no existe.
+  it("sin número, o con uno que no es colombiano, se queda en la portada", () => {
+    expect(enlaceWhatsApp("hero", undefined)).toBe("/");
+    expect(enlaceWhatsApp("hero", "")).toBe("/");
+    expect(enlaceWhatsApp("cierre", "3001234567")).toBe("/"); // falta el 57
+    expect(enlaceWhatsApp("cierre", "5730012345")).toBe("/"); // incompleto
   });
 });
 
