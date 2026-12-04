@@ -42,7 +42,6 @@ describe("landing (T-80)", () => {
       "Su WhatsApp toma pedidos aunque usted esté en la cocina.",
       "revisa el comprobante de pago y usted aprueba con un botón. Se lo dejamos funcionando nosotros.",
       "Escríbanos por WhatsApp",
-      "Pruebe la demo",
       "Instalación gratis",
       "14 días de prueba",
       "Sin permanencia",
@@ -61,6 +60,12 @@ describe("landing (T-80)", () => {
     ]) {
       expect(texto, frase).toContain(frase);
     }
+  });
+
+  // T-192: con la IA de pago, la demo abierta al público gastaba en cada visita.
+  it("T-192: la portada no ofrece la demo", () => {
+    expect(texto).not.toMatch(/Pruebe la demo|Ver la demo/);
+    expect(html).not.toContain('href="/demo"');
   });
 
   it("no promete lo que no podemos respaldar", () => {
@@ -82,10 +87,10 @@ describe("landing (T-80)", () => {
     expect(html).not.toContain('id="testimonios"');
   });
 
-  it("sin NEXT_PUBLIC_WHATSAPP_VENTAS, cada botón de WhatsApp lleva a la demo", () => {
+  it("sin NEXT_PUBLIC_WHATSAPP_VENTAS, cada botón de WhatsApp se queda en la portada (T-192)", () => {
     const botones = [...html.matchAll(/<a[^>]*data-origen="([^"]+)"[^>]*>/g)];
     expect(botones.map((b) => b[1]).sort()).toEqual(["barra-movil", "cierre", "comprobante", "hero", "precios"]);
-    for (const [etiqueta] of botones) expect(etiqueta).toContain('href="/demo"');
+    for (const [etiqueta] of botones) expect(etiqueta).toContain('href="/"');
   });
 
   it("cada botón de WhatsApp dice algo distinto (solo la barra del celular es genérica)", () => {

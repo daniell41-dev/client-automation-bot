@@ -11,6 +11,7 @@
  */
 
 import Link from "next/link";
+import { DEMO_PUBLICA } from "@/app/landing-config";
 import { Check } from "lucide-react";
 import { BotonWhatsApp } from "@/components/landing/boton-whatsapp";
 import { TelefonoAnimado } from "@/components/landing/telefono-animado";
@@ -46,10 +47,13 @@ export function Hero() {
           <p className="mt-5 max-w-xl text-base leading-relaxed text-white/75 sm:text-[17px]">{SUBTITULO_HERO}</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <BotonWhatsApp origen="hero" />
-            <Link
-              href="/demo"
-              className="inline-flex min-h-12 items-center justify-center rounded-[10px] border border-white/25 px-6 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-white/10"
-            >{tt.pruebeLaDemo}</Link>
+            {/* T-192: sin demo pública, el único llamado es hablar por WhatsApp. */}
+            {DEMO_PUBLICA && (
+              <Link
+                href="/demo"
+                className="inline-flex min-h-12 items-center justify-center rounded-[10px] border border-white/25 px-6 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-white/10"
+              >{tt.pruebeLaDemo}</Link>
+            )}
           </div>
           <ul className="mt-6 flex flex-wrap gap-2">
             {CONDICIONES.map((c) => (

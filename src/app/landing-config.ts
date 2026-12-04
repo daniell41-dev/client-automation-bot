@@ -7,7 +7,15 @@
  * secretos de GitHub (docs/19-vps.md, paso 5).
  */
 
-/** Número de ventas, formato 57XXXXXXXXXX. Sin él, los botones de WhatsApp llevan a /demo. */
+/**
+ * T-192: la demo pública (/demo y su chat) usa la IA, que ahora se paga por
+ * consulta: cualquiera podía gastar el crédito escribiéndole. Apagada, la
+ * landing no la enlaza, las páginas dan 404 y la API de simulación no
+ * responde en producción. Para volver a mostrarla, poner `true`.
+ */
+export const DEMO_PUBLICA = false;
+
+/** Número de ventas, formato 57XXXXXXXXXX. Sin él, los botones de WhatsApp llevan al inicio de la página. */
 export const WHATSAPP_VENTAS = process.env.NEXT_PUBLIC_WHATSAPP_VENTAS;
 
 /** Usuario de Instagram (con o sin @) o URL completa. Sin él, el pie no lo muestra. */
