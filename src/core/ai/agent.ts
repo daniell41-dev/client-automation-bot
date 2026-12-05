@@ -48,8 +48,7 @@ import { prometeCierre } from "@/core/ai/promete-cierre";
 import { quitarTratamientoAdivinado } from "@/core/ai/trato";
 import { buscarProductos, recortarDescripcion, UMBRAL_CATALOGO_GRANDE } from "@/core/catalogo/buscar";
 import { foldAccents } from "@/core/engine/text-normalize";
-import { preguntaQueVenden } from "@/core/engine/catalogo-pdf";
-import { categoriasNombradas, lineaCategorias, listaDeProductos, MAX_EN_LISTA, resumenDelCatalogo } from "@/core/catalogo/lista";
+import { listaDeProductos, MAX_EN_LISTA } from "@/core/catalogo/lista";
 import {
   detallesDe,
   leerDetalles,
@@ -832,77 +831,24 @@ export async function runAgentTurn(
     }
   }
 
-  // T-152: si el texto que sale es el de la IA (ningún reemplazo de arriba),
-  // las opciones que ofreció van como lista armada por el código. Si el
-  // cliente pidió algo que no hay ("chaquetas"), en vez de una lista de
-  // productos que no pidió van las categorías, salvo que la IA ya las haya
-  // nombrado.
-  // T-186: en la prueba, con el jean y la entrega ya anotados, la IA contestó
-  // "¡Muy bien! Ya casi terminamos su pedido" y no preguntó nada: faltaba el
-  // nombre y la conversación quedó colgada. Si el pedido está a medias y la
-  // respuesta no le pregunta nada al cliente, se le suma la pregunta de lo
-  // que falta (la arma el motor con los datos reales).
-  if (
-    respuestaFinal === aiResult.respuesta &&
-    esPedido &&
-    // Ya venía pidiendo (carrito de antes de este turno): está cerrando el
-    // pedido. Si el producto entró recién, el cliente está preguntando por él.
-    (existing?.items?.length ?? 0) > 0 &&
-    (lead.items?.length ?? 0) > 0 &&
-    !listoParaConfirmar &&
-    lead.stage !== "datos_completos" &&
-    lead.stage !== "esperando_aprobacion" &&
-    !respuestaFinal.includes("?")
-  ) {
-    respuestaFinal = `${respuestaFinal}\n\n${preguntaQueFaltaPedido(lead, config)}`;
-  }
-
+  // T-196: lo que dice la IA es lo que le llega al cliente. Antes, reglas de
+  // palabras clave reemplazaban o completaban su texto: "¿qué tallas tiene?"
+  // contaba como "¿qué venden?" y salía el resumen del catálogo, y al final se
+  // pegaban categorías o la pregunta de lo que faltaba. En la demo con el
+  // mayorista eso fue la mitad de las fallas (ver
+  // docs/23-plan-rediseno-asistente.md). Lo único que el código agrega es la
+  // lista de los productos que la IA DECIDIÓ mostrar (`mostrar_productos`),
+  // porque esa lista lleva precios y tienen que ser los del catálogo.
   if (respuestaFinal === aiResult.respuesta) {
-    const parcial = input.catalogoParcial;
-    const disponiblesTodos = availableServices(config.services);
-    // T-181: "¿qué venden?" con un catálogo grande: el resumen por categorías
-    // reemplaza lo que haya dicho la IA (en la prueba, un saludo repetido y 5
-    // skinny al azar). Va primero: "venden" no es un producto y no debe caer en "sin resultados".
-    if (preguntaQueVenden(message.text) && disponiblesTodos.length > MAX_EN_LISTA) {
-      respuestaFinal = resumenDelCatalogo(disponiblesTodos, config);
-    } else if (
-      parcial?.sinResultados &&
-      !acciones.some((a) => a.tipo !== "fuera_de_contexto" && a.tipo !== "mostrar_productos") &&
-      // T-185: con productos en el carrito el cliente está cerrando su pedido
-      // ("Valero" como respuesta al nombre no es buscar algo que no hay).
-      !(lead.items?.length)
-    ) {
-      // T-184: solo si la IA no entendió el mensaje como parte del pedido. En
-      // la prueba, "Perdón, me equivoqué, quiero 3 de la talla 10" no encontró
-      // productos por "perdón" y "equivoqué", y debajo de una respuesta
-      // correcta salió "Lo que manejamos: Jeans>Skinny, …", que no venía al caso.
-      const linea = lineaCategorias(parcial.categorias);
-      if (linea && categoriasNombradas(respuestaFinal, parcial.categorias) < 2) {
-        respuestaFinal = `${respuestaFinal}\n\n${linea}`;
-      }
-    } else {
-      const disponibles = availableServices(config.services);
-      const ids = [
-        ...new Set(acciones.flatMap((a) => (a.tipo === "mostrar_productos" ? a.servicioIds : []))),
-      ];
-      const ofrecidos = ids
-        .map((id) => disponibles.find((s) => s.id === id))
-        .filter((s): s is Service => Boolean(s))
-        .slice(0, MAX_EN_LISTA);
-      // Con uno solo no hace falta lista: la IA ya lo nombró en su texto.
-      if (ofrecidos.length >= 2) {
-        respuestaFinal = `${respuestaFinal}\n\n${listaDeProductos(ofrecidos, config)}`;
-      } else if (
-        // T-174: "¿qué venden?" con un catálogo chico se contesta con TODO.
-        // En una demo la IA nombró solo Netflix y el cliente tuvo que
-        // preguntar "¿no tienen más cosas?" para enterarse de Disney.
-        preguntaQueVenden(message.text) &&
-        disponibles.length >= 2 &&
-        disponibles.length <= MAX_EN_LISTA &&
-        !disponibles.every((s) => nombraProducto(respuestaFinal, s.name))
-      ) {
-        respuestaFinal = `${INTRO_CATALOGO}\n\n${listaDeProductos(disponibles, config)}\n\n${CIERRE_CATALOGO}`;
-      }
+    const disponibles = availableServices(config.services);
+    const ids = [...new Set(acciones.flatMap((a) => (a.tipo === "mostrar_productos" ? a.servicioIds : [])))];
+    const ofrecidos = ids
+      .map((id) => disponibles.find((s) => s.id === id))
+      .filter((s): s is Service => Boolean(s))
+      .slice(0, MAX_EN_LISTA);
+    // Con uno solo no hace falta lista: la IA ya lo nombró en su texto.
+    if (ofrecidos.length >= 2) {
+      respuestaFinal = `${respuestaFinal}\n\n${listaDeProductos(ofrecidos, config)}`;
     }
   }
 
@@ -955,9 +901,6 @@ export async function runAgentTurn(
   return { lead, messages };
 }
 
-const INTRO_CATALOGO = "¡Con gusto! Esto es lo que tenemos:";
-const CIERRE_CATALOGO = "¿Cuál le gustaría?";
-
 /** T-185: el último mensaje del asistente le pedía el nombre al cliente. */
 const PIDE_NOMBRE = /\b(su nombre|tu nombre|a nombre de quien|como (le|te|lo|la) llamo|con quien tengo el gusto)\b/;
 
@@ -974,13 +917,4 @@ export function nombreComoRespuesta(texto: string): string | undefined {
   if (!/^[\p{L}][\p{L}'’-]*(\s+[\p{L}][\p{L}'’-]*){0,3}$/u.test(t)) return undefined;
   if (NO_ES_NOMBRE.test(t) || isGreeting(t) || isMenuRequest(t) || isResetRequest(t)) return undefined;
   return t;
-}
-
-// T-181: vive en `engine/catalogo-pdf.ts` (también decide cuándo va el PDF); se re-exporta por los tests de T-174.
-export { preguntaQueVenden };
-
-/** ¿La respuesta nombra el producto? Por la primera palabra de su nombre ("Disney" de "Disney+"). */
-function nombraProducto(respuesta: string, nombre: string): boolean {
-  const clave = foldAccents(nombre).toLowerCase().match(/[a-z0-9]+/)?.[0];
-  return clave ? foldAccents(respuesta).toLowerCase().includes(clave) : true;
 }

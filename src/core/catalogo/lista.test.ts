@@ -5,7 +5,7 @@
  * un vistazo y el precio lo pone el código, no la IA.
  */
 import { describe, expect, it } from "vitest";
-import { categoriasNombradas, lineaCategorias, listaDeProductos, nombreCorto } from "@/core/catalogo/lista";
+import { listaDeProductos, nombreCorto } from "@/core/catalogo/lista";
 import type { BusinessConfig, Service } from "@/core/types";
 
 const jean = (ref: string, nombre: string, precio = 129900): Service => ({
@@ -67,25 +67,6 @@ describe("listaDeProductos", () => {
   it("sin referencia, solo nombre y precio", () => {
     const sinRef = { ...catalogo[4], referencia: undefined };
     expect(sinNbsp(listaDeProductos([sinRef], config))).toBe("1. Overol 3 pinzas clasico azul indigo · $ 143.000");
-  });
-});
-
-describe("lineaCategorias", () => {
-  it("nombra las categorías en una frase, hasta 8", () => {
-    expect(lineaCategorias([{ nombre: "Skinny" }, { nombre: "Short" }, { nombre: "Bota" }])).toBe(
-      "Lo que manejamos: Skinny, Short y Bota.",
-    );
-    const muchas = Array.from({ length: 12 }, (_, i) => ({ nombre: `C${i}` }));
-    expect(lineaCategorias(muchas)).toBe("Lo que manejamos: C0, C1, C2, C3, C4, C5, C6 y C7.");
-    expect(lineaCategorias([])).toBe("");
-    // T-184: "Jeans>Skinny" de Tienda Nube u otra tienda se agrupa; "#N/A" no sale.
-    expect(lineaCategorias([{ nombre: "Jeans>Skinny" }, { nombre: "Jeans>Recto" }, { nombre: "Shorts>Short" }, { nombre: "#N/A" }])).toBe(
-      "Lo que manejamos: Jeans (skinny y recto) y Shorts (short).",
-    );
-  });
-
-  it("cuenta las que la IA ya nombró, sin importar tildes ni mayúsculas", () => {
-    expect(categoriasNombradas("Tenemos skinny y SHORT", [{ nombre: "Skinny" }, { nombre: "Short" }, { nombre: "Bota" }])).toBe(2);
   });
 });
 

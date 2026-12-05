@@ -23,17 +23,6 @@ export function pideCatalogo(texto: string): boolean {
   return /\bcatalogos?\b/.test(foldAccents(texto));
 }
 
-const PREGUNTA_CATALOGO =
-  /\b(que|cuales)\b.{0,25}\b(vend\w*|tien\w*|ofrec\w*|hay|manej\w*|productos?|servicios?)\b|\bmas cosas\b|\botros? (productos?|servicios?)\b|\bcatalogo\b|\bmenu\b/;
-
-/** T-174: "¿qué venden?", "¿no tienen más cosas?", "pásame el catálogo". */
-export function preguntaQueVenden(texto: string): boolean {
-  const t = foldAccents(texto).toLowerCase();
-  // "¿cuánto cuesta…?" o pedir un producto no es preguntar por el catálogo.
-  if (/\b(cuanto|precio|quiero|dame)\b/.test(t)) return false;
-  return PREGUNTA_CATALOGO.test(t);
-}
-
 /**
  * El nombre que ve el cliente siempre termina en ".pdf": sin la extensión,
  * algunos teléfonos no saben con qué abrir el archivo.
@@ -63,9 +52,10 @@ export function mensajeCatalogo(
   const catalogo = config.catalogoPdf;
   if (!catalogo) return null;
   if (yaEnviado && !pideCatalogo(texto)) return null;
-  // T-181: "¿qué venden?" es pedir el catálogo con otras palabras: el PDF es
-  // la mejor respuesta, sobre todo con cientos de productos.
-  const toca = (saludo && catalogo.enviarAlSaludar) || pideCatalogo(texto) || preguntaQueVenden(texto);
+  // T-196: ya no sale por "¿qué venden?" (esa regla tomaba "¿qué tallas
+  // tiene?" como pedir el catálogo y mandaba 24 MB otra vez): solo al saludar
+  // o cuando el cliente nombra el catálogo.
+  const toca = (saludo && catalogo.enviarAlSaludar) || pideCatalogo(texto);
   if (!toca) return null;
   return {
     to: para,
