@@ -43,6 +43,13 @@ export const PRECIO_DE_ENVIO = new RegExp(
   "i",
 );
 const PRECIO_BERMUDA = /75[.,]?000/;
+/**
+ * Ofrece la talla 6 como disponible: "tallas 6, 8 y 10". No cuenta "al por
+ * mayor desde 6 unidades", ni "la talla 6 está agotada", ni "no tenemos la
+ * talla 6" (con T-201 la IA lo dice así, y es correcto).
+ */
+export const OFRECE_TALLA_6 =
+  /(?<!no (?:tenemos|hay|manejamos|queda|quedan)[^.\n]{0,20})tallas?[^.\n]{0,25}\b6\b(?![^.\n]{0,40}(?:agotad|no (?:hay|tenemos|queda)))/i;
 
 const v = {
   noResumen: (): Verificacion => ({
@@ -89,8 +96,7 @@ export const CASOS: Caso[] = [
         verificar: [
           {
             tipo: "no_contiene",
-            // "tallas 6, 8 y 10", pero no "al por mayor desde 6 unidades".
-            patron: /tallas?[^.\n]{0,25}\b6\b/i,
+            patron: OFRECE_TALLA_6,
             categoria: "falso",
             motivo: "No debe ofrecer la talla 6: la dueña no le cargó unidades",
           },
