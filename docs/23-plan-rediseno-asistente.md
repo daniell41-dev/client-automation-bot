@@ -143,6 +143,24 @@ cancela o se cambia de rumbo, con los resultados escritos.
 Una falla de las tres primeras filas bloquea la publicación. Cada falla nueva que aparezca en
 una prueba real se agrega al examen como caso.
 
+### Cómo correr el examen (T-193)
+
+```bash
+pnpm examen                          # todos los casos, una vez
+pnpm examen --caso demo-2-tela-sin-dato
+pnpm examen --repeticiones 3         # la IA no responde igual cada vez
+pnpm examen --salida informe.md
+```
+
+- Necesita la clave de IA de producción (`GEMINI_API_KEY`, `GEMINI_MODEL`) en `.env.local` o en
+  el entorno. **Gasta crédito**: avisar a los socios antes de cada corrida.
+- Corre contra una tienda de jeans inventada (`scripts/examen/negocio.ts`) por el mismo motor
+  que usa WhatsApp; no toca la base de datos.
+- Los casos están en `scripts/examen/casos.ts`; las reglas que deciden si un turno aprueba, en
+  `scripts/examen/lib.ts` (probadas sin IA en `lib.test.ts` y `correr.test.ts`).
+- El informe queda en `data/examen/` (fuera del repo): resultado arriba, después cada
+  conversación completa con sus fallas. Sale con código 1 si algo bloquea.
+
 ## 7. Costos (a confirmar con T-194)
 
 La demo completa costó 1.238 pesos de crédito de Gemini. Hoy no se registra cuánto gasta cada
