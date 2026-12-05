@@ -729,9 +729,13 @@ describe("runAgentTurn — flujo de pedido en modo agente (T-21)", () => {
   it("T-48: si la IA quiere cerrar un pedido al que le falta algo, el bot pregunta lo que falta (no promete nada)", async () => {
     const llm = fakeAgentLLM({
       respuesta: "¡Ya le pasamos tu pedido a la dueña!",
-      acciones: [{ tipo: "elegir_servicio", servicioId: "harina" }, { tipo: "guardar_nombre", nombre: "Laura" }, { tipo: "confirmar" }],
+      acciones: [
+        { tipo: "guardar_cantidad", servicioId: "harina", cantidad: 1 },
+        { tipo: "guardar_nombre", nombre: "Laura" },
+        { tipo: "confirmar" },
+      ],
     });
-    // T-51: la harina entra al carrito con cantidad 1; lo que falta es la modalidad.
+    // La harina está en el carrito; lo que falta es la modalidad.
     const conModalidad: BusinessConfig = {
       ...tienda,
       pedidos: { enabled: true, pregunta: "¿Domicilio o recoger?", opciones: ["Domicilio", "Recoger en el local"] },
@@ -979,28 +983,28 @@ describe("runAgentTurn — cantidad por defecto y cuentas inventadas (T-51)", ()
     },
   };
 
-  it("elegir un plato sin cantidad lo pone en el carrito con la del mensaje (o 1)", async () => {
-    const una = await runAgentTurn(
+  it("T-197: elegir un plato (hablar de él) no lo pone en el carrito; pedirlo con guardar_cantidad sí", async () => {
+    const solo = await runAgentTurn(
       null,
-      msg("Dame una bandeja paisa por favor"),
+      msg("La bandeja paisa la tienen?"),
       restaurante,
-      fakeAgentLLM({ respuesta: "¡Excelente elección!", acciones: [{ tipo: "elegir_servicio", servicioId: "bandeja" }] }),
+      fakeAgentLLM({ respuesta: "¡Sí! Vale $28.000. ¿Se la agrego?", acciones: [{ tipo: "elegir_servicio", servicioId: "bandeja" }] }),
       persona,
       [],
       now,
     );
-    expect(una!.lead.items).toEqual([{ serviceId: "bandeja", cantidad: 1 }]);
+    expect(solo!.lead.items ?? []).toEqual([]);
 
-    const dos = await runAgentTurn(
+    const pedida = await runAgentTurn(
       null,
       msg("quiero dos bandejas"),
       restaurante,
-      fakeAgentLLM({ respuesta: "¡Dale!", acciones: [{ tipo: "elegir_servicio", servicioId: "bandeja" }] }),
+      fakeAgentLLM({ respuesta: "¡Dale!", acciones: [{ tipo: "guardar_cantidad", servicioId: "bandeja", cantidad: 2 }] }),
       persona,
       [],
       now,
     );
-    expect(dos!.lead.items).toEqual([{ serviceId: "bandeja", cantidad: 2 }]);
+    expect(pedida!.lead.items).toEqual([{ serviceId: "bandeja", cantidad: 2 }]);
   });
 
   it("si la IA escribe un número de cuenta que no está configurado, su respuesta no sale", async () => {
@@ -1058,7 +1062,7 @@ describe("runAgentTurn — costo de domicilio (T-52)", () => {
       fakeAgentLLM({
         respuesta: "¡Anotado!",
         acciones: [
-          { tipo: "elegir_servicio", servicioId: "bandeja" },
+          { tipo: "guardar_cantidad", servicioId: "bandeja", cantidad: 1 },
           { tipo: "guardar_nombre", nombre: "Valero" },
           { tipo: "guardar_direccion", direccion: "Av 7 # 5-68" },
         ],
@@ -1121,17 +1125,19 @@ describe("runAgentTurn — producto nombrado sin acciones (T-54)", () => {
     services: [{ id: "bandeja", name: "Bandeja paisa", description: "x", price: 28000, keywords: ["bandeja", "paisa"] }],
   };
 
-  it("si la IA no anota el plato que el cliente pidió, lo anota el sistema", async () => {
+  it("T-197: nombrar un plato sin que la IA declare nada no lo anota (antes lo anotaba el sistema)", async () => {
+    // En la demo, "Basado en esta referencia R0002 qué tela tiene" (sin "?")
+    // metió la R0002 al pedido. El carrito solo cambia con lo que declara la IA.
     const r = await runAgentTurn(
       null,
-      msg("Dame una bandeja paisa"),
+      msg("la bandeja paisa trae aguacate"),
       restaurante,
-      fakeAgentLLM({ respuesta: "¡Anotamos una bandeja paisa por $28.000!", acciones: [] }),
+      fakeAgentLLM({ respuesta: "Sí, trae aguacate.", acciones: [] }),
       persona,
       [],
       now,
     );
-    expect(r!.lead.items).toEqual([{ serviceId: "bandeja", cantidad: 1 }]);
+    expect(r!.lead.items ?? []).toEqual([]);
   });
 
   it("una pregunta sobre el plato no lo agrega", async () => {
@@ -1160,7 +1166,7 @@ describe("runAgentTurn — la cantidad se fija, no se suma (T-55)", () => {
       null,
       msg("Dame una bandeja"),
       restaurante,
-      fakeAgentLLM({ respuesta: "¿Cuántas?", acciones: [] }),
+      fakeAgentLLM({ respuesta: "¡Listo!", acciones: [{ tipo: "guardar_cantidad", servicioId: "bandeja", cantidad: 1 }] }),
       persona,
       [],
       now,
@@ -1216,7 +1222,10 @@ describe("runAgentTurn — empezar de nuevo y quitar productos (T-57)", () => {
       conBandeja,
       msg("no, solo pedí la prueba"),
       restaurante,
-      fakeAgentLLM({ respuesta: "Listo", acciones: [{ tipo: "reiniciar" }, { tipo: "elegir_servicio", servicioId: "prueba" }] }),
+      fakeAgentLLM({
+        respuesta: "Listo",
+        acciones: [{ tipo: "reiniciar" }, { tipo: "guardar_cantidad", servicioId: "prueba", cantidad: 1 }],
+      }),
       persona,
       [],
       now,

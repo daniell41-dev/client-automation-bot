@@ -59,7 +59,6 @@ import {
 import { modoDelItem } from "@/core/engine/modo-item";
 import { preciosMayorDe } from "@/core/engine/precios-mayor";
 import {
-  agregarAlCarrito,
   anotarCambio,
   elegirVariante,
   esAgregado,
@@ -294,29 +293,6 @@ export function cantidadPegadaAlProducto(texto: string, nombreProducto: string):
   const raiz = palabra.replace(/(es|s)$/, "");
   const m = sinTildes(texto).match(new RegExp(`(\\d{1,3}|[a-z]+)\\s+(?:de\\s+)?${raiz}`));
   return m ? parseCantidad(m[1]) : undefined;
-}
-
-/**
- * T-54: el producto que se vende y que el cliente nombró por su nombre o una
- * palabra clave. A diferencia de `matchService`, no acepta un número suelto
- * como selección del menú: acá no hay un menú numerado pendiente.
- */
-function productoNombrado(texto: string, config: BusinessConfig) {
-  const sinTildes = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const t = sinTildes(texto);
-  return availableServices(config.services).find(
-    (s) =>
-      modoDelItem(s, config.catalogo) === "pedido" &&
-      (t.includes(sinTildes(s.name)) ||
-        (s.keywords ?? []).some((k) => k.length >= 4 && t.includes(sinTildes(k))) ||
-        // T-104: "mándeme la 102" / "ref 102". La referencia va como palabra
-        // completa: "102" no debe calzar dentro de "1020" ni de un teléfono.
-        (!!s.referencia && new RegExp(`(^|[^\\w])${escaparRegex(sinTildes(s.referencia))}([^\\w]|$)`).test(t))),
-  );
-}
-
-function escaparRegex(texto: string): string {
-  return texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /**
@@ -601,41 +577,17 @@ export async function runAgentTurn(
     if (nombre && PIDE_NOMBRE.test(foldAccents(ultimaDelAsistente).toLowerCase())) lead.name = nombre;
   }
 
-  // T-51: "dame una bandeja paisa" llegaba como `elegir_servicio` sin
-  // `guardar_cantidad`, el carrito quedaba vacío y el pedido nunca se podía
-  // cerrar. Un producto que se vende y que el cliente eligió entra al carrito
-  // con la cantidad que dijo, o 1: el resumen se la muestra antes de confirmar.
-  for (const accion of acciones) {
-    if (accion.tipo !== "elegir_servicio") continue;
-    const servicio = availableServices(config.services).find((s) => s.id === accion.servicioId);
-    if (!servicio || modoDelItem(servicio, config.catalogo) !== "pedido") continue;
-    const yaEnCarrito = lead.items?.some((i) => i.serviceId === servicio.id);
-    const conCantidad = acciones.some((a) => a.tipo === "guardar_cantidad" && a.servicioId === servicio.id);
-    if (!yaEnCarrito && !conCantidad) {
-      lead.items = agregarAlCarrito(lead.items, servicio.id, cantidadPegadaAlProducto(message.text, servicio.name) ?? 1);
-      if (lead.state === "nuevo") lead.state = "interesado";
-    }
-  }
-
-  // T-54: el cliente nombró un producto que se vende ("dame una bandeja
-  // paisa") y la IA no declaró nada del carrito: se anota igual. Sin esto el
-  // carrito quedaba vacío y el pedido nunca se podía cerrar. Una pregunta
-  // ("¿la bandeja trae aguacate?") no cuenta como pedido.
-  const tocoElCarrito = acciones.some(
-    (a) => a.tipo === "elegir_servicio" || a.tipo === "guardar_cantidad" || a.tipo === "quitar_producto",
-  );
-  if (!tocoElCarrito && !message.text.includes("?")) {
-    const nombrado = productoNombrado(message.text, config);
-    if (nombrado && !lead.items?.some((i) => i.serviceId === nombrado.id)) {
-      lead.items = agregarAlCarrito(lead.items, nombrado.id, cantidadPegadaAlProducto(message.text, nombrado.name) ?? 1);
-      lead.serviceId ??= nombrado.id;
-      if (lead.state === "nuevo") lead.state = "interesado";
-    }
-  }
+  // T-197: el carrito cambia SOLO con lo que la IA declara (guardar_cantidad,
+  // quitar_producto). Antes había dos redes (T-51 y T-54) que metían al
+  // carrito cualquier producto elegido o nombrado: en la demo, "Basado en esta
+  // referencia R0002 qué tipo de tela tiene" (sin "?") y "¿La R0002 la
+  // tienen?" terminaron con la R0002 en el pedido sin que la pidieran. Si la
+  // IA no anota un pedido de verdad, el cliente lo ve en el resumen y lo
+  // corrige; un producto que no pidió, en cambio, le llega a la dueña.
 
   // T-105: los cambios a un producto ("sin arroz") se anotan al final, con
   // el carrito ya armado: en "un bistec sin salsa" la IA puede mandar la nota
-  // antes que la cantidad, o el producto entra recién por la red de T-54.
+  // antes que la cantidad.
   // La nota no toca el precio (el total lo sigue calculando el sistema) y
   // pasa por el mismo filtro que el texto de la IA (T-98): un "sin costo" o
   // un "$1.000" no llegan al resumen ni al aviso de la dueña.
