@@ -1114,6 +1114,21 @@ export async function handleIncoming(
     return { messages, modo: "guiado", motivoFallback };
   }
 
+  // T-209: si el negocio usa el agente y este turno falló (la IA tardó o no
+  // devolvió un turno válido), el borrador del motor sale TAL CUAL. En el
+  // examen, la reformulación con IA de ese borrador leyó la pregunta del
+  // cliente en el historial ("¿la tela es estrés o rígido?") y agregó "la tela
+  // es stretch", un dato que no existe. Un mensaje más seco pero cierto es
+  // mejor que uno amable con un dato inventado. El modo guiado elegido a
+  // propósito sigue reformulando como siempre.
+  if (motivoFallback) {
+    const sesion = session ?? (await getOrCreateSession(sessionRepo, message, reiniciarHilo));
+    sesion.history.push({ role: "user", text: message.text, timestamp: message.timestamp });
+    for (const m of messages) sesion.history.push({ role: "assistant", text: m.text, timestamp: now.toISOString() });
+    await sessionRepo.save(sesion);
+    return { messages, modo: "guiado", motivoFallback };
+  }
+
   const sessionParaEnhance = session ?? (await getOrCreateSession(sessionRepo, message, reiniciarHilo));
 
   sessionParaEnhance.history.push({

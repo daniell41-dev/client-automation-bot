@@ -940,7 +940,7 @@ describe("handleIncoming — modo agente", () => {
     expect(motivoFallback).toBeUndefined();
   });
 
-  it("si el agente falla (runAgent lanza), cae al motor determinista y SÍ reformula con enhance()", async () => {
+  it("T-209: si el agente falla (runAgent lanza), cae al motor determinista y su borrador sale SIN reformular", async () => {
     const repo = new InMemoryRepo();
     const sessionRepo = new SessionMemoryRepository();
     const { llm, counts } = fakeAgentLLM(async () => {
@@ -956,9 +956,14 @@ describe("handleIncoming — modo agente", () => {
       sessionRepo,
     );
 
-    expect(counts.enhanceCalls).toBeGreaterThan(0);
+    // La reformulación podía agregar datos que no existen (en el examen, "la tela es stretch").
+    expect(counts.enhanceCalls).toBe(0);
     expect(replies.length).toBeGreaterThan(0);
     expect(repo.leads[0].serviceId).toBe("limpieza-facial"); // el motor determinista sí lo reconoció
+    // El historial se guarda igual, para que el próximo turno tenga el contexto.
+    const m = msg("x");
+    const sesion = await sessionRepo.getOrCreate(configConPersona.slug, m.from, m.channel);
+    expect(sesion.history.length).toBeGreaterThan(0);
     expect(modo).toBe("guiado");
     expect(motivoFallback).toContain("no devolvió un turno válido");
   });

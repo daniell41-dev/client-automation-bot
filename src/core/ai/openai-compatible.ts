@@ -220,7 +220,11 @@ export class OpenAICompatibleProvider implements ILLMProvider {
     this.model = opts.model;
     this.fetchImpl = opts.fetchImpl ?? fetch;
     this.timeoutMs = opts.timeoutMs ?? 8000;
-    this.agentTimeoutMs = opts.agentTimeoutMs ?? 8000;
+    // T-209: 8 s alcanzaba con los modelos de antes; gemini-3.6-flash razona
+    // antes de responder y en el examen pasó de 8 s, el turno cayó al motor de
+    // respaldo y el cliente recibió una respuesta peor. Una respuesta buena a
+    // los 15 s es mejor que una mala a los 8 s en un chat de WhatsApp.
+    this.agentTimeoutMs = opts.agentTimeoutMs ?? 20000;
     // Una nota de voz larga tarda más en subir y transcribirse que un turno
     // de texto: no se le aplica el corte corto del agente.
     this.transcripcionTimeoutMs = Math.max(this.agentTimeoutMs, 20000);
