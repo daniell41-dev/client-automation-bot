@@ -878,16 +878,6 @@ export function respuestaOpcionAgotada(servicio: Service, opcion: string, nombre
   return `La ${detalle} ${opcion} del ${nombreProducto} está agotada. Tenemos: ${lista}. ¿Cuál le sirve?`;
 }
 
-/** T-201: "La talla 6 del Jean de prueba está agotada. Tenemos: 8 y 10. ¿Cuál le sirve?" */
-export function respuestaOpcionAgotada(servicio: Service, opcion: string, nombreProducto: string): string {
-  const detalle = detallesDe(servicio)[0]?.nombre.toLowerCase() ?? "opción";
-  const agotadas = opcionesAgotadas(servicio);
-  const hay = (detallesDe(servicio)[0]?.opciones ?? []).filter((o) => !agotadas.includes(o));
-  if (hay.length === 0) return `El ${nombreProducto} está agotado en todas las ${detalle}s por ahora.`;
-  const lista = hay.length === 1 ? hay[0] : `${hay.slice(0, -1).join(", ")} y ${hay.at(-1)}`;
-  return `La ${detalle} ${opcion} del ${nombreProducto} está agotada. Tenemos: ${lista}. ¿Cuál le sirve?`;
-}
-
 /** T-185: el último mensaje del asistente le pedía el nombre al cliente. */
 const PIDE_NOMBRE = /\b(su nombre|tu nombre|a nombre de quien|como (le|te|lo|la) llamo|con quien tengo el gusto)\b/;
 
