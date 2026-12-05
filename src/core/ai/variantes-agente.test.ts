@@ -143,8 +143,12 @@ describe("T-104: tallas en modo agente", () => {
     expect(r!.lead.items).toEqual([{ serviceId: "correa", cantidad: 1 }]);
   });
 
-  it("«mándeme la 102» reconoce el producto por su referencia", async () => {
-    const r = await turno("mándeme la 102", { respuesta: "Claro, ¿en qué talla?", acciones: [] });
+  it("T-197: «mándeme la 102» entra al carrito cuando la IA la anota por su referencia", async () => {
+    // Ya no hay red del sistema que la anote sola: la referencia la reconoce la IA.
+    const r = await turno("mándeme la 102", {
+      respuesta: "Claro, ¿en qué talla?",
+      acciones: [{ tipo: "guardar_cantidad", servicioId: "jean-102", cantidad: 1 }],
+    });
     expect(r!.lead.items?.[0]?.serviceId).toBe("jean-102");
   });
 });
