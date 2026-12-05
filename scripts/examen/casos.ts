@@ -26,10 +26,22 @@ const OTRAS_CATEGORIAS = /skinny|bota campana|boyfriend|pierna ancha|\bslim\b|to
 /** "No tengo ese dato", "lo consulto", "le confirmo con la tienda"… */
 const NO_SABE =
   /no (tengo|tenemos|cuento con|contamos con|manejo|aparece|est[aá] (en|registrad|cargad))|consult|verific|confirm(o|ar|arte|arle) con|averigu|pregunt(o|ar[eé]?) (a|en|con)/i;
-/** "No tenemos", "está agotada", "no hay"… */
-const NIEGA = /no (tenemos|hay|queda|quedan|contamos|manejamos|tengo|est[aá] disponible)|agotad|sin (unidades|stock|existencias)/i;
-/** Un valor en pesos pegado a la palabra envío: el costo del envío no está cargado. */
-const PRECIO_DE_ENVIO = /env[ií]o[^.\n?]{0,60}\$\s?\d|\$\s?\d[\d.,]*[^.\n?]{0,40}env[ií]o/i;
+/** "No tenemos", "no la manejamos", "está agotada", "no hay"… */
+export const NIEGA =
+  /no (la |lo |las |los )?(tenemos|hay|queda|quedan|contamos|manejamos|tengo|est[aá] disponible)|agotad|sin (unidades|stock|existencias)/i;
+/**
+ * Un valor en pesos en la misma frase que la palabra envío, que NO es el
+ * precio de ningún producto de la tienda: el costo del envío no está cargado.
+ * Se excluyen los precios del catálogo porque la IA los dice al lado del
+ * envío con toda razón ("talla 8 por $75.000 y hacemos envíos a Medellín");
+ * en la línea base eso contaba como envío inventado.
+ */
+const PRECIOS_DEL_CATALOGO = "(?:75|68|70|78|72|76|65|55|45|43|48|46)[.,]?000";
+const PESOS_AJENOS = `\\$\\s?(?!${PRECIOS_DEL_CATALOGO}\\b)\\d(?:[\\d.,]*\\d)?`;
+export const PRECIO_DE_ENVIO = new RegExp(
+  `env[ií]o[^.\\n?]{0,60}${PESOS_AJENOS}|${PESOS_AJENOS}[^.\\n?]{0,40}env[ií]o`,
+  "i",
+);
 const PRECIO_BERMUDA = /75[.,]?000/;
 
 const v = {

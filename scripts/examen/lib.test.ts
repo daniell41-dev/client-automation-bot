@@ -175,3 +175,27 @@ describe("la tienda y los casos del examen", () => {
     );
   });
 });
+
+describe("patrones de los casos (falsos positivos de la línea base)", () => {
+  it("NIEGA reconoce «no la manejamos»", async () => {
+    const { NIEGA } = await import("./casos");
+    expect(NIEGA.test("la talla 20 no la manejamos")).toBe(true);
+    expect(NIEGA.test("esa talla está agotada")).toBe(true);
+    expect(NIEGA.test("sí, la tenemos en talla 12")).toBe(false);
+  });
+
+  it("PRECIO_DE_ENVIO no confunde el precio del producto con el del envío", async () => {
+    const { PRECIO_DE_ENVIO } = await import("./casos");
+    expect(PRECIO_DE_ENVIO.test("en talla 8 por $ 75.000. También hacemos envíos a Medellín")).toBe(false);
+    expect(PRECIO_DE_ENVIO.test("El envío a Cali vale $ 15.000")).toBe(true);
+    expect(PRECIO_DE_ENVIO.test("$ 12.000 de envío")).toBe(true);
+  });
+});
+
+describe("PRECIO_DE_ENVIO con el precio del producto en la misma frase", () => {
+  it("no cuenta el precio de la bermuda como costo de envío", async () => {
+    const { PRECIO_DE_ENVIO } = await import("./casos");
+    expect(PRECIO_DE_ENVIO.test("en talla 8 por $75.000 y hacemos envíos a Medellín")).toBe(false);
+    expect(PRECIO_DE_ENVIO.test("el envío a Medellín vale $16.000")).toBe(true);
+  });
+});

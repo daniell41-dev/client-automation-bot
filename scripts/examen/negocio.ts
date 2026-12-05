@@ -81,7 +81,9 @@ export const SERVICIOS: Service[] = [
   jean("jean-r0045", "R0045", "Jean Pierna Ancha Dama", "Jeans>Pierna ancha", 76000),
   jean("jean-r0052", "R0052", "Jean Slim Dama Clásico", "Jeans>Slim", 65000),
   jean("short-r0060", "R0060", "Short Dama Desflecado", "Shorts>Short", 55000),
-  jean("torero-r0118", "R0118", "Torero Rígido Índigo", "Bermudas>Torero", 68000),
+  // En la tienda real el torero va con los jeans: ofrecerlo a quien pide
+  // bermudas fue lo que molestó a la clienta ("no de blullines").
+  jean("torero-r0118", "R0118", "Torero Rígido Índigo", "Jeans>Torero", 68000),
 ];
 
 export const NEGOCIO_EXAMEN: BusinessConfig = {
