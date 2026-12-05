@@ -161,6 +161,35 @@ pnpm examen --salida informe.md
 - El informe queda en `data/examen/` (fuera del repo): resultado arriba, después cada
   conversación completa con sus fallas. Sale con código 1 si algo bloquea.
 
+### Línea base (T-195, 5 de diciembre de 2026)
+
+Primera corrida contra `gemini-3.6-flash`, sobre la versión v1.25.9, sin tocar el asistente.
+**No aprueba: 12 de 20 conversaciones sin fallas y 13 fallas bloqueantes.** Tres fallas de esa
+corrida eran errores del examen ("no la manejamos" no contaba como negar; el precio de la
+bermuda junto a "envíos" contaba como envío inventado; el torero estaba como bermuda) y se
+corrigieron en este mismo PR; los números de abajo ya los descuentan.
+
+| Falla | Veces | Conversaciones | La arregla |
+| --- | --- | --- | --- |
+| Ofrece y anota la talla 6 sin unidades cargadas | 3 | demo-1 | T-201 (vacío = 0) |
+| Inventa la tela de un producto sin descripción ("es de tela rígida") | 1 | demo-2 | T-199, T-200 |
+| Responde con el resumen del catálogo a una pregunta de tallas o tela | 4 | demo-3, demo-4 (2), demo-4b | T-196 |
+| Agrega al carrito un producto por el que solo preguntaron | 4 | demo-3, demo-3b, demo-4b, sint-pregunta-sin-signo | T-197 |
+| No contesta si hacen domicilios | 1 | real-detal-bermudas | T-200 |
+
+- 12 de las 13 fallas vienen de lo que el plan ya identificó como código encima de la IA
+  (reglas de palabras clave, agregado automático al carrito, "vacío = sin límite"). Solo una es
+  la IA inventando.
+- Aprobaron: agotados (talla 14 y 16), talla inexistente, envío a una ciudad sin inventar el
+  valor, cliente molesto, mayorista pidiendo descuento, datos de entrega en un solo mensaje y
+  "¿qué venden?".
+- En una repetición, la IA devolvió una respuesta inválida y contestó el motor de respaldo
+  (un saludo genérico a una pregunta de precio y domicilios). Correr con `--repeticiones 3`
+  antes de cada versión para medir qué tan seguido pasa.
+- Para correrlo desde una sesión en la nube, Node tiene que usar el proxy del entorno:
+  `NODE_USE_ENV_PROXY=1 GEMINI_API_KEY=dummy pnpm examen` con la clave guardada como
+  *network secret* de `generativelanguage.googleapis.com` (el proxy pone la clave real).
+
 ## 7. Costos (a confirmar con T-194)
 
 La demo completa costó 1.238 pesos de crédito de Gemini. Hoy no se registra cuánto gasta cada
