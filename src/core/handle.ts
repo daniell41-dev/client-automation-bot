@@ -47,6 +47,7 @@ import {
 import { cuentaDelPago, describirCuenta } from "@/core/engine/cuenta-del-pago";
 import { decidirAccionWompi, type EstadoWompi } from "@/core/engine/pago-wompi";
 import { runAgentTurn } from "@/core/ai/agent";
+import { textoConsultaDuena } from "@/core/engine/consulta-tienda";
 import { pideNoContactar } from "@/core/engine/seguimientos";
 import { reformulacionSegura } from "@/core/ai/filtro-respuesta";
 import { isResetRequest } from "@/core/engine/intake";
@@ -842,6 +843,19 @@ export async function handleIncoming(
 
   if (!result) {
     result = respond(existing, message, config, now);
+  }
+
+  // T-199: lo que el asistente no supo responder le llega a la dueña. Sin
+  // número de Notificaciones solo queda en el registro: el cliente igual
+  // recibió "lo consulto con la tienda", y la dueña lo ve en Conversaciones.
+  for (const pregunta of result.consultasTienda ?? []) {
+    console.log(`[Consulta] ${config.slug}: el asistente no supo responder "${pregunta.slice(0, 80)}"`);
+    if (!notifier || !config.notifyPhoneNumber) continue;
+    try {
+      await notifier.send({ to: config.notifyPhoneNumber, text: textoConsultaDuena(config, result.lead, pregunta) });
+    } catch (err) {
+      console.error("[Consulta] no se pudo avisar a la dueña:", err);
+    }
   }
 
   // Red de seguridad del motor determinista (solo si NO se usó el agente:

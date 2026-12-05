@@ -90,3 +90,25 @@ describe("T-196: sin reglas de palabras clave sobre la respuesta", () => {
     expect(await texto("que venden", respuesta)).toBe(respuesta);
   });
 });
+
+describe("T-199: consultar con la tienda", () => {
+  it("la pregunta que la IA no sabe responder sale en el resultado, y su texto llega tal cual", async () => {
+    const respuesta = "No tengo ese dato a la mano; ya se lo consulto con la tienda.";
+    const r = await runAgentTurn(
+      null,
+      msg("la tela del jean es rigida o strech?"),
+      config,
+      ia({ respuesta, acciones: [{ tipo: "consultar_tienda", pregunta: "¿la tela del jean es rígida o strech?" }] }),
+      persona,
+      [],
+      now,
+    );
+    expect(r!.messages[0].text).toBe(respuesta);
+    expect(r!.consultasTienda).toEqual(["¿la tela del jean es rígida o strech?"]);
+  });
+
+  it("sin consulta, el resultado no la trae", async () => {
+    const r = await runAgentTurn(null, msg("hola"), config, ia({ respuesta: "¡Hola!", acciones: [] }), persona, [], now);
+    expect(r!.consultasTienda).toBeUndefined();
+  });
+});

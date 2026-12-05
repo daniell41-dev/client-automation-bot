@@ -69,6 +69,12 @@ const agentActionSchema = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("mostrar_productos"), servicioIds: z.array(z.string().min(1)).min(1) }),
   /** Ya hay nombre + servicio + fecha (+ modalidad si aplica), o nombre + carrito con algo: confirmar la cita/pedido. */
   z.object({ tipo: z.literal("confirmar") }),
+  /**
+   * T-199: el cliente preguntó un dato que no está en el catálogo ni en la
+   * información del negocio. La IA le dice que lo consulta (no lo adivina) y
+   * el sistema le avisa a la dueña con la pregunta.
+   */
+  z.object({ tipo: z.literal("consultar_tienda"), pregunta: z.string().min(1) }),
   /** El mensaje no tiene nada que ver con el negocio (charla ajena al contexto de venta). */
   z.object({ tipo: z.literal("fuera_de_contexto") }),
   /**

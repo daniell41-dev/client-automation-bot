@@ -47,6 +47,11 @@ import { formatoPrecio } from "@/core/moneda";
 export interface RespondResult {
   /** Lead creado o actualizado tras procesar el mensaje. */
   lead: Lead;
+  /**
+   * T-199: preguntas que la IA no supo responder ("consultar_tienda").
+   * `handleIncoming` se las avisa a la dueña; solo las llena el agente.
+   */
+  consultasTienda?: string[];
   /** Mensajes a enviar al cliente, en orden. */
   messages: OutgoingMessage[];
   /**
