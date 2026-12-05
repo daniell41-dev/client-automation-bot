@@ -538,7 +538,9 @@ describe("T-179: las tallas agotadas se le dicen a la IA", () => {
 
   it("marca las tallas en 0 para que no las ofrezca ni las anote", () => {
     const prompt = buildAgentSystemPrompt({ ...baseInput, services: [{ ...jean, agotadas: ["6", "10"] }] });
-    expect(prompt).toContain("[AGOTADAS: 6, 10 — no las ofrezcas ni las anotes");
+    // T-200: la marca va en la línea; la instrucción, una vez en la leyenda.
+    expect(prompt).toContain("[AGOTADAS: 6, 10]");
+    expect(prompt).toContain("no las ofrezcas ni las anotes");
   });
 
   it("sin tallas agotadas no agrega nada", () => {
@@ -557,5 +559,36 @@ describe("T-183: estilo de la dueña y ver productos de una categoría", () => {
     const prompt = buildAgentSystemPrompt(baseInput);
     expect(prompt).toContain('"quiero ver los rectos"');
     expect(prompt).toContain("No le preguntes talla ni cantidad antes de que elija un producto");
+  });
+});
+
+describe("T-200: instrucciones más cortas", () => {
+  const jean = (id: string) => ({
+    id,
+    name: `Jean ${id}`,
+    description: "",
+    price: 75000,
+    modo: "pedido" as const,
+    detalles: [{ nombre: "Talla", opciones: ["6", "8"] }],
+    preciosMayor: [{ desde: 6, precio: 45000 }],
+  });
+
+  it("la explicación de cada etiqueta va una sola vez, no en cada producto", () => {
+    const prompt = buildAgentSystemPrompt({ ...baseInput, services: [jean("a"), jean("b"), jean("c")] });
+    expect(prompt.match(/pregunta cuál quiere y manda "variante"/g)).toHaveLength(1);
+    expect(prompt.match(/se cuentan TODAS las unidades del pedido/g)).toHaveLength(1);
+    expect(prompt.match(/\[TIENE OPCIONES\]/g)!.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("un producto sin descripción no deja «: .» en su línea", () => {
+    const prompt = buildAgentSystemPrompt({ ...baseInput, services: [jean("a")] });
+    expect(prompt).not.toContain(": .");
+    expect(prompt).toContain("Jean a. Precio:");
+  });
+
+  it("pide responder todo lo preguntado y cerrar pidiendo lo que falta del pedido", () => {
+    const prompt = buildAgentSystemPrompt(baseInput);
+    expect(prompt).toContain("Responde TODO lo que el cliente preguntó");
+    expect(prompt).toContain("termina tu respuesta pidiendo UNO de los que faltan");
   });
 });

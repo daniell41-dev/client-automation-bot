@@ -169,7 +169,9 @@ describe("precios por cantidad (T-142)", () => {
       timezone: "America/Bogota",
     } as unknown as AgentTurnInput;
     const prompt = `${buildAgentSystemPrompt(input)}\n${buildAgentUserMessage(input)}`;
-    expect(prompt).toMatch(/Al mayor: desde 6 und\. .*30\.000, desde 12 und\. .*27\.000 \[SOLO si el cliente pregunta/);
+    // T-200: el precio va en la línea; "solo si lo pregunta" va una vez en la leyenda.
+    expect(prompt).toMatch(/Al mayor: desde 6 und\. .*30\.000, desde 12 und\. .*27\.000\./);
+    expect(prompt).toContain("Al mayor = precio solo si el cliente pregunta por precio al mayor o por cantidad");
     expect(prompt).toMatch(/Total: .*180\.000/);
   });
 

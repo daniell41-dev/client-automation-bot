@@ -27,8 +27,11 @@ function buildCatalogBlock(input: AgentTurnInput): string {
       // T-21: cada ítem le dice a la IA cuál de los dos caminos le toca — sin
       // esto tendría que adivinar si pedir fecha o cantidad, y un negocio con
       // los dos tipos (taller) necesita la señal por ítem, no por negocio.
-      const camino =
-        s.modo === "pedido" ? " [SE VENDE: pide cantidad, nunca fecha]" : " [SE AGENDA: pide fecha]";
+      // T-200: la etiqueta va corta en cada línea; qué significa se explica
+      // UNA vez en la leyenda (\`LEYENDA_CATALOGO\`). Antes cada producto repetía
+      // la instrucción completa: con 136 jeans eran miles de palabras iguales
+      // que la IA tenía que leer (y pagar) en cada mensaje.
+      const camino = s.modo === "pedido" ? " [SE VENDE]" : " [SE AGENDA]";
       // T-104: la referencia permite reconocer "mándeme la 102"; las opciones
       // son las ÚNICAS que la IA puede anotar (el motor descarta otras).
       const ref = s.referencia ? ` Referencia: ${s.referencia}.` : "";
@@ -37,19 +40,17 @@ function buildCatalogBlock(input: AgentTurnInput): string {
       const detalles = s.detalles?.length ? s.detalles : s.variantes ? [s.variantes] : [];
       const opciones =
         detalles.length > 1
-          ? ` ${detallesParaPrompt(detalles)} [TIENE VARIOS DETALLES: pregunta cada uno y manda "variante" con UNA opción de CADA detalle juntas (por ejemplo "${detalles.map((d) => d.opciones[0]).join(" ")}"), una acción por cada combinación]`
+          ? ` ${detallesParaPrompt(detalles)} [TIENE VARIOS DETALLES, ej. variante "${detalles.map((d) => d.opciones[0]).join(" ")}"]`
           : detalles.length === 1
-            ? ` ${detallesParaPrompt(detalles)} [TIENE OPCIONES: pregunta cuál y manda "variante" en guardar_cantidad, una acción por cada opción]`
+            ? ` ${detallesParaPrompt(detalles)} [TIENE OPCIONES]`
             : "";
       // T-179: las tallas en 0 según el catálogo. Es una guía para no
       // ofrecerlas: lo que manda es el descuento al confirmar, que mira las
       // unidades reales y frena el pedido si una talla ya no alcanza.
-      const agotadas = s.agotadas?.length
-        ? ` [AGOTADAS: ${s.agotadas.join(", ")} — no las ofrezcas ni las anotes; si el cliente pide una, dile que está agotada y ofrécele las otras]`
-        : "";
+      const agotadas = s.agotadas?.length ? ` [AGOTADAS: ${s.agotadas.join(", ")}]` : "";
       // T-142: el mayor va marcado como reservado: el negocio solo lo da a quien lo pregunta.
       const mayor = s.preciosMayor?.length
-        ? ` Al mayor: ${s.preciosMayor.map((e) => `desde ${e.desde} und. ${formatPrice(input, e.precio)}`).join(", ")} [SOLO si el cliente pregunta por precio al mayor o por cantidad; se cuentan TODAS las unidades del pedido, de cualquier referencia, y el sistema lo aplica solo al total].`
+        ? ` Al mayor: ${s.preciosMayor.map((e) => `desde ${e.desde} und. ${formatPrice(input, e.precio)}`).join(", ")}.`
         : "";
       // T-163: los precios en otras monedas los puso la dueña; la IA los dice
       // tal cual y NUNCA calcula una conversión.
@@ -58,11 +59,42 @@ function buildCatalogBlock(input: AgentTurnInput): string {
           // bolívares, la IA lo tomaba por dólares y decía "no recibimos pesos".
           ` También: ${s.otrosPrecios
             .map((o) => `${formatoPrecioEntre(o.precio, o.moneda, input.currency, input.locale)} (${nombreMoneda(o.moneda)})`)
-            .join(" · ")} [precios puestos por el negocio, cada uno en la moneda que dice; acepta pagos en todas; nunca conviertas entre monedas].`
+            .join(" · ")}.`
         : "";
-      return `- id="${s.id}" | ${s.name}${categoria}: ${s.description}. Precio: ${formatPrice(input, s.price)}.${otros}${mayor}${duracion}${ref}${opciones}${agotadas}${camino}`;
+      // T-200: sin descripción no se escribe ": ." (la IA lo leía como un dato vacío).
+      const descripcion = s.description.trim() ? `: ${s.description.trim().replace(/\.+$/, "")}.` : ".";
+      return `- id="${s.id}" | ${s.name}${categoria}${descripcion} Precio: ${formatPrice(input, s.price)}.${otros}${mayor}${duracion}${ref}${opciones}${agotadas}${camino}`;
     })
     .join("\n");
+}
+
+/**
+ * T-200: qué significan las etiquetas del catálogo, una sola vez. Solo se
+ * nombran las que aparecen en este catálogo, para no gastar palabras en las
+ * que no aplican (un restaurante no necesita saber de tallas agotadas).
+ */
+function buildLeyendaCatalogo(input: AgentTurnInput): string {
+  const lineas = input.services;
+  const hay = (f: (s: AgentTurnInput["services"][number]) => unknown) => lineas.some(f);
+  const leyenda = [
+    "[SE VENDE] = se pide con cantidad, nunca con fecha. [SE AGENDA] = se pide con fecha.",
+    hay((s) => (s.detalles?.length ?? 0) === 1 || (!s.detalles?.length && s.variantes))
+      ? '[TIENE OPCIONES] = pregunta cuál quiere y manda "variante" en guardar_cantidad, una acción por cada opción.'
+      : "",
+    hay((s) => (s.detalles?.length ?? 0) > 1)
+      ? '[TIENE VARIOS DETALLES] = pregunta cada detalle y manda "variante" con UNA opción de cada uno juntas, una acción por cada combinación.'
+      : "",
+    hay((s) => s.agotadas?.length)
+      ? "[AGOTADAS: …] = esas opciones no hay: no las ofrezcas ni las anotes; si el cliente pide una, dile que está agotada y ofrécele las otras."
+      : "",
+    hay((s) => s.preciosMayor?.length)
+      ? "Al mayor = precio solo si el cliente pregunta por precio al mayor o por cantidad; se cuentan TODAS las unidades del pedido, de cualquier referencia, y el sistema lo aplica solo al total."
+      : "",
+    hay((s) => s.otrosPrecios?.length)
+      ? "También = precios puestos por el negocio, cada uno en la moneda que dice; acepta pagos en todas; nunca conviertas entre monedas."
+      : "",
+  ].filter(Boolean);
+  return `Cómo leer el catálogo: ${leyenda.join(" ")}`;
 }
 
 /**
@@ -277,9 +309,14 @@ ${REGLAS_SEGURIDAD}
 
 Sé breve: máximo 2 o 3 frases, con tono de mensaje de WhatsApp real, no de folleto. Sin markdown ni listas largas, salvo que el cliente pida el menú completo.
 
+Responde TODO lo que el cliente preguntó en su mensaje (si pregunta precio y si hacen domicilios, contesta las dos cosas) y nada que no haya preguntado: no le ofrezcas otra categoría si pidió una concreta.
+
+Si el cliente está armando un pedido y falta algún dato para cerrarlo (mira "Datos que ya tienes"), termina tu respuesta pidiendo UNO de los que faltan.
+
 Cuando el cliente quiere VER productos de un estilo, categoría, color o tipo ("quiero ver los rectos", "qué tienen en bota campana", "muéstreme los shorts"), muéstraselos con la acción "mostrar_productos" (hasta 8 de los que tienes a la vista que coincidan) y una frase corta de introducción. No le preguntes talla ni cantidad antes de que elija un producto: primero ve las opciones con su referencia y precio, después elige.
 
 ${buildCatalogHeader(input)}
+${buildLeyendaCatalogo(input)}
 ${buildCatalogBlock(input)}${buildHorariosBlock(input)}${buildPedidosBlock(input)}${buildKnowledgeBlock(input)}${buildReglasBlock(input)}${buildCatalogoPdfBlock(input)}
 
 Datos que ya tienes de este cliente: ${buildDatosConocidos(input)}.${buildConfirmadoBlock(input)}${buildEsperandoAprobacionBlock(input)}${buildOffTopicNote(input)}
