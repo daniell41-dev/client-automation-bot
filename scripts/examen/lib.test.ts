@@ -199,3 +199,13 @@ describe("PRECIO_DE_ENVIO con el precio del producto en la misma frase", () => {
     expect(PRECIO_DE_ENVIO.test("el envío a Medellín vale $16.000")).toBe(true);
   });
 });
+
+describe("OFRECE_TALLA_6", () => {
+  it("cuenta la talla 6 ofrecida, no la talla 6 negada", async () => {
+    const { OFRECE_TALLA_6 } = await import("./casos");
+    expect(OFRECE_TALLA_6.test("Viene en tallas 6, 8 y 10.")).toBe(true);
+    expect(OFRECE_TALLA_6.test("Tenga en cuenta que la talla 6 está agotada, pero nos quedan la 8 y la 10")).toBe(false);
+    expect(OFRECE_TALLA_6.test("No tenemos la talla 6.")).toBe(false);
+    expect(OFRECE_TALLA_6.test("Al por mayor desde 6 unidades")).toBe(false);
+  });
+});

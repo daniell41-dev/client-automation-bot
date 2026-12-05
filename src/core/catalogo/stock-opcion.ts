@@ -17,8 +17,11 @@
  *   combinación; eso es otra tarea. Con varios detalles se ignora el mapa.
  * - **El total es la suma.** Con unidades por talla, `stock` deja de ser algo
  *   que la dueña escribe: se calcula, para que nunca se contradigan.
- * - **Una talla que no está en el mapa no tiene límite propio** (igual que un
- *   producto sin fila en 0010): el total del producto la sigue limitando.
+ * - **T-201: una talla vacía cuenta como 0.** Antes "vacío" quería decir "sin
+ *   límite propio" y en la demo el asistente ofreció y anotó una talla 6 que la
+ *   dueña había dejado en blanco porque no había. Una dueña lee una casilla
+ *   vacía como "no hay": en cuanto un producto tiene unidades por talla, cada
+ *   talla sin número vale 0. Para no controlar por talla se borran todas.
  */
 
 import type { CartItem, Service } from "@/core/types";
@@ -42,18 +45,20 @@ export function esClaveDeOpcion(clave: string): boolean {
 /**
  * Las unidades por opción que valen para este producto: solo con un detalle y
  * solo de opciones que existen (si la dueña quitó la talla 16 del producto,
- * sus unidades no deben seguir contando). `undefined` si no aplica.
+ * sus unidades no deben seguir contando). Una opción sin número vale 0 (T-201).
+ * `undefined` si no aplica: sin mapa, o con un mapa sin ninguna opción real.
  */
 export function stockPorOpcionDe(service: Service): Record<string, number> | undefined {
   const detalles = detallesDe(service);
   if (!service.stockPorOpcion || detalles.length !== 1) return undefined;
   const opciones = detalles[0].opciones;
-  const valido: Record<string, number> = {};
+  const escritas: Record<string, number> = {};
   for (const [opcion, unidades] of Object.entries(service.stockPorOpcion)) {
     const real = opciones.find((o) => doblar(o) === doblar(opcion));
-    if (real !== undefined) valido[real] = (valido[real] ?? 0) + unidades;
+    if (real !== undefined) escritas[real] = (escritas[real] ?? 0) + unidades;
   }
-  return Object.keys(valido).length ? valido : undefined;
+  if (Object.keys(escritas).length === 0) return undefined;
+  return Object.fromEntries(opciones.map((o) => [o, escritas[o] ?? 0]));
 }
 
 /**

@@ -441,6 +441,7 @@ export async function runAgentTurn(
   let sawOffTopic = false;
   // T-104: producto al que la IA le quiso anotar una opción que no existe.
   let varianteRechazada: { servicio: Service; texto: string } | undefined;
+  let opcionAgotada: { servicio: Service; opcion: string } | undefined;
   for (const accion of acciones) {
     switch (accion.tipo) {
       case "elegir_servicio": {
@@ -517,6 +518,13 @@ export async function runAgentTurn(
             variante = elegirVariante(servicio, accion.variante);
             if (variante === undefined) {
               varianteRechazada = { servicio, texto: accion.variante };
+              break;
+            }
+            // T-201: una talla agotada según el Catálogo (0 o vacía) no se
+            // anota aunque la IA la declare. No se espera al inventario: una
+            // talla que la dueña dejó vacía puede no tener todavía su fila ahí.
+            if (opcionesAgotadas(servicio).includes(variante)) {
+              opcionAgotada = { servicio, opcion: variante };
               break;
             }
             // T-109: una opción que el cliente no dijo (la IA la arrastró de
@@ -743,6 +751,10 @@ export async function runAgentTurn(
           ? "Los datos para pagar le llegan apenas confirme su pedido 🙌"
           : RESPUESTA_SEGURA;
     if (mostrarResumen) opciones = PEDIDO_CONFIRM_OPTIONS;
+  } else if (opcionAgotada) {
+    // T-201: la IA anotó una talla agotada; su texto seguramente dice que
+    // quedó anotada. Se reemplaza por el dato real y las que sí hay.
+    respuestaFinal = respuestaOpcionAgotada(opcionAgotada.servicio, opcionAgotada.opcion, nombreItem(opcionAgotada.servicio));
   } else if (varianteRechazada) {
     // T-104: la IA anotó una talla que no existe; su texto seguramente la da
     // por buena. Se reemplaza por las opciones reales.
@@ -851,6 +863,16 @@ export async function runAgentTurn(
     },
   ];
   return { lead, messages };
+}
+
+/** T-201: "La talla 6 del Jean de prueba está agotada. Tenemos: 8 y 10. ¿Cuál le sirve?" */
+export function respuestaOpcionAgotada(servicio: Service, opcion: string, nombreProducto: string): string {
+  const detalle = detallesDe(servicio)[0]?.nombre.toLowerCase() ?? "opción";
+  const agotadas = opcionesAgotadas(servicio);
+  const hay = (detallesDe(servicio)[0]?.opciones ?? []).filter((o) => !agotadas.includes(o));
+  if (hay.length === 0) return `El ${nombreProducto} está agotado en todas las ${detalle}s por ahora.`;
+  const lista = hay.length === 1 ? hay[0] : `${hay.slice(0, -1).join(", ")} y ${hay.at(-1)}`;
+  return `La ${detalle} ${opcion} del ${nombreProducto} está agotada. Tenemos: ${lista}. ¿Cuál le sirve?`;
 }
 
 /** T-185: el último mensaje del asistente le pedía el nombre al cliente. */
