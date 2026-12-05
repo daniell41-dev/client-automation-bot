@@ -75,6 +75,12 @@ const agentActionSchema = z.discriminatedUnion("tipo", [
    * el sistema le avisa a la dueña con la pregunta.
    */
   z.object({ tipo: z.literal("consultar_tienda"), pregunta: z.string().min(1) }),
+  /**
+   * T-202: lo que el asistente no debe resolver solo (un descuento, una
+   * queja, una negociación): la conversación pasa a la dueña y el asistente
+   * se pausa con ese cliente, igual que cuando pide hablar con una persona (T-155).
+   */
+  z.object({ tipo: z.literal("pasar_a_persona"), motivo: z.string().min(1) }),
   /** El mensaje no tiene nada que ver con el negocio (charla ajena al contexto de venta). */
   z.object({ tipo: z.literal("fuera_de_contexto") }),
   /**

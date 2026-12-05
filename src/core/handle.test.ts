@@ -865,6 +865,42 @@ describe("handleIncoming — modo agente", () => {
     return { llm, counts };
   }
 
+  it("T-202: «pasar_a_persona» avisa a la dueña con el motivo y pausa el asistente con ese cliente", async () => {
+    const repo = new InMemoryRepo();
+    const sessionRepo = new SessionMemoryRepository();
+    const enviados: { to: string; text: string }[] = [];
+    const notifier = { async send(m: { to: string; text: string }) { enviados.push(m); } };
+    const conAviso: BusinessConfig = { ...configConPersona, notifyPhoneNumber: "573009998877" };
+    const { llm } = fakeAgentLLM(async () => ({
+      respuesta: "Ya le paso su mensaje al equipo de la tienda; en breve le escriben.",
+      acciones: [{ tipo: "pasar_a_persona", motivo: "pide descuento por 30 unidades" }],
+    }));
+    const ahora = new Date("2026-12-07T20:00:00.000Z");
+
+    const { messages } = await handleIncoming(msg("si llevo 30 me haces descuento?"), conAviso, repo, ahora, llm, sessionRepo, undefined, notifier);
+
+    expect(messages[0].text).toContain("equipo de la tienda");
+    expect(enviados).toHaveLength(1);
+    expect(enviados[0].to).toBe("573009998877");
+    expect(enviados[0].text).toContain("pide descuento por 30 unidades");
+    expect(repo.leads[0].atencionHumanaDesde).toBe(ahora.toISOString());
+
+    // El siguiente mensaje del cliente ya no lo contesta el asistente.
+    const siguiente = await handleIncoming(msg("hola?"), conAviso, repo, new Date(ahora.getTime() + 60_000), llm, sessionRepo, undefined, notifier);
+    expect(siguiente.messages).toEqual([]);
+  });
+
+  it("T-202: sin número de Notificaciones no se pausa (nadie se enteraría)", async () => {
+    const repo = new InMemoryRepo();
+    const sessionRepo = new SessionMemoryRepository();
+    const { llm } = fakeAgentLLM(async () => ({
+      respuesta: "Ya le paso su mensaje al equipo.",
+      acciones: [{ tipo: "pasar_a_persona", motivo: "queja" }],
+    }));
+    await handleIncoming(msg("quiero poner una queja"), { ...configConPersona, notifyPhoneNumber: undefined }, repo, new Date(), llm, sessionRepo);
+    expect(repo.leads[0].atencionHumanaDesde).toBeUndefined();
+  });
+
   it("con persona + sessionRepo + IA, usa el agente y NO reformula con enhance()", async () => {
     const repo = new InMemoryRepo();
     const sessionRepo = new SessionMemoryRepository();

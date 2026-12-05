@@ -845,6 +845,22 @@ export async function handleIncoming(
     result = respond(existing, message, config, now);
   }
 
+  // T-202: la IA pasó la conversación a la dueña (descuento, queja, algo que
+  // no puede resolver). Mismo camino que T-155: se pausa el asistente con
+  // este cliente y se le avisa a la dueña. Sin número de Notificaciones no se
+  // pausa: dejaría al cliente esperando a alguien que nunca se entera.
+  if (result.pasarAPersona !== undefined && notifier && config.notifyPhoneNumber) {
+    result.lead.atencionHumanaDesde = now.toISOString();
+    try {
+      await notifier.send({
+        to: config.notifyPhoneNumber,
+        text: textoAvisoDuena(config, result.lead, `${message.text} (motivo: ${result.pasarAPersona})`),
+      });
+    } catch (err) {
+      console.error("[Atención] no se pudo avisar a la dueña del paso a persona:", err);
+    }
+  }
+
   // T-199: lo que el asistente no supo responder le llega a la dueña. Sin
   // número de Notificaciones solo queda en el registro: el cliente igual
   // recibió "lo consulto con la tienda", y la dueña lo ve en Conversaciones.

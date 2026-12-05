@@ -52,6 +52,8 @@ export interface RespondResult {
    * `handleIncoming` se las avisa a la dueña; solo las llena el agente.
    */
   consultasTienda?: string[];
+  /** T-202: la IA pasó la conversación a la dueña; el motivo va en el aviso. */
+  pasarAPersona?: string;
   /** Mensajes a enviar al cliente, en orden. */
   messages: OutgoingMessage[];
   /**
