@@ -32,6 +32,7 @@ import { CASOS } from "./examen/casos";
 import { correrCaso } from "./examen/correr";
 import { hayBloqueantes, informe, revisarCasos } from "./examen/lib";
 import type { ResultadoCaso } from "./examen/lib";
+import type { AiUsageEntry, AiUsageRepository } from "@/core/storage/usage-repository";
 import { NEGOCIO_EXAMEN } from "./examen/negocio";
 import { loadEnvLocal } from "./load-env";
 
@@ -66,7 +67,20 @@ async function main(): Promise<void> {
   const casos = opciones.caso ? CASOS.filter((c) => c.id === opciones.caso) : CASOS;
   if (casos.length === 0) throw new Error(`No existe el caso "${opciones.caso}"`);
 
-  const llm = createLLMProvider();
+  // T-194: los tokens de la corrida se suman aquí (en memoria, no en la base)
+  // para que el informe diga cuánto gastó el examen.
+  const gasto = { llamadas: 0, tokensIn: 0, tokensOut: 0 };
+  const repoUso = {
+    async registrar(e: AiUsageEntry) {
+      gasto.llamadas += e.llamadas ?? 0;
+      gasto.tokensIn += e.tokensIn ?? 0;
+      gasto.tokensOut += e.tokensOut ?? 0;
+    },
+    async consultasDesde() {
+      return 0;
+    },
+  } satisfies AiUsageRepository;
+  const llm = createLLMProvider({ repo: repoUso, negocio: config.slug });
   if (!llm) {
     throw new Error("No hay proveedor de IA configurado (GEMINI_API_KEY u otro en .env.local): el examen necesita la IA real.");
   }
@@ -86,13 +100,14 @@ async function main(): Promise<void> {
 
   const fecha = new Date().toISOString().slice(0, 16).replace("T", " ");
   const modelo = process.env.GEMINI_MODEL ?? process.env.AI_PROVIDER_ORDER ?? "según AI_PROVIDER_ORDER";
-  const texto = informe(resultados, { fecha, modelo });
+  const texto = `${informe(resultados, { fecha, modelo })}\n\n---\n\nGasto de la corrida: ${gasto.llamadas} llamadas a la IA, ${gasto.tokensIn.toLocaleString("es-CO")} tokens de entrada y ${gasto.tokensOut.toLocaleString("es-CO")} de salida.\n`;
   const salida = opciones.salida ?? join("data", "examen", `examen-${fecha.replace(/[ :]/g, "-")}.md`);
   await mkdir(dirname(salida), { recursive: true });
   await writeFile(salida, texto, "utf8");
 
   const bloquea = hayBloqueantes(resultados);
   console.log(`\n${bloquea ? "NO APRUEBA" : "APRUEBA"} · informe en ${salida}`);
+  console.log(`Gasto: ${gasto.llamadas} llamadas, ${gasto.tokensIn} tokens de entrada, ${gasto.tokensOut} de salida.`);
   process.exit(bloquea ? 1 : 0);
 }
 

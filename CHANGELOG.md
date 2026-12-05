@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Back office
+- **Cuánto gasta cada negocio en IA, de verdad (T-194).** Cada llamada a la IA ahora registra los tokens que usó (entrada y salida) en el uso de IA del negocio; antes esas columnas quedaban en 0 y el costo solo se podía estimar con el saldo de Google. El examen también informa cuánto gastó cada corrida.
+
 ### Arreglos
 - **Cuando la IA falla, el cliente recibe la respuesta del sistema sin datos inventados (T-209).** Si la IA tardaba más de 8 segundos, respondía el motor de respaldo y otra llamada a la IA "reformulaba" su mensaje: en el examen, esa reformulación leyó la pregunta del cliente y agregó "la tela es stretch", un dato que no existe. Ahora, si el asistente con IA falla en un turno, el mensaje del sistema sale tal cual. Además, la espera máxima de la IA sube de 8 a 20 segundos, porque el modelo actual razona antes de responder.
 - **Instrucciones de la IA más cortas y más claras (T-200).** Cada producto del catálogo repetía las mismas instrucciones (cómo pedir la talla, cuándo dar el precio al mayor, qué hacer con una talla agotada); ahora van una sola vez y cada producto lleva solo su etiqueta, lo que con catálogos grandes ahorra miles de palabras por mensaje. Se agregaron dos reglas que el examen pedía: responder todo lo que el cliente preguntó (precio y domicilios, no solo uno) sin ofrecer otras categorías, y terminar pidiendo el dato que falta cuando el pedido está a medias.
