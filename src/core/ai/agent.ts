@@ -854,6 +854,9 @@ export async function runAgentTurn(
       `entrega=${lead.entrega ?? "-"} direccion=${lead.direccion ?? "-"}`,
   );
 
+  // T-199: lo que la IA no supo responder se le avisa a la dueña (en `handle.ts`).
+  const consultasTienda = acciones.flatMap((a) => (a.tipo === "consultar_tienda" ? [a.pregunta] : []));
+
   const messages: OutgoingMessage[] = [
     {
       to: message.from,
@@ -862,7 +865,7 @@ export async function runAgentTurn(
       ...(opciones ? { options: opciones } : {}),
     },
   ];
-  return { lead, messages };
+  return { lead, messages, ...(consultasTienda.length > 0 && { consultasTienda }) };
 }
 
 /** T-201: "La talla 6 del Jean de prueba está agotada. Tenemos: 8 y 10. ¿Cuál le sirve?" */
