@@ -89,6 +89,8 @@ muestra el asistente a ningún cliente nuevo.
 | **T-206** | Trato configurable (tú o usted) con el estilo de la tienda | 2 | medio | T-200 |
 | **T-207** | Con el costo medido, ajustar el tope de mensajes y el precio de cada plan | 3 | medio | T-194 |
 | **T-208** | Bajar el costo por respuesta: parte fija primero, menos razonamiento donde alcance, comparar modelos con el examen | 3 | medio | T-193, T-194 |
+| **T-209** | Respaldo sin datos inventados: la IA a veces tarda más de 8 s (límite actual de `runAgent`) y responde el motor de respaldo, cuya reformulación con IA inventó "tela stretch" en el examen. Subir el límite para modelos que razonan y que la reformulación no agregue datos | 1 | medio | — |
+| **T-210** | El filtro de T-98 descartó como "descuento inventado" una respuesta con un precio al mayor real (examen, demo-3): revisar falsos positivos | 1 | medio | — |
 
 Revisar los resultados de cada corrida del examen y decidir qué corregir también es trabajo de
 esfuerzo **alto**: es justo donde antes se metían parches.
