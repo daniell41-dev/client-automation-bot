@@ -194,6 +194,12 @@ export interface ILLMProvider {
    * ai:doctor`). Opcional: no todos los proveedores lo necesitan.
    */
   readonly model?: string;
+  /**
+   * T-194: los tokens que gastó este proveedor desde la última vez que se
+   * preguntó (y vuelve a cero). Lo lee `ResilientProvider` al registrar cada
+   * llamada en \`uso_ia\`. Opcional: un proveedor que no informa uso no suma.
+   */
+  consumirUso?(): UsoTokens | undefined;
 
   /**
    * `true` si el modelo activo puede leer imágenes (T-23.3). Ausente/`false`
@@ -256,4 +262,10 @@ export interface ILLMProvider {
    * proveedor no transcribe audio o no se entendió. Optativo.
    */
   transcribeAudio?(input: AudioInput): Promise<string | null>;
+}
+
+/** T-194: tokens de entrada (lo que se le manda) y de salida (lo que responde, razonamiento incluido). */
+export interface UsoTokens {
+  tokensIn: number;
+  tokensOut: number;
 }

@@ -22,6 +22,7 @@ import type {
   ImageInput,
   InterpretInput,
   LLMContext,
+  UsoTokens,
 } from "@/core/ai/provider";
 import { buildSystemPrompt, buildUserMessage } from "@/core/ai/prompt";
 import {
@@ -184,6 +185,8 @@ export function buildChatRequest(
 /** Forma mínima esperada de una respuesta de chat completions. */
 interface ChatCompletionResponse {
   choices?: { message?: { content?: string }; finish_reason?: string }[];
+  /** T-194: lo que cobra el proveedor. En Gemini, completion_tokens incluye el razonamiento. */
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
 }
 
 /**
@@ -209,6 +212,8 @@ export class OpenAICompatibleProvider implements ILLMProvider {
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
   private readonly agentTimeoutMs: number;
+  /** T-194: tokens acumulados desde el último \`consumirUso()\`. Una instancia por mensaje (ver \`createLLMProvider\`). */
+  private uso: UsoTokens = { tokensIn: 0, tokensOut: 0 };
   private readonly transcripcionTimeoutMs: number;
   private readonly reasoningEffort?: string;
   private readonly transcripcion?: "gemini" | "whisper";
@@ -233,6 +238,12 @@ export class OpenAICompatibleProvider implements ILLMProvider {
     this.transcripcion = opts.transcripcion;
   }
 
+  consumirUso(): UsoTokens | undefined {
+    const u = this.uso;
+    this.uso = { tokensIn: 0, tokensOut: 0 };
+    return u.tokensIn || u.tokensOut ? u : undefined;
+  }
+
   /** Llamada cruda de chat completions. Lanza si falla (red, HTTP, timeout). */
   private async chatCompletion(
     messages: ChatMessage[],
@@ -253,6 +264,10 @@ export class OpenAICompatibleProvider implements ILLMProvider {
       throw new Error(`[${this.name}] HTTP ${res.status}: ${detail}`);
     }
     const data = (await res.json()) as ChatCompletionResponse;
+    // T-194: se suma ANTES de mirar si la respuesta vino vacía: una respuesta
+    // cortada igual se cobra, y es justo la que más importa ver.
+    this.uso.tokensIn += data.usage?.prompt_tokens ?? 0;
+    this.uso.tokensOut += data.usage?.completion_tokens ?? 0;
     const choice = data.choices?.[0];
     const text = choice?.message?.content?.trim();
     if (!text) {
