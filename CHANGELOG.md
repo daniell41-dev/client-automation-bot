@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Operación
+- **Examen del asistente con la IA real (T-193).** `pnpm examen` corre 20 conversaciones (las 4 fallas de la demo con el mayorista, mensajes de chats reales con los datos cambiados y casos de agotados, envío y clientes molestos) contra una tienda de jeans inventada, por el mismo motor que usa WhatsApp, y escribe un informe con cada conversación y sus fallas. Una respuesta que afirma algo falso, que agrega al pedido algo que no pidieron o que contesta otra cosa bloquea la publicación. Gasta crédito de IA, así que no corre en las pruebas automáticas: se corre a mano, avisando antes. Es el primer paso del rediseño (`docs/23-plan-rediseno-asistente.md`).
+
 ## [1.25.9] — 2026-12-04
 
 ### Cambios

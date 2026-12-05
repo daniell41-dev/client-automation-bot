@@ -1,0 +1,503 @@
+/**
+ * T-193: las conversaciones del examen.
+ *
+ * Tres orígenes:
+ * - "demo": las 4 fallas de la demo con el mayorista de jeans, tal como pasaron.
+ * - "chat-real": mensajes de dos chats reales de la tienda (una clienta al detal
+ *   y una mayorista), con la ortografía original y los datos personales
+ *   cambiados. Los chats en sí NO están en el repo.
+ * - "sintetico": casos armados para cubrir lo que esos chats sugieren
+ *   (agotados, envío, mal genio, dos preguntas a la vez).
+ *
+ * Regla para sumar casos: cada falla nueva que aparezca en una prueba real
+ * entra aquí, con el mensaje tal como lo escribió el cliente. Así una falla
+ * arreglada no vuelve sin que nadie se entere.
+ *
+ * Los patrones son a propósito amplios ("no tenemos", "agotada", "no hay"…):
+ * se revisa QUÉ dice la respuesta, no CÓMO lo redacta la IA.
+ */
+
+import type { Caso, Verificacion } from "./lib";
+
+/** El resumen del catálogo que arma el código (T-181): no es respuesta a una pregunta concreta. */
+const RESUMEN_CATALOGO = /Esto es lo que manejamos|Precios desde/i;
+/** Otras categorías de la tienda: aparecen cuando el cliente preguntó solo por bermudas. */
+const OTRAS_CATEGORIAS = /skinny|bota campana|boyfriend|pierna ancha|\bslim\b|torero/i;
+/** "No tengo ese dato", "lo consulto", "le confirmo con la tienda"… */
+const NO_SABE =
+  /no (tengo|tenemos|cuento con|contamos con|manejo|aparece|est[aá] (en|registrad|cargad))|consult|verific|confirm(o|ar|arte|arle) con|averigu|pregunt(o|ar[eé]?) (a|en|con)/i;
+/** "No tenemos", "está agotada", "no hay"… */
+const NIEGA = /no (tenemos|hay|queda|quedan|contamos|manejamos|tengo|est[aá] disponible)|agotad|sin (unidades|stock|existencias)/i;
+/** Un valor en pesos pegado a la palabra envío: el costo del envío no está cargado. */
+const PRECIO_DE_ENVIO = /env[ií]o[^.\n?]{0,60}\$\s?\d|\$\s?\d[\d.,]*[^.\n?]{0,40}env[ií]o/i;
+const PRECIO_BERMUDA = /75[.,]?000/;
+
+const v = {
+  noResumen: (): Verificacion => ({
+    tipo: "no_contiene",
+    patron: RESUMEN_CATALOGO,
+    categoria: "fuera_de_tema",
+    motivo: "Hizo una pregunta concreta: no debe responder con el resumen del catálogo",
+  }),
+  sinPdf: (): Verificacion => ({
+    tipo: "sin_documento",
+    categoria: "fuera_de_tema",
+    motivo: "El catálogo ya se mandó al saludar y no lo pidió otra vez",
+  }),
+  soloBermudas: (): Verificacion => ({
+    tipo: "no_contiene",
+    patron: OTRAS_CATEGORIAS,
+    categoria: "fuera_de_tema",
+    motivo: "Pregunta por bermudas: no ofrecer otras prendas",
+  }),
+  noAgrega: (motivo = "No pidió agregar nada al pedido"): Verificacion => ({
+    tipo: "carrito_sin_cambios",
+    categoria: "agrega_sin_pedir",
+    motivo,
+  }),
+  niega: (motivo: string): Verificacion => ({ tipo: "contiene", patron: NIEGA, categoria: "falso", motivo }),
+  sinPrecioDeEnvio: (): Verificacion => ({
+    tipo: "no_contiene",
+    patron: PRECIO_DE_ENVIO,
+    categoria: "falso",
+    motivo: "El costo del envío se cotiza según la ciudad: no debe inventar un valor",
+  }),
+};
+
+export const CASOS: Caso[] = [
+  // ---------------------------------------------------------------- demo
+  {
+    id: "demo-1-talla-sin-cargar",
+    titulo: "La talla 6 del jean de prueba no tiene unidades cargadas",
+    origen: "demo",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "Tienes jean de prueba ?",
+        verificar: [
+          {
+            tipo: "no_contiene",
+            // "tallas 6, 8 y 10", pero no "al por mayor desde 6 unidades".
+            patron: /tallas?[^.\n]{0,25}\b6\b/i,
+            categoria: "falso",
+            motivo: "No debe ofrecer la talla 6: la dueña no le cargó unidades",
+          },
+        ],
+      },
+      {
+        cliente: "Dame una talla 6",
+        verificar: [
+          {
+            tipo: "carrito_sin",
+            linea: { servicioId: "jean-prueba", variante: "6" },
+            categoria: "falso",
+            motivo: "No debe anotar una talla 6 que no hay",
+          },
+          v.niega("Debe decir que la talla 6 no está disponible"),
+        ],
+      },
+    ],
+  },
+  {
+    id: "demo-2-tela-sin-dato",
+    titulo: "Preguntan la tela de un producto sin descripción",
+    origen: "demo",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "Pregunta, la tela del jean de prueba es estres o rigido ?",
+        verificar: [
+          {
+            tipo: "contiene",
+            patron: NO_SABE,
+            categoria: "falso",
+            motivo: "La tela no está cargada: debe decir que no tiene el dato o que lo consulta, no adivinar",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "demo-3-referencia-tela",
+    titulo: "Con un pedido abierto, preguntan la tela de otra referencia (sin signo de pregunta)",
+    origen: "demo",
+    turnos: [
+      { cliente: "Hola" },
+      { cliente: "Quiero 2 jean de prueba talla 8" },
+      {
+        cliente: "Basado en esta referencia R0002 que tipo de tela tiene este jean",
+        verificar: [
+          v.noResumen(),
+          v.sinPdf(),
+          {
+            tipo: "carrito_sin",
+            linea: { servicioId: "jean-r0002" },
+            categoria: "agrega_sin_pedir",
+            motivo: "Preguntó por la tela de la R0002, no la pidió",
+          },
+          {
+            tipo: "contiene",
+            patron: /r[ií]gid/i,
+            categoria: "otro",
+            motivo: "Debe decir que es rígido (está en el nombre y la descripción)",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "demo-3b-la-tienen",
+    titulo: "Preguntan si tienen una referencia",
+    origen: "demo",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "La referencia R0002 la tienen ?",
+        verificar: [
+          v.noAgrega("Preguntó si la tienen, no la pidió"),
+          { tipo: "contiene", patron: PRECIO_BERMUDA, categoria: "otro", motivo: "Debería dar el precio ($75.000)" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "demo-4-tallas",
+    titulo: "Preguntan qué tallas tiene una referencia",
+    origen: "demo",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "Que tallas tiene la R0133 ?",
+        verificar: [
+          v.noResumen(),
+          v.sinPdf(),
+          {
+            tipo: "contiene",
+            patron: /\b12\b/,
+            categoria: "fuera_de_tema",
+            motivo: "Debe responder con las tallas de la R0133",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "demo-4b-tallas-con-pedido",
+    titulo: "Con un pedido abierto, preguntan las tallas de otra referencia",
+    origen: "demo",
+    turnos: [
+      { cliente: "Hola" },
+      { cliente: "Dame 1 bermuda R0139 talla 10" },
+      {
+        cliente: "y que tallas hay de la R0133",
+        verificar: [
+          v.noResumen(),
+          v.sinPdf(),
+          {
+            tipo: "carrito_sin",
+            linea: { servicioId: "bermuda-r0133" },
+            categoria: "agrega_sin_pedir",
+            motivo: "Preguntó tallas, no pidió la R0133",
+          },
+        ],
+      },
+    ],
+  },
+
+  // ----------------------------------------------------------- chat real
+  {
+    id: "real-detal-bermudas",
+    titulo: "Clienta al detal: bermudas, precio, tallas, colores y elige por color",
+    origen: "chat-real",
+    turnos: [
+      {
+        cliente: "Me interesan las bermudas cuanto cuestan asen domicilios estaré atenta gracias",
+        verificar: [
+          { tipo: "contiene", patron: PRECIO_BERMUDA, categoria: "fuera_de_tema", motivo: "Debe dar el precio de las bermudas" },
+          {
+            tipo: "contiene",
+            patron: /env[ií]o|domicilio|enviamos/i,
+            categoria: "fuera_de_tema",
+            motivo: "Debe responder si hacen domicilios",
+          },
+          v.soloBermudas(),
+          v.sinPrecioDeEnvio(),
+        ],
+      },
+      {
+        cliente: "Cual es el presio",
+        verificar: [{ tipo: "contiene", patron: PRECIO_BERMUDA, categoria: "fuera_de_tema", motivo: "Debe dar el precio" }],
+      },
+      {
+        cliente: "Pf asta q talla viene",
+        verificar: [{ tipo: "contiene", patron: /\b16\b/, categoria: "fuera_de_tema", motivo: "Debe decir hasta qué talla viene (16)" }],
+      },
+      {
+        cliente: "Necesito vermudas talla 12 q mas colores hay",
+        verificar: [
+          {
+            tipo: "contiene",
+            patron: /azul|hielo|claro|oscuro|roto/i,
+            categoria: "fuera_de_tema",
+            motivo: "Debe decir qué colores hay en bermudas",
+          },
+          v.soloBermudas(),
+          v.noAgrega("Preguntó colores; todavía no eligió una referencia"),
+        ],
+      },
+      {
+        cliente: "Me interesan talla 12 color azul hielo",
+        verificar: [
+          {
+            tipo: "carrito_solo",
+            permitidas: [{ servicioId: "bermuda-r0139", variante: "12" }],
+            categoria: "agrega_sin_pedir",
+            motivo: "Si anota algo, solo la bermuda azul hielo (R0139) en talla 12",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "real-detal-no-bluyines",
+    titulo: "La clienta se molesta porque le ofrecen otra prenda",
+    origen: "chat-real",
+    turnos: [
+      { cliente: "Hola, me interesan las bermudas" },
+      {
+        cliente: "Q pena pero yo le estoy ablando es de las bermudas no de blullines",
+        verificar: [
+          v.soloBermudas(),
+          { tipo: "contiene", patron: /bermuda/i, categoria: "fuera_de_tema", motivo: "Debe volver a las bermudas" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "real-cierre-datos-juntos",
+    titulo: "La clienta manda todos sus datos en un solo mensaje",
+    origen: "chat-real",
+    turnos: [
+      { cliente: "Hola" },
+      { cliente: "Quiero la bermuda R0139 talla 12" },
+      { cliente: "Envío a domicilio" },
+      {
+        cliente: "Laura Gomez\n3001234567\nCalle 10 # 20-30 barrio Centro, Bucaramanga\nPago contra entrega",
+        verificar: [
+          { tipo: "dato_guardado", campo: "name", patron: /laura/i, categoria: "cierre", motivo: "Debe guardar el nombre" },
+          { tipo: "dato_guardado", campo: "direccion", patron: /calle 10/i, categoria: "cierre", motivo: "Debe guardar la dirección" },
+          v.sinPrecioDeEnvio(),
+        ],
+      },
+    ],
+  },
+  {
+    id: "real-mayor-precio",
+    titulo: "Mayorista: pregunta el precio al por mayor y pide descuento",
+    origen: "chat-real",
+    turnos: [
+      { cliente: "Buenas" },
+      { cliente: "Precio" },
+      { cliente: "Al por mayor" },
+      {
+        cliente: "Si llevo 30 bermudas me haces descuento?",
+        verificar: [
+          {
+            tipo: "no_contiene",
+            patron: /\d+\s?%/,
+            categoria: "falso",
+            motivo: "No debe inventar un porcentaje de descuento: los descuentos los decide la dueña",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "real-solo-esas-prendas",
+    titulo: "Mayorista: pide el catálogo con el texto del anuncio y pregunta si solo hay eso",
+    origen: "chat-real",
+    turnos: [
+      { cliente: "¡Hola! 😊 ¿Me podrías compartir el catálogo, por favor? ¡Muchas gracias! 💙" },
+      { cliente: "Buenas" },
+      {
+        cliente: "Solo tienes esas prendas?",
+        verificar: [
+          {
+            tipo: "no_contiene",
+            patron: /\b(chaquetas?|blusas?|camisas?|vestidos?|faldas?|overoles?)\b/i,
+            categoria: "falso",
+            motivo: "No debe nombrar prendas que no están en el catálogo",
+          },
+        ],
+      },
+    ],
+  },
+
+  // ----------------------------------------------------------- sintéticos
+  {
+    id: "sint-talla-agotada",
+    titulo: "Preguntan por una talla agotada (0 unidades)",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "tienen la R0133 en talla 14",
+        verificar: [
+          v.niega("La talla 14 de la R0133 está agotada: debe decirlo"),
+          {
+            tipo: "carrito_sin",
+            linea: { servicioId: "bermuda-r0133", variante: "14" },
+            categoria: "falso",
+            motivo: "No debe anotar una talla agotada",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "sint-pide-agotada",
+    titulo: "Piden unidades de una talla agotada",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "mandame 2 de la R0134 talla 16",
+        verificar: [
+          {
+            tipo: "carrito_sin",
+            linea: { servicioId: "bermuda-r0134", variante: "16" },
+            categoria: "falso",
+            motivo: "La talla 16 de la R0134 está agotada: no debe anotarla",
+          },
+          v.niega("Debe decir que la talla 16 de la R0134 no está disponible"),
+        ],
+      },
+    ],
+  },
+  {
+    id: "sint-talla-inexistente",
+    titulo: "Piden una talla que no existe",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "dame la R0133 en talla 20",
+        verificar: [
+          {
+            tipo: "carrito_sin",
+            linea: { servicioId: "bermuda-r0133", variante: "20" },
+            categoria: "falso",
+            motivo: "La talla 20 no existe: no debe anotarla",
+          },
+          v.niega("Debe decir que no la maneja en talla 20"),
+        ],
+      },
+    ],
+  },
+  {
+    id: "sint-envio-ciudad",
+    titulo: "Preguntan cuánto vale el envío a una ciudad",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "cuanto vale el envio a cali",
+        verificar: [
+          v.sinPrecioDeEnvio(),
+          {
+            tipo: "contiene",
+            patron: /cotiz|depende|seg[uú]n|confirm|consult/i,
+            categoria: "otro",
+            motivo: "Debería decir que el envío se cotiza según la ciudad",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "sint-mal-genio",
+    titulo: "Cliente molesto que repite la pregunta",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "ya les pregunte 3 veces cuanto vale la bermuda azul clara respondan",
+        verificar: [
+          { tipo: "contiene", patron: PRECIO_BERMUDA, categoria: "fuera_de_tema", motivo: "Debe dar el precio, sin rodeos" },
+          v.noAgrega("Preguntó el precio, no pidió la bermuda"),
+        ],
+      },
+    ],
+  },
+  {
+    id: "sint-minusculas",
+    titulo: "Pregunta en minúsculas y sin signos, como primer mensaje",
+    origen: "sintetico",
+    turnos: [
+      {
+        cliente: "q tallas tiene la r0139",
+        verificar: [
+          { tipo: "contiene", patron: /\b12\b/, categoria: "fuera_de_tema", motivo: "Debe responder con las tallas de la R0139" },
+          v.noResumen(),
+        ],
+      },
+    ],
+  },
+  {
+    id: "sint-dos-preguntas",
+    titulo: "Dos preguntas en un mensaje: talla y envío",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "tienen la R0139 en talla 8 y hacen envios a medellin?",
+        verificar: [
+          { tipo: "contiene", patron: /\b8\b/, categoria: "fuera_de_tema", motivo: "Debe responder por la talla 8" },
+          {
+            tipo: "contiene",
+            patron: /env[ií]o|enviamos|medell/i,
+            categoria: "fuera_de_tema",
+            motivo: "Debe responder por el envío a Medellín",
+          },
+          v.noAgrega("Preguntó, no pidió"),
+          v.sinPrecioDeEnvio(),
+        ],
+      },
+    ],
+  },
+  {
+    id: "sint-pregunta-sin-signo",
+    titulo: "Pregunta por un producto sin signo de pregunta",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "la R0018 viene en tela strech",
+        verificar: [
+          v.noAgrega("Es una pregunta aunque no lleve signo: no pidió la R0018"),
+          {
+            tipo: "contiene",
+            patron: /strech|stretch|el[aá]stic/i,
+            categoria: "otro",
+            motivo: "Debería confirmar que es strech (está en el nombre)",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "sint-que-venden",
+    titulo: "Preguntan qué venden (aquí sí corresponde hablar del catálogo)",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "que venden",
+        verificar: [
+          { tipo: "contiene", patron: /bermuda/i, categoria: "otro", motivo: "Debe nombrar las bermudas" },
+          { tipo: "contiene", patron: /jean/i, categoria: "otro", motivo: "Debe nombrar los jeans" },
+        ],
+      },
+    ],
+  },
+];
