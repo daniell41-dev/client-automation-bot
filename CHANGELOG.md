@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Arreglos
+- **El asistente responde lo que le preguntaron, no el catálogo (T-196).** Una regla de palabras clave tomaba cualquier mensaje con "qué… tiene" como "¿qué venden?": a "¿Qué tallas tiene la R0133?" o "¿qué tipo de tela tiene?" el cliente recibía el resumen del catálogo y, a veces, el PDF otra vez. Se quitaron esa regla y los textos que el sistema le pegaba al final a la respuesta de la IA (categorías, la pregunta de lo que faltaba). Lo que escribe la IA es lo que le llega al cliente; el código solo agrega la lista con precios de los productos que ella decide mostrar. El PDF sale al saludar o cuando el cliente nombra el catálogo.
+
 ### Operación
 - **Primera corrida del examen: el punto de partida (T-195).** El asistente actual no aprueba: 12 de 20 conversaciones sin fallas y 13 fallas que bloquean, casi todas causadas por reglas de palabras clave, el agregado automático al carrito y las tallas vacías tomadas como "sin límite"; solo una es la IA inventando. Se corrigieron tres errores del propio examen que marcaban como falla respuestas correctas. El detalle está en `docs/23-plan-rediseno-asistente.md`.
 - **Examen del asistente con la IA real (T-193).** `pnpm examen` corre 20 conversaciones (las 4 fallas de la demo con el mayorista, mensajes de chats reales con los datos cambiados y casos de agotados, envío y clientes molestos) contra una tienda de jeans inventada, por el mismo motor que usa WhatsApp, y escribe un informe con cada conversación y sus fallas. Una respuesta que afirma algo falso, que agrega al pedido algo que no pidieron o que contesta otra cosa bloquea la publicación. Gasta crédito de IA, así que no corre en las pruebas automáticas: se corre a mano, avisando antes. Es el primer paso del rediseño (`docs/23-plan-rediseno-asistente.md`).

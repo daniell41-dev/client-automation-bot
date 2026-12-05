@@ -49,9 +49,10 @@ describe("mensajeCatalogo (T-121)", () => {
     expect(mensajeCatalogo(c, "573001", "hola", true)?.documento?.nombreArchivo).toBe("Catálogo 2026.pdf");
   });
 
-  it("T-181: «¿qué venden?» también trae el PDF, con o sin el interruptor de saludo", () => {
-    expect(mensajeCatalogo(config(false), "573001", "Que venden ?", false)?.documento?.url).toBe(URL_PDF);
-    expect(mensajeCatalogo(config(false), "573001", "quiero la R0018", false)).toBeNull();
+  it("T-196: una pregunta («¿qué venden?», «¿qué tallas tiene?») no manda el PDF; nombrar el catálogo sí", () => {
+    expect(mensajeCatalogo(config(false), "573001", "Que venden ?", false)).toBeNull();
+    expect(mensajeCatalogo(config(false), "573001", "Que tallas tiene la R0133 ?", false)).toBeNull();
+    expect(mensajeCatalogo(config(false), "573001", "Catálogo xf", false)?.documento?.url).toBe(URL_PDF);
   });
 
   it("T-182: si ya salió en esta conversación, no se repite al saludar ni con «¿qué venden?»; sí si lo pide", () => {
