@@ -6,6 +6,8 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.26.1] — 2026-12-06
+
 ### Portal de la dueña
 - **Citas y reservas sin bajar por todo el catálogo (T-211).** En una tienda, la página listaba cada producto con "Se pide, no se reserva" (136 filas en el mayorista de jeans) antes de llegar a la modalidad de pedido y al mensaje de cierre. Ahora solo se listan los servicios que se pueden agendar, el resto se resume en una línea, y si el negocio no tiene nada para reservar, la modalidad de pedido y el mensaje de cierre van primero. El texto de ayuda ya no habla solo de restaurantes.
 
