@@ -1,6 +1,6 @@
 {
   "name": "client-automation-bot",
-  "version": "1.25.9",
+  "version": "1.26.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -12,6 +12,7 @@
     "test:rls": "vitest run supabase/tests/rls.test.ts",
     "test:cascade": "vitest run supabase/tests/cascade.test.ts",
     "sim": "tsx scripts/simulate.ts",
+    "examen": "tsx scripts/examen.ts",
     "ai:doctor": "tsx scripts/ai-doctor.ts",
     "ai:doctor:report-issue": "tsx scripts/ai-doctor-report-issue.ts",
     "seed:supabase": "tsx scripts/seed-supabase.ts",

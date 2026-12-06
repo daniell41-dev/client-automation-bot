@@ -865,6 +865,70 @@ describe("handleIncoming — modo agente", () => {
     return { llm, counts };
   }
 
+  it("T-202: «pasar_a_persona» avisa a la dueña con el motivo y pausa el asistente con ese cliente", async () => {
+    const repo = new InMemoryRepo();
+    const sessionRepo = new SessionMemoryRepository();
+    const enviados: { to: string; text: string }[] = [];
+    const notifier = { async send(m: { to: string; text: string }) { enviados.push(m); } };
+    const conAviso: BusinessConfig = { ...configConPersona, notifyPhoneNumber: "573009998877" };
+    const { llm } = fakeAgentLLM(async () => ({
+      respuesta: "Ya le paso su mensaje al equipo de la tienda; en breve le escriben.",
+      acciones: [{ tipo: "pasar_a_persona", motivo: "pide descuento por 30 unidades" }],
+    }));
+    const ahora = new Date("2026-12-07T20:00:00.000Z");
+
+    const { messages } = await handleIncoming(msg("si llevo 30 me haces descuento?"), conAviso, repo, ahora, llm, sessionRepo, undefined, notifier);
+
+    expect(messages[0].text).toContain("equipo de la tienda");
+    expect(enviados).toHaveLength(1);
+    expect(enviados[0].to).toBe("573009998877");
+    expect(enviados[0].text).toContain("pide descuento por 30 unidades");
+    expect(repo.leads[0].atencionHumanaDesde).toBe(ahora.toISOString());
+
+    // El siguiente mensaje del cliente ya no lo contesta el asistente.
+    const siguiente = await handleIncoming(msg("hola?"), conAviso, repo, new Date(ahora.getTime() + 60_000), llm, sessionRepo, undefined, notifier);
+    expect(siguiente.messages).toEqual([]);
+  });
+
+  it("T-205: con los datos de cierre completos, la dueña recibe el pedido por WhatsApp y el asistente se pausa", async () => {
+    const repo = new InMemoryRepo();
+    const sessionRepo = new SessionMemoryRepository();
+    const enviados: { to: string; text: string }[] = [];
+    const notifier = { async send(m: { to: string; text: string }) { enviados.push(m); } };
+    const conCierre: BusinessConfig = {
+      ...configConPersona,
+      notifyPhoneNumber: "573009998877",
+      services: [{ id: "bermuda", name: "Bermuda Baggy", description: "", price: 75000, modo: "pedido" }],
+      pedidos: { enabled: true, pregunta: "¿Recoger o envío?", opciones: ["Recoger", "Envío"], mensajeCierre: "Regálame tus datos para enviarte {producto}." },
+    };
+    const { llm } = fakeAgentLLM(async () => ({
+      respuesta: "¡Gracias! Ya le paso su pedido a la asesora.",
+      acciones: [
+        { tipo: "guardar_cantidad", servicioId: "bermuda", cantidad: 1 },
+        { tipo: "datos_cierre", nombre: "Laura Gomez", direccion: "Calle 10 # 20-30", formaPago: "Contraentrega" },
+      ],
+    }));
+    const ahora = new Date("2026-12-07T20:00:00.000Z");
+
+    await handleIncoming(msg("Laura Gomez, Calle 10 # 20-30, contraentrega"), conCierre, repo, ahora, llm, sessionRepo, undefined, notifier);
+
+    expect(enviados).toHaveLength(1);
+    expect(enviados[0].text).toContain("Bermuda Baggy");
+    expect(enviados[0].text).toContain("Forma de pago: Contraentrega");
+    expect(repo.leads[0].atencionHumanaDesde).toBe(ahora.toISOString());
+  });
+
+  it("T-202: sin número de Notificaciones no se pausa (nadie se enteraría)", async () => {
+    const repo = new InMemoryRepo();
+    const sessionRepo = new SessionMemoryRepository();
+    const { llm } = fakeAgentLLM(async () => ({
+      respuesta: "Ya le paso su mensaje al equipo.",
+      acciones: [{ tipo: "pasar_a_persona", motivo: "queja" }],
+    }));
+    await handleIncoming(msg("quiero poner una queja"), { ...configConPersona, notifyPhoneNumber: undefined }, repo, new Date(), llm, sessionRepo);
+    expect(repo.leads[0].atencionHumanaDesde).toBeUndefined();
+  });
+
   it("con persona + sessionRepo + IA, usa el agente y NO reformula con enhance()", async () => {
     const repo = new InMemoryRepo();
     const sessionRepo = new SessionMemoryRepository();
@@ -940,7 +1004,7 @@ describe("handleIncoming — modo agente", () => {
     expect(motivoFallback).toBeUndefined();
   });
 
-  it("si el agente falla (runAgent lanza), cae al motor determinista y SÍ reformula con enhance()", async () => {
+  it("T-209: si el agente falla (runAgent lanza), cae al motor determinista y su borrador sale SIN reformular", async () => {
     const repo = new InMemoryRepo();
     const sessionRepo = new SessionMemoryRepository();
     const { llm, counts } = fakeAgentLLM(async () => {
@@ -956,9 +1020,14 @@ describe("handleIncoming — modo agente", () => {
       sessionRepo,
     );
 
-    expect(counts.enhanceCalls).toBeGreaterThan(0);
+    // La reformulación podía agregar datos que no existen (en el examen, "la tela es stretch").
+    expect(counts.enhanceCalls).toBe(0);
     expect(replies.length).toBeGreaterThan(0);
     expect(repo.leads[0].serviceId).toBe("limpieza-facial"); // el motor determinista sí lo reconoció
+    // El historial se guarda igual, para que el próximo turno tenga el contexto.
+    const m = msg("x");
+    const sesion = await sessionRepo.getOrCreate(configConPersona.slug, m.from, m.channel);
+    expect(sesion.history.length).toBeGreaterThan(0);
     expect(modo).toBe("guiado");
     expect(motivoFallback).toContain("no devolvió un turno válido");
   });

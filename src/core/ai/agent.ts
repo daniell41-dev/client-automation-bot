@@ -48,8 +48,7 @@ import { prometeCierre } from "@/core/ai/promete-cierre";
 import { quitarTratamientoAdivinado } from "@/core/ai/trato";
 import { buscarProductos, recortarDescripcion, UMBRAL_CATALOGO_GRANDE } from "@/core/catalogo/buscar";
 import { foldAccents } from "@/core/engine/text-normalize";
-import { preguntaQueVenden } from "@/core/engine/catalogo-pdf";
-import { categoriasNombradas, lineaCategorias, listaDeProductos, MAX_EN_LISTA, resumenDelCatalogo } from "@/core/catalogo/lista";
+import { listaDeProductos, MAX_EN_LISTA } from "@/core/catalogo/lista";
 import {
   detallesDe,
   leerDetalles,
@@ -60,7 +59,6 @@ import {
 import { modoDelItem } from "@/core/engine/modo-item";
 import { preciosMayorDe } from "@/core/engine/precios-mayor";
 import {
-  agregarAlCarrito,
   anotarCambio,
   elegirVariante,
   esAgregado,
@@ -75,6 +73,7 @@ import {
 } from "@/core/engine/flows/pedido";
 import { formatoPrecio, otrosPreciosDe } from "@/core/moneda";
 import { opcionesAgotadas } from "@/core/catalogo/stock-opcion";
+import { datosCompletos, mensajeDeCierre, type DatosCierre } from "@/core/engine/cierre-tienda";
 import {
   configDePago,
   leerMonedaElegida,
@@ -175,6 +174,7 @@ function buildAgentInput(
       },
     }),
     horarios: config.horarios,
+    cierreTienda: !!config.pedidos?.mensajeCierre?.trim(),
     pedidos: config.pedidos?.enabled
       ? {
           pregunta: config.pedidos.pregunta,
@@ -295,29 +295,6 @@ export function cantidadPegadaAlProducto(texto: string, nombreProducto: string):
   const raiz = palabra.replace(/(es|s)$/, "");
   const m = sinTildes(texto).match(new RegExp(`(\\d{1,3}|[a-z]+)\\s+(?:de\\s+)?${raiz}`));
   return m ? parseCantidad(m[1]) : undefined;
-}
-
-/**
- * T-54: el producto que se vende y que el cliente nombró por su nombre o una
- * palabra clave. A diferencia de `matchService`, no acepta un número suelto
- * como selección del menú: acá no hay un menú numerado pendiente.
- */
-function productoNombrado(texto: string, config: BusinessConfig) {
-  const sinTildes = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const t = sinTildes(texto);
-  return availableServices(config.services).find(
-    (s) =>
-      modoDelItem(s, config.catalogo) === "pedido" &&
-      (t.includes(sinTildes(s.name)) ||
-        (s.keywords ?? []).some((k) => k.length >= 4 && t.includes(sinTildes(k))) ||
-        // T-104: "mándeme la 102" / "ref 102". La referencia va como palabra
-        // completa: "102" no debe calzar dentro de "1020" ni de un teléfono.
-        (!!s.referencia && new RegExp(`(^|[^\\w])${escaparRegex(sinTildes(s.referencia))}([^\\w]|$)`).test(t))),
-  );
-}
-
-function escaparRegex(texto: string): string {
-  return texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /**
@@ -466,6 +443,7 @@ export async function runAgentTurn(
   let sawOffTopic = false;
   // T-104: producto al que la IA le quiso anotar una opción que no existe.
   let varianteRechazada: { servicio: Service; texto: string } | undefined;
+  let opcionAgotada: { servicio: Service; opcion: string } | undefined;
   for (const accion of acciones) {
     switch (accion.tipo) {
       case "elegir_servicio": {
@@ -544,6 +522,13 @@ export async function runAgentTurn(
               varianteRechazada = { servicio, texto: accion.variante };
               break;
             }
+            // T-201: una talla agotada según el Catálogo (0 o vacía) no se
+            // anota aunque la IA la declare. No se espera al inventario: una
+            // talla que la dueña dejó vacía puede no tener todavía su fila ahí.
+            if (opcionesAgotadas(servicio).includes(variante)) {
+              opcionAgotada = { servicio, opcion: variante };
+              break;
+            }
             // T-109: una opción que el cliente no dijo (la IA la arrastró de
             // otra línea) no se anota: se pregunta solo esa, con lo que sí dijo.
             const enCarrito = (lead.items ?? [])
@@ -602,41 +587,17 @@ export async function runAgentTurn(
     if (nombre && PIDE_NOMBRE.test(foldAccents(ultimaDelAsistente).toLowerCase())) lead.name = nombre;
   }
 
-  // T-51: "dame una bandeja paisa" llegaba como `elegir_servicio` sin
-  // `guardar_cantidad`, el carrito quedaba vacío y el pedido nunca se podía
-  // cerrar. Un producto que se vende y que el cliente eligió entra al carrito
-  // con la cantidad que dijo, o 1: el resumen se la muestra antes de confirmar.
-  for (const accion of acciones) {
-    if (accion.tipo !== "elegir_servicio") continue;
-    const servicio = availableServices(config.services).find((s) => s.id === accion.servicioId);
-    if (!servicio || modoDelItem(servicio, config.catalogo) !== "pedido") continue;
-    const yaEnCarrito = lead.items?.some((i) => i.serviceId === servicio.id);
-    const conCantidad = acciones.some((a) => a.tipo === "guardar_cantidad" && a.servicioId === servicio.id);
-    if (!yaEnCarrito && !conCantidad) {
-      lead.items = agregarAlCarrito(lead.items, servicio.id, cantidadPegadaAlProducto(message.text, servicio.name) ?? 1);
-      if (lead.state === "nuevo") lead.state = "interesado";
-    }
-  }
-
-  // T-54: el cliente nombró un producto que se vende ("dame una bandeja
-  // paisa") y la IA no declaró nada del carrito: se anota igual. Sin esto el
-  // carrito quedaba vacío y el pedido nunca se podía cerrar. Una pregunta
-  // ("¿la bandeja trae aguacate?") no cuenta como pedido.
-  const tocoElCarrito = acciones.some(
-    (a) => a.tipo === "elegir_servicio" || a.tipo === "guardar_cantidad" || a.tipo === "quitar_producto",
-  );
-  if (!tocoElCarrito && !message.text.includes("?")) {
-    const nombrado = productoNombrado(message.text, config);
-    if (nombrado && !lead.items?.some((i) => i.serviceId === nombrado.id)) {
-      lead.items = agregarAlCarrito(lead.items, nombrado.id, cantidadPegadaAlProducto(message.text, nombrado.name) ?? 1);
-      lead.serviceId ??= nombrado.id;
-      if (lead.state === "nuevo") lead.state = "interesado";
-    }
-  }
+  // T-197: el carrito cambia SOLO con lo que la IA declara (guardar_cantidad,
+  // quitar_producto). Antes había dos redes (T-51 y T-54) que metían al
+  // carrito cualquier producto elegido o nombrado: en la demo, "Basado en esta
+  // referencia R0002 qué tipo de tela tiene" (sin "?") y "¿La R0002 la
+  // tienen?" terminaron con la R0002 en el pedido sin que la pidieran. Si la
+  // IA no anota un pedido de verdad, el cliente lo ve en el resumen y lo
+  // corrige; un producto que no pidió, en cambio, le llega a la dueña.
 
   // T-105: los cambios a un producto ("sin arroz") se anotan al final, con
   // el carrito ya armado: en "un bistec sin salsa" la IA puede mandar la nota
-  // antes que la cantidad, o el producto entra recién por la red de T-54.
+  // antes que la cantidad.
   // La nota no toca el precio (el total lo sigue calculando el sistema) y
   // pasa por el mismo filtro que el texto de la IA (T-98): un "sin costo" o
   // un "$1.000" no llegan al resumen ni al aviso de la dueña.
@@ -705,6 +666,14 @@ export async function runAgentTurn(
   }
 
   const declaroConfirmar = aiResult.acciones.some((a) => a.tipo === "confirmar");
+  // T-205: con mensaje de cierre, un pedido no se cierra con resumen y
+  // "¿confirma?": se cierra con los datos del cliente y el aviso a la dueña.
+  const cierreTienda = esPedido && !!config.pedidos?.mensajeCierre?.trim();
+  const datosDeCierre = acciones.find((a) => a.tipo === "datos_cierre");
+  if (cierreTienda && datosDeCierre) {
+    if (datosDeCierre.nombre) lead.name = datosDeCierre.nombre.trim();
+    if (datosDeCierre.direccion) lead.direccion = datosDeCierre.direccion.trim();
+  }
   // Un pedido no tiene fecha: alcanza con el nombre y el carrito, más (T-36)
   // la modalidad si el negocio la usa y la dirección si es a domicilio — un
   // pedido a domicilio sin dirección no se puede entregar.
@@ -717,7 +686,7 @@ export async function runAgentTurn(
     (!config.pedidos?.enabled || !!lead.entrega) &&
     (!esDomicilio(lead.entrega) || !!lead.direccion);
   const listoParaConfirmar = esPedido
-    ? pedidoCompleto
+    ? pedidoCompleto && !cierreTienda
     : !!lead.name &&
       !!lead.serviceId &&
       !!lead.tentativeDate &&
@@ -767,7 +736,7 @@ export async function runAgentTurn(
     lead.stage = deriveStage(lead, config);
     // T-48: la IA quiso cerrar un pedido al que le falta algo. Su respuesta
     // seguramente dice que ya se lo pasó a la dueña, y no es cierto.
-    preguntarFaltante = esPedido && confirmarPedido;
+    preguntarFaltante = esPedido && confirmarPedido && !cierreTienda;
   }
 
   let respuestaFinal = aiResult.respuesta;
@@ -792,6 +761,10 @@ export async function runAgentTurn(
           ? "Los datos para pagar le llegan apenas confirme su pedido 🙌"
           : RESPUESTA_SEGURA;
     if (mostrarResumen) opciones = PEDIDO_CONFIRM_OPTIONS;
+  } else if (opcionAgotada) {
+    // T-201: la IA anotó una talla agotada; su texto seguramente dice que
+    // quedó anotada. Se reemplaza por el dato real y las que sí hay.
+    respuestaFinal = respuestaOpcionAgotada(opcionAgotada.servicio, opcionAgotada.opcion, nombreItem(opcionAgotada.servicio));
   } else if (varianteRechazada) {
     // T-104: la IA anotó una talla que no existe; su texto seguramente la da
     // por buena. Se reemplaza por las opciones reales.
@@ -817,6 +790,7 @@ export async function runAgentTurn(
     opciones = PEDIDO_CONFIRM_OPTIONS;
   } else if (
     esPedido &&
+    !cierreTienda &&
     !wasAlreadyConfirmed &&
     !wasAwaitingApproval &&
     lead.stage !== "esperando_aprobacion" &&
@@ -832,77 +806,24 @@ export async function runAgentTurn(
     }
   }
 
-  // T-152: si el texto que sale es el de la IA (ningún reemplazo de arriba),
-  // las opciones que ofreció van como lista armada por el código. Si el
-  // cliente pidió algo que no hay ("chaquetas"), en vez de una lista de
-  // productos que no pidió van las categorías, salvo que la IA ya las haya
-  // nombrado.
-  // T-186: en la prueba, con el jean y la entrega ya anotados, la IA contestó
-  // "¡Muy bien! Ya casi terminamos su pedido" y no preguntó nada: faltaba el
-  // nombre y la conversación quedó colgada. Si el pedido está a medias y la
-  // respuesta no le pregunta nada al cliente, se le suma la pregunta de lo
-  // que falta (la arma el motor con los datos reales).
-  if (
-    respuestaFinal === aiResult.respuesta &&
-    esPedido &&
-    // Ya venía pidiendo (carrito de antes de este turno): está cerrando el
-    // pedido. Si el producto entró recién, el cliente está preguntando por él.
-    (existing?.items?.length ?? 0) > 0 &&
-    (lead.items?.length ?? 0) > 0 &&
-    !listoParaConfirmar &&
-    lead.stage !== "datos_completos" &&
-    lead.stage !== "esperando_aprobacion" &&
-    !respuestaFinal.includes("?")
-  ) {
-    respuestaFinal = `${respuestaFinal}\n\n${preguntaQueFaltaPedido(lead, config)}`;
-  }
-
+  // T-196: lo que dice la IA es lo que le llega al cliente. Antes, reglas de
+  // palabras clave reemplazaban o completaban su texto: "¿qué tallas tiene?"
+  // contaba como "¿qué venden?" y salía el resumen del catálogo, y al final se
+  // pegaban categorías o la pregunta de lo que faltaba. En la demo con el
+  // mayorista eso fue la mitad de las fallas (ver
+  // docs/23-plan-rediseno-asistente.md). Lo único que el código agrega es la
+  // lista de los productos que la IA DECIDIÓ mostrar (`mostrar_productos`),
+  // porque esa lista lleva precios y tienen que ser los del catálogo.
   if (respuestaFinal === aiResult.respuesta) {
-    const parcial = input.catalogoParcial;
-    const disponiblesTodos = availableServices(config.services);
-    // T-181: "¿qué venden?" con un catálogo grande: el resumen por categorías
-    // reemplaza lo que haya dicho la IA (en la prueba, un saludo repetido y 5
-    // skinny al azar). Va primero: "venden" no es un producto y no debe caer en "sin resultados".
-    if (preguntaQueVenden(message.text) && disponiblesTodos.length > MAX_EN_LISTA) {
-      respuestaFinal = resumenDelCatalogo(disponiblesTodos, config);
-    } else if (
-      parcial?.sinResultados &&
-      !acciones.some((a) => a.tipo !== "fuera_de_contexto" && a.tipo !== "mostrar_productos") &&
-      // T-185: con productos en el carrito el cliente está cerrando su pedido
-      // ("Valero" como respuesta al nombre no es buscar algo que no hay).
-      !(lead.items?.length)
-    ) {
-      // T-184: solo si la IA no entendió el mensaje como parte del pedido. En
-      // la prueba, "Perdón, me equivoqué, quiero 3 de la talla 10" no encontró
-      // productos por "perdón" y "equivoqué", y debajo de una respuesta
-      // correcta salió "Lo que manejamos: Jeans>Skinny, …", que no venía al caso.
-      const linea = lineaCategorias(parcial.categorias);
-      if (linea && categoriasNombradas(respuestaFinal, parcial.categorias) < 2) {
-        respuestaFinal = `${respuestaFinal}\n\n${linea}`;
-      }
-    } else {
-      const disponibles = availableServices(config.services);
-      const ids = [
-        ...new Set(acciones.flatMap((a) => (a.tipo === "mostrar_productos" ? a.servicioIds : []))),
-      ];
-      const ofrecidos = ids
-        .map((id) => disponibles.find((s) => s.id === id))
-        .filter((s): s is Service => Boolean(s))
-        .slice(0, MAX_EN_LISTA);
-      // Con uno solo no hace falta lista: la IA ya lo nombró en su texto.
-      if (ofrecidos.length >= 2) {
-        respuestaFinal = `${respuestaFinal}\n\n${listaDeProductos(ofrecidos, config)}`;
-      } else if (
-        // T-174: "¿qué venden?" con un catálogo chico se contesta con TODO.
-        // En una demo la IA nombró solo Netflix y el cliente tuvo que
-        // preguntar "¿no tienen más cosas?" para enterarse de Disney.
-        preguntaQueVenden(message.text) &&
-        disponibles.length >= 2 &&
-        disponibles.length <= MAX_EN_LISTA &&
-        !disponibles.every((s) => nombraProducto(respuestaFinal, s.name))
-      ) {
-        respuestaFinal = `${INTRO_CATALOGO}\n\n${listaDeProductos(disponibles, config)}\n\n${CIERRE_CATALOGO}`;
-      }
+    const disponibles = availableServices(config.services);
+    const ids = [...new Set(acciones.flatMap((a) => (a.tipo === "mostrar_productos" ? a.servicioIds : [])))];
+    const ofrecidos = ids
+      .map((id) => disponibles.find((s) => s.id === id))
+      .filter((s): s is Service => Boolean(s))
+      .slice(0, MAX_EN_LISTA);
+    // Con uno solo no hace falta lista: la IA ya lo nombró en su texto.
+    if (ofrecidos.length >= 2) {
+      respuestaFinal = `${respuestaFinal}\n\n${listaDeProductos(ofrecidos, config)}`;
     }
   }
 
@@ -944,6 +865,35 @@ export async function runAgentTurn(
       `entrega=${lead.entrega ?? "-"} direccion=${lead.direccion ?? "-"}`,
   );
 
+  // T-205: el cliente ya eligió y quiere comprar: después de lo que dijo la
+  // IA (lo elegido y su precio) va el mensaje de cierre de la dueña, tal cual
+  // lo escribió. Si falta la talla, no: primero la IA tiene que preguntarla.
+  let cierreCompleto: DatosCierre | undefined;
+  if (
+    cierreTienda &&
+    respuestaFinal === aiResult.respuesta &&
+    acciones.some((a) => a.tipo === "pedir_datos_cierre") &&
+    (lead.items?.length ?? 0) > 0 &&
+    !faltaVariante(lead.items ?? [], config.services)
+  ) {
+    respuestaFinal = `${respuestaFinal}\n\n${mensajeDeCierre(config, lead.items ?? [])}`;
+  }
+  // T-205: con los datos completos, el pedido pasa a la dueña (en `handle.ts`).
+  if (cierreTienda && datosDeCierre && (lead.items?.length ?? 0) > 0) {
+    const datos: DatosCierre = {
+      nombre: datosDeCierre.nombre ?? lead.name ?? undefined,
+      telefono: datosDeCierre.telefono,
+      direccion: datosDeCierre.direccion ?? lead.direccion ?? undefined,
+      formaPago: datosDeCierre.formaPago,
+    };
+    if (datosCompletos(datos)) cierreCompleto = datos;
+  }
+
+  // T-199: lo que la IA no supo responder se le avisa a la dueña (en `handle.ts`).
+  const consultasTienda = acciones.flatMap((a) => (a.tipo === "consultar_tienda" ? [a.pregunta] : []));
+  // T-202: la pausa y el aviso los decide `handle.ts`, que sabe si hay a quién avisarle.
+  const pasarAPersona = acciones.find((a) => a.tipo === "pasar_a_persona")?.motivo;
+
   const messages: OutgoingMessage[] = [
     {
       to: message.from,
@@ -952,11 +902,24 @@ export async function runAgentTurn(
       ...(opciones ? { options: opciones } : {}),
     },
   ];
-  return { lead, messages };
+  return {
+    lead,
+    messages,
+    ...(consultasTienda.length > 0 && { consultasTienda }),
+    ...(pasarAPersona !== undefined && { pasarAPersona }),
+    ...(cierreCompleto && { cierreTienda: cierreCompleto }),
+  };
 }
 
-const INTRO_CATALOGO = "¡Con gusto! Esto es lo que tenemos:";
-const CIERRE_CATALOGO = "¿Cuál le gustaría?";
+/** T-201: "La talla 6 del Jean de prueba está agotada. Tenemos: 8 y 10. ¿Cuál le sirve?" */
+export function respuestaOpcionAgotada(servicio: Service, opcion: string, nombreProducto: string): string {
+  const detalle = detallesDe(servicio)[0]?.nombre.toLowerCase() ?? "opción";
+  const agotadas = opcionesAgotadas(servicio);
+  const hay = (detallesDe(servicio)[0]?.opciones ?? []).filter((o) => !agotadas.includes(o));
+  if (hay.length === 0) return `El ${nombreProducto} está agotado en todas las ${detalle}s por ahora.`;
+  const lista = hay.length === 1 ? hay[0] : `${hay.slice(0, -1).join(", ")} y ${hay.at(-1)}`;
+  return `La ${detalle} ${opcion} del ${nombreProducto} está agotada. Tenemos: ${lista}. ¿Cuál le sirve?`;
+}
 
 /** T-185: el último mensaje del asistente le pedía el nombre al cliente. */
 const PIDE_NOMBRE = /\b(su nombre|tu nombre|a nombre de quien|como (le|te|lo|la) llamo|con quien tengo el gusto)\b/;
@@ -974,13 +937,4 @@ export function nombreComoRespuesta(texto: string): string | undefined {
   if (!/^[\p{L}][\p{L}'’-]*(\s+[\p{L}][\p{L}'’-]*){0,3}$/u.test(t)) return undefined;
   if (NO_ES_NOMBRE.test(t) || isGreeting(t) || isMenuRequest(t) || isResetRequest(t)) return undefined;
   return t;
-}
-
-// T-181: vive en `engine/catalogo-pdf.ts` (también decide cuándo va el PDF); se re-exporta por los tests de T-174.
-export { preguntaQueVenden };
-
-/** ¿La respuesta nombra el producto? Por la primera palabra de su nombre ("Disney" de "Disney+"). */
-function nombraProducto(respuesta: string, nombre: string): boolean {
-  const clave = foldAccents(nombre).toLowerCase().match(/[a-z0-9]+/)?.[0];
-  return clave ? foldAccents(respuesta).toLowerCase().includes(clave) : true;
 }

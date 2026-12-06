@@ -22,6 +22,7 @@ import type {
   ImageInput,
   InterpretInput,
   LLMContext,
+  UsoTokens,
 } from "@/core/ai/provider";
 import { buildSystemPrompt, buildUserMessage } from "@/core/ai/prompt";
 import {
@@ -184,6 +185,8 @@ export function buildChatRequest(
 /** Forma mínima esperada de una respuesta de chat completions. */
 interface ChatCompletionResponse {
   choices?: { message?: { content?: string }; finish_reason?: string }[];
+  /** T-194: lo que cobra el proveedor. En Gemini, completion_tokens incluye el razonamiento. */
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
 }
 
 /**
@@ -209,6 +212,8 @@ export class OpenAICompatibleProvider implements ILLMProvider {
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
   private readonly agentTimeoutMs: number;
+  /** T-194: tokens acumulados desde el último \`consumirUso()\`. Una instancia por mensaje (ver \`createLLMProvider\`). */
+  private uso: UsoTokens = { tokensIn: 0, tokensOut: 0 };
   private readonly transcripcionTimeoutMs: number;
   private readonly reasoningEffort?: string;
   private readonly transcripcion?: "gemini" | "whisper";
@@ -220,13 +225,23 @@ export class OpenAICompatibleProvider implements ILLMProvider {
     this.model = opts.model;
     this.fetchImpl = opts.fetchImpl ?? fetch;
     this.timeoutMs = opts.timeoutMs ?? 8000;
-    this.agentTimeoutMs = opts.agentTimeoutMs ?? 8000;
+    // T-209: 8 s alcanzaba con los modelos de antes; gemini-3.6-flash razona
+    // antes de responder y en el examen pasó de 8 s, el turno cayó al motor de
+    // respaldo y el cliente recibió una respuesta peor. Una respuesta buena a
+    // los 15 s es mejor que una mala a los 8 s en un chat de WhatsApp.
+    this.agentTimeoutMs = opts.agentTimeoutMs ?? 20000;
     // Una nota de voz larga tarda más en subir y transcribirse que un turno
     // de texto: no se le aplica el corte corto del agente.
     this.transcripcionTimeoutMs = Math.max(this.agentTimeoutMs, 20000);
     this.reasoningEffort = opts.reasoningEffort;
     this.supportsVision = opts.supportsVision ?? false;
     this.transcripcion = opts.transcripcion;
+  }
+
+  consumirUso(): UsoTokens | undefined {
+    const u = this.uso;
+    this.uso = { tokensIn: 0, tokensOut: 0 };
+    return u.tokensIn || u.tokensOut ? u : undefined;
   }
 
   /** Llamada cruda de chat completions. Lanza si falla (red, HTTP, timeout). */
@@ -249,6 +264,10 @@ export class OpenAICompatibleProvider implements ILLMProvider {
       throw new Error(`[${this.name}] HTTP ${res.status}: ${detail}`);
     }
     const data = (await res.json()) as ChatCompletionResponse;
+    // T-194: se suma ANTES de mirar si la respuesta vino vacía: una respuesta
+    // cortada igual se cobra, y es justo la que más importa ver.
+    this.uso.tokensIn += data.usage?.prompt_tokens ?? 0;
+    this.uso.tokensOut += data.usage?.completion_tokens ?? 0;
     const choice = data.choices?.[0];
     const text = choice?.message?.content?.trim();
     if (!text) {

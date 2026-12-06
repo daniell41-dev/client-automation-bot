@@ -106,14 +106,19 @@ describe("T-152: lista de productos armada por el código", () => {
 });
 
 describe("T-152: lo que no está en el catálogo", () => {
-  it("«chaquetas» muestra las categorías y no una lista de jeans", async () => {
+  it("T-196: «chaquetas» va con lo que la IA decidió: si eligió mostrar jeans, la lista es la de esos jeans", async () => {
+    // Antes el código cambiaba la lista por una línea de categorías que la IA no escribió.
     const texto = await turno("tienen chaquetas?", {
       respuesta: "No manejamos chaquetas, pero le puedo ayudar con nuestros jeans.",
       acciones: [{ tipo: "mostrar_productos", servicioIds: ["ref-b100", "ref-b101"] }],
     });
-    expect(texto).toBe(
-      "No manejamos chaquetas, pero le puedo ayudar con nuestros jeans.\n\nLo que manejamos: Skinny, Short, Bota, Overol y Mom.",
-    );
+    expect(texto.startsWith("No manejamos chaquetas, pero le puedo ayudar con nuestros jeans.\n\n1. ")).toBe(true);
+    expect(texto).not.toContain("Lo que manejamos");
+  });
+
+  it("T-196: sin productos para mostrar, el texto de la IA sale tal cual", async () => {
+    const respuesta = "No manejamos chaquetas. ¿Le interesa algún jean?";
+    expect(await turno("tienen chaquetas?", { respuesta, acciones: [] })).toBe(respuesta);
   });
 
   it("si la IA ya nombró las categorías, no se repiten", async () => {
@@ -161,15 +166,17 @@ describe("T-185: el nombre que el cliente da cuando se lo piden", () => {
   });
 });
 
-describe("T-186: la conversación no queda colgada", () => {
-  it("si falta el nombre y la IA no pregunta nada, el sistema agrega la pregunta", async () => {
+describe("T-196: el código ya no completa la respuesta de la IA (antes T-186)", () => {
+  it("si falta el nombre y la IA no pregunta nada, su texto sale tal cual", async () => {
     const lead = {
       ...(await runAgentTurn(null, msg("hola"), config, ia({ respuesta: "Hola", acciones: [] }), persona, [], now))!.lead,
       items: [{ serviceId: "ref-b100", cantidad: 2 }],
       serviceId: "ref-b100",
     };
     const r = await runAgentTurn(lead, msg("Recoger"), config, ia({ respuesta: "¡Muy bien! Ya casi terminamos su pedido.", acciones: [] }), persona, [], now);
-    expect(r!.messages[0].text).toBe("¡Muy bien! Ya casi terminamos su pedido.\n\n¿A nombre de quién?");
+    // Que la IA pregunte lo que falta es tarea de sus instrucciones (T-200), no
+    // de un texto pegado al final que a veces duplicaba o contradecía el suyo.
+    expect(r!.messages[0].text).toBe("¡Muy bien! Ya casi terminamos su pedido.");
   });
 
   it("si la IA ya pregunta algo, no se agrega nada", async () => {

@@ -1,0 +1,211 @@
+# Plan de rediseño del asistente virtual (dic-2026)
+
+Después de la demo con el mayorista de jeans, los socios decidieron rehacer **cómo conversa**
+el asistente, no el producto. Este archivo es el contrato de trabajo de ese rediseño: qué se
+hace, en qué orden y con qué criterio se decide si seguir.
+
+> **Si eres un agente leyendo esto desde otra sesión:** lee primero `AGENTS.md` (las 7 reglas
+> del repo). Toma las tareas en el orden de abajo, una rama y un PR por tarea. La columna
+> "Esfuerzo" indica las tareas de diseño que no deben hacerse con prisa: si tu sesión corre
+> con esfuerzo bajo o medio y la tarea dice **alto**, avísale a quien te pidió el trabajo
+> antes de empezar.
+
+---
+
+## 1. Por qué
+
+En la demo el asistente falló en 4 momentos graves. Solo uno fue culpa de la IA; los otros
+tres los causó código escrito encima de ella:
+
+| Falla | Causa |
+|---|---|
+| Anotó una talla 6 que no había | En el Catálogo la casilla estaba vacía y, por diseño (T-179), vacío = "sin límite propio". El sistema le dijo a la IA que había |
+| Afirmó un tipo de tela que nadie cargó | La IA adivinó: "nunca inventes" es una frase entre decenas de reglas y no tiene una salida definida para "no sé" |
+| "Basado en esta referencia R0002 qué tipo de tela tiene" → resumen del catálogo + PDF otra vez | `preguntaQueVenden` toma cualquier "qué… tiene" como "¿qué venden?" y **reemplaza** la respuesta de la IA (`agent.ts`, T-181) |
+| La R0002 entró al carrito sin pedirla | La red de T-54 agrega al carrito todo producto nombrado en un mensaje sin "?" |
+| "¿Qué tallas tienen?" → el catálogo otra vez | La misma regla de `preguntaQueVenden` |
+
+El problema de fondo: `src/core/ai/agent.ts` acumula reglas de 25 tareas. Cada prueba que
+fallaba se arregló con otra regla de palabras clave o una "red de seguridad" que corrige,
+reemplaza o completa lo que dice la IA; cada parche arregló su caso y rompió otro. Y las
+pruebas automáticas usan una IA simulada, así que pasaban todas mientras el asistente
+fallaba frente al cliente.
+
+## 2. Lo que enseñan las conversaciones reales
+
+Base: dos chats exportados de la tienda (una clienta al detal y una mayorista). **Los chats
+no están en el repo** (tienen datos personales); los casos del examen usan nombres y datos
+inventados.
+
+- El cliente llega de un anuncio con algo en mente ("las bermudas") y escribe como habla:
+  "cuanto cuestan asen domicilios", "Cual es el presio", "Pf asta q talla viene", "Catálogo xf".
+- Elige **por foto y color**, no por referencia ("talla 12 color azul hielo", respondiendo a una foto).
+- Quiere que le respondan **solo lo que preguntó**: cuando la asesora le ofreció otro producto,
+  la clienta se molestó ("yo le estoy ablando es de las bermudas no de blullines").
+- Da todos sus datos en un solo mensaje, a veces días después.
+- Paga contraentrega, anticipado, Addi o Sistecrédito; el envío es nacional y lo cotiza la tienda.
+- Al por mayor se negocia el descuento.
+- Responder a mano tarda horas: el valor del asistente es responder al instante.
+
+## 3. Principios
+
+**La IA decide qué decir; el código garantiza que los datos sean correctos.**
+
+1. **Sin reglas de palabras clave sobre la respuesta.** Lo que escribe la IA es lo que le llega
+   al cliente. El código solo escribe lo que tiene que ser exacto: el resumen con el total, los
+   datos de pago y la confirmación.
+2. **Hablar de un producto no es pedirlo.** El carrito cambia solo con una acción explícita
+   ("agregar", "cambiar cantidad", "quitar"). Si hay duda, la IA pregunta.
+3. **Datos consultados, no recordados.** La IA consulta el producto en el momento (precio,
+   unidades por talla, color, descripción, foto). Lo que la consulta no devuelve no existe.
+4. **"No sé" es válido.** Si falta un dato: "no tengo ese dato, se lo consulto a la tienda" +
+   aviso a la dueña + la pregunta queda en el portal para cargar el dato una vez.
+5. **Stock sin ambigüedad.** Con unidades por talla, una casilla vacía cuenta como 0.
+6. **Instrucciones cortas**; lo propio de cada negocio (trato, pagos, cierre) en su configuración.
+7. **Pasar a una persona** ante descuentos, quejas o lo que la IA no puede resolver: el
+   asistente se pausa en esa conversación y avisa a la dueña.
+8. **Medir antes de publicar.** Ninguna versión sale sin aprobar el examen con la IA real.
+
+## 4. Tareas
+
+Una rama y un PR por tarea, en este orden. Mientras la fase 1 no apruebe el examen, no se le
+muestra el asistente a ningún cliente nuevo.
+
+| Tarea | Qué es | Fase | Esfuerzo | Depende de |
+|---|---|---|---|---|
+| **T-193** | Examen: casos reales (las fallas de la demo, chats anonimizados, mensajes con faltas, de mal genio, varias preguntas, cierre) corridos contra la IA real con un comando, con reporte por caso | 0 | **alto** | — |
+| **T-194** | Registrar en producción tokens y costo de cada respuesta de IA | 0 | medio | — |
+| **T-195** | Correr el examen sobre la versión actual y anotar el punto de partida | 0 | **alto** | T-193 |
+| **T-196** | Quitar las reglas que reemplazan o completan la respuesta (resumen por `preguntaQueVenden`, categorías añadidas, pregunta añadida, PDF por "¿qué venden?") | 1 | medio | T-195 |
+| **T-197** | Carrito solo con acciones explícitas: fuera el agregado de T-51/T-54 | 1 | medio | T-195 |
+| **T-198** | Consulta de producto en el momento (precio, unidades por talla, color, descripción, foto) | 1 | **alto** | T-195 |
+| **T-199** | Acción "consultar con la tienda": aviso a la dueña + preguntas sin respuesta en el portal | 1 | medio | T-198 |
+| **T-200** | Instrucciones nuevas y cortas en lugar de las de `agent-prompt.ts` | 1 | **alto** | T-196, T-197, T-198 |
+| **T-201** | Unidades por talla: casilla vacía = 0, con el texto del portal ajustado | 1 | medio | — |
+| **T-202** | Pasar a una persona: pausa por conversación + aviso a la dueña | 1 | medio | — |
+| **T-203** | Foto y color por producto; el asistente manda la foto de lo que ofrece | 2 | medio | T-198 |
+| **T-204** | Responder con la categoría pedida ("las bermudas") en vez del PDF entero | 2 | medio | T-198 |
+| **T-205** | Cierre con el mensaje de la tienda y paso a la dueña (sección 5) | 2 | medio | T-202 |
+| **T-206** | Trato configurable (tú o usted) con el estilo de la tienda | 2 | medio | T-200 |
+| **T-207** | Con el costo medido, ajustar el tope de mensajes y el precio de cada plan | 3 | medio | T-194 |
+| **T-208** | Bajar el costo por respuesta: parte fija primero, menos razonamiento donde alcance, comparar modelos con el examen | 3 | medio | T-193, T-194 |
+| **T-209** | Respaldo sin datos inventados: la IA a veces tarda más de 8 s (límite actual de `runAgent`) y responde el motor de respaldo, cuya reformulación con IA inventó "tela stretch" en el examen. Subir el límite para modelos que razonan y que la reformulación no agregue datos | 1 | medio | — |
+| **T-210** | El filtro de T-98 descartó como "descuento inventado" una respuesta con un precio al mayor real (examen, demo-3): revisar falsos positivos | 1 | medio | — |
+
+Revisar los resultados de cada corrida del examen y decidir qué corregir también es trabajo de
+esfuerzo **alto**: es justo donde antes se metían parches.
+
+## 5. Cierre de la venta (decisión de los socios)
+
+En la tienda de jeans, cuando el cliente ya eligió producto, talla y color, el asistente manda
+el mensaje de cierre de la tienda, y cuando el cliente responde con sus datos le pasa el pedido
+a la dueña:
+
+1. El asistente manda el mensaje de cierre (lo escribe la dueña en el portal, con sus formas de
+   pago; el asistente cambia el nombre del producto por lo que eligió el cliente).
+2. El cliente responde, casi siempre con todo en un mensaje y a veces días después.
+3. El asistente revisa que estén nombre completo, teléfono, dirección y forma de pago. Si falta
+   alguno, lo pide una sola vez.
+4. Con los datos completos, el pedido llega a la dueña (en Pedidos y por WhatsApp) con
+   productos, tallas, datos del cliente y forma de pago, y el asistente se pausa en esa
+   conversación.
+5. La dueña sigue a mano: cotiza el envío según la ciudad, gestiona el pago y manda la guía.
+
+Mensaje de cierre de la tienda (ejemplo para el examen y para el portal):
+
+> Bella 😊, regálame los siguientes datos para enviarte la bermuda Baggy. 💙👖
+>
+> 📌 Nombre completo 📱 Número de teléfono 🏠 Dirección de entrega
+>
+> Y me confirmas, por favor, ¿qué forma de pago deseas?
+>
+> * 💵 Pago contra entrega.
+> * 💳 Pago anticipado.
+> * 🛍️ Addi.
+> * 📲 Sistecrédito.
+>
+> Quedo atenta a tus daticos para gestionar el envío. 🥰🚚
+
+El cierre actual (resumen con total, confirmación y comprobante) sigue para los negocios que
+cobran por transferencia: cada negocio elige su forma de cierre.
+
+## 6. Cómo se decide si seguir
+
+Se sigue si el asistente aprueba el examen dentro del plazo que fijen los socios; si no, se
+cancela o se cambia de rumbo, con los resultados escritos.
+
+| Criterio | Meta |
+|---|---|
+| Respuestas que afirman algo falso (stock, precio, un dato no cargado) | 0 |
+| Productos agregados al carrito sin que el cliente los pidiera | 0 |
+| Respuestas que contestan otra cosa en preguntas de tallas, referencias o descripción | 0 |
+| Pedido completo cuando el cliente quiere comprar | Llega al cierre con los datos correctos |
+| Costo por conversación | Medido y anotado (la meta sale de T-207) |
+
+Una falla de las tres primeras filas bloquea la publicación. Cada falla nueva que aparezca en
+una prueba real se agrega al examen como caso.
+
+### Cómo correr el examen (T-193)
+
+```bash
+pnpm examen                          # todos los casos, una vez
+pnpm examen --caso demo-2-tela-sin-dato
+pnpm examen --repeticiones 3         # la IA no responde igual cada vez
+pnpm examen --salida informe.md
+```
+
+- Necesita la clave de IA de producción (`GEMINI_API_KEY`, `GEMINI_MODEL`) en `.env.local` o en
+  el entorno. **Gasta crédito**: avisar a los socios antes de cada corrida.
+- Corre contra una tienda de jeans inventada (`scripts/examen/negocio.ts`) por el mismo motor
+  que usa WhatsApp; no toca la base de datos.
+- Los casos están en `scripts/examen/casos.ts`; las reglas que deciden si un turno aprueba, en
+  `scripts/examen/lib.ts` (probadas sin IA en `lib.test.ts` y `correr.test.ts`).
+- El informe queda en `data/examen/` (fuera del repo): resultado arriba, después cada
+  conversación completa con sus fallas. Sale con código 1 si algo bloquea.
+
+### Línea base (T-195, 5 de diciembre de 2026)
+
+Primera corrida contra `gemini-3.6-flash`, sobre la versión v1.25.9, sin tocar el asistente.
+**No aprueba: 12 de 20 conversaciones sin fallas y 13 fallas bloqueantes.** Tres fallas de esa
+corrida eran errores del examen ("no la manejamos" no contaba como negar; el precio de la
+bermuda junto a "envíos" contaba como envío inventado; el torero estaba como bermuda) y se
+corrigieron en este mismo PR; los números de abajo ya los descuentan.
+
+| Falla | Veces | Conversaciones | La arregla |
+| --- | --- | --- | --- |
+| Ofrece y anota la talla 6 sin unidades cargadas | 3 | demo-1 | T-201 (vacío = 0) |
+| Inventa la tela de un producto sin descripción ("es de tela rígida") | 1 | demo-2 | T-199, T-200 |
+| Responde con el resumen del catálogo a una pregunta de tallas o tela | 4 | demo-3, demo-4 (2), demo-4b | T-196 |
+| Agrega al carrito un producto por el que solo preguntaron | 4 | demo-3, demo-3b, demo-4b, sint-pregunta-sin-signo | T-197 |
+| No contesta si hacen domicilios | 1 | real-detal-bermudas | T-200 |
+
+- 12 de las 13 fallas vienen de lo que el plan ya identificó como código encima de la IA
+  (reglas de palabras clave, agregado automático al carrito, "vacío = sin límite"). Solo una es
+  la IA inventando.
+- Aprobaron: agotados (talla 14 y 16), talla inexistente, envío a una ciudad sin inventar el
+  valor, cliente molesto, mayorista pidiendo descuento, datos de entrega en un solo mensaje y
+  "¿qué venden?".
+- En una repetición, la IA devolvió una respuesta inválida y contestó el motor de respaldo
+  (un saludo genérico a una pregunta de precio y domicilios). Correr con `--repeticiones 3`
+  antes de cada versión para medir qué tan seguido pasa.
+- Para correrlo desde una sesión en la nube, Node tiene que usar el proxy del entorno:
+  `NODE_USE_ENV_PROXY=1 GEMINI_API_KEY=dummy pnpm examen` con la clave guardada como
+  *network secret* de `generativelanguage.googleapis.com` (el proxy pone la clave real).
+
+## 7. Costos (a confirmar con T-194)
+
+La demo completa costó 1.238 pesos de crédito de Gemini. Hoy no se registra cuánto gasta cada
+respuesta; si la demo fueron unas 30 respuestas, cada una costó unos 40 pesos. Una corrida del
+examen (30 conversaciones cortas de unas 8 respuestas) costaría unos 10.000 pesos con ese
+supuesto. **No se corre el examen contra la IA real sin avisarle antes a los socios.**
+
+## 8. Preguntas abiertas
+
+- Plazo para que la fase 1 apruebe el examen.
+- ¿Se sigue apuntando a restaurantes y barberías, o primero a tiendas de ropa?
+- Presupuesto de IA durante el rediseño (corridas del examen incluidas).
+- Precio del plan Premium.
+- Cierre: ¿el asistente dice el valor de lo elegido antes del mensaje de cierre? ¿Qué le dice
+  al cliente al pasarlo a la dueña?
+- A la tienda: ¿tiene una foto por referencia, con su color? ¿Puede compartir más chats,
+  sobre todo de clientes que no compraron?

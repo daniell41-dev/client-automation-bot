@@ -639,6 +639,16 @@ vive en [`20-plan-mayoristas.md`](./20-plan-mayoristas.md):
   T-106 seguimiento automático sin spam.
 - **Socia:** T-120 de qué anuncio escribe el cliente · T-121 catálogo en PDF al saludar.
 
+---
+
+## 4-quinquies. Rediseño del asistente virtual (dic-2026)
+
+Después de la demo con el mayorista de jeans, los socios decidieron rehacer cómo conversa el
+asistente: sin reglas de palabras clave sobre la respuesta de la IA, con datos consultados en
+el momento y un examen con la IA real antes de cada versión. El plan completo (causas, principios,
+tareas T-193 a T-208 con su orden y esfuerzo, cierre de venta y criterio para seguir o cancelar)
+vive en [`23-plan-rediseno-asistente.md`](./23-plan-rediseno-asistente.md).
+
 ## 5. Plantilla de PR (obligatoria)
 
 ```markdown
@@ -682,6 +692,9 @@ plan o se reinicie el período: con un cliente pagando, eso es un incidente, no 
 ---
 
 ## 7. Registro de cambios
+
+**v5 — dic-2026.** Agregada la sección 4-quinquies: rediseño del asistente virtual
+(T-193 a T-208), con el plan completo en `23-plan-rediseno-asistente.md`.
 
 **v4 — oct-2026.** Agregada la sección 4-ter: backlog de lanzamiento T-30 a T-44
 (belleza + restaurantes, antifraude, alta de dueñas, costos) y la propuesta de precio.

@@ -47,6 +47,8 @@ import {
 import { cuentaDelPago, describirCuenta } from "@/core/engine/cuenta-del-pago";
 import { decidirAccionWompi, type EstadoWompi } from "@/core/engine/pago-wompi";
 import { runAgentTurn } from "@/core/ai/agent";
+import { textoConsultaDuena } from "@/core/engine/consulta-tienda";
+import { textoCierreDuena } from "@/core/engine/cierre-tienda";
 import { pideNoContactar } from "@/core/engine/seguimientos";
 import { reformulacionSegura } from "@/core/ai/filtro-respuesta";
 import { isResetRequest } from "@/core/engine/intake";
@@ -844,6 +846,52 @@ export async function handleIncoming(
     result = respond(existing, message, config, now);
   }
 
+  // T-205: el cliente mandó sus datos para cerrar (cierre a la manera de la
+  // tienda). La dueña recibe el pedido por WhatsApp y sigue ella: cotiza el
+  // envío y manda la guía. El asistente se pausa con ese cliente para no
+  // cruzarse con ella. Sin número de Notificaciones no hay a quién pasárselo:
+  // queda en el registro y el asistente sigue atendiendo.
+  if (result.cierreTienda) {
+    console.log(`[Cierre] ${config.slug}: datos de cierre completos de un cliente`);
+    if (notifier && config.notifyPhoneNumber) {
+      result.lead.atencionHumanaDesde = now.toISOString();
+      try {
+        await notifier.send({ to: config.notifyPhoneNumber, text: textoCierreDuena(config, result.lead, result.cierreTienda) });
+      } catch (err) {
+        console.error("[Cierre] no se pudo avisar a la dueña:", err);
+      }
+    }
+  }
+
+  // T-202: la IA pasó la conversación a la dueña (descuento, queja, algo que
+  // no puede resolver). Mismo camino que T-155: se pausa el asistente con
+  // este cliente y se le avisa a la dueña. Sin número de Notificaciones no se
+  // pausa: dejaría al cliente esperando a alguien que nunca se entera.
+  if (result.pasarAPersona !== undefined && notifier && config.notifyPhoneNumber) {
+    result.lead.atencionHumanaDesde = now.toISOString();
+    try {
+      await notifier.send({
+        to: config.notifyPhoneNumber,
+        text: textoAvisoDuena(config, result.lead, `${message.text} (motivo: ${result.pasarAPersona})`),
+      });
+    } catch (err) {
+      console.error("[Atención] no se pudo avisar a la dueña del paso a persona:", err);
+    }
+  }
+
+  // T-199: lo que el asistente no supo responder le llega a la dueña. Sin
+  // número de Notificaciones solo queda en el registro: el cliente igual
+  // recibió "lo consulto con la tienda", y la dueña lo ve en Conversaciones.
+  for (const pregunta of result.consultasTienda ?? []) {
+    console.log(`[Consulta] ${config.slug}: el asistente no supo responder "${pregunta.slice(0, 80)}"`);
+    if (!notifier || !config.notifyPhoneNumber) continue;
+    try {
+      await notifier.send({ to: config.notifyPhoneNumber, text: textoConsultaDuena(config, result.lead, pregunta) });
+    } catch (err) {
+      console.error("[Consulta] no se pudo avisar a la dueña:", err);
+    }
+  }
+
   // Red de seguridad del motor determinista (solo si NO se usó el agente:
   // el agente ya razona con IA, no necesita este segundo intento). El motor
   // no reconoció el mensaje — si hay IA, le pedimos que lo traduzca a una
@@ -1097,6 +1145,21 @@ export async function handleIncoming(
   // Modo guiado: con el "cerebro con IA" apagado, o sin persona/sessionRepo,
   // no se reformula (solo plantillas y reglas).
   if (!llm || !sessionRepo || !persona || config.ai?.enabled === false) {
+    return { messages, modo: "guiado", motivoFallback };
+  }
+
+  // T-209: si el negocio usa el agente y este turno falló (la IA tardó o no
+  // devolvió un turno válido), el borrador del motor sale TAL CUAL. En el
+  // examen, la reformulación con IA de ese borrador leyó la pregunta del
+  // cliente en el historial ("¿la tela es estrés o rígido?") y agregó "la tela
+  // es stretch", un dato que no existe. Un mensaje más seco pero cierto es
+  // mejor que uno amable con un dato inventado. El modo guiado elegido a
+  // propósito sigue reformulando como siempre.
+  if (motivoFallback) {
+    const sesion = session ?? (await getOrCreateSession(sessionRepo, message, reiniciarHilo));
+    sesion.history.push({ role: "user", text: message.text, timestamp: message.timestamp });
+    for (const m of messages) sesion.history.push({ role: "assistant", text: m.text, timestamp: now.toISOString() });
+    await sessionRepo.save(sesion);
     return { messages, modo: "guiado", motivoFallback };
   }
 

@@ -27,6 +27,7 @@ import type {
   ImageInput,
   InterpretInput,
   LLMContext,
+  UsoTokens,
 } from "@/core/ai/provider";
 import type { AgentResponse } from "@/core/ai/agent-schema";
 import type { ImageDescription } from "@/core/ai/image-schema";
@@ -63,6 +64,7 @@ export class ResilientProvider implements ILLMProvider {
     llamadas: number,
     fallbacks = 0,
     imagenes = 0,
+    uso?: UsoTokens,
   ): Promise<void> {
     if (!this.usage) return;
     try {
@@ -72,6 +74,10 @@ export class ResilientProvider implements ILLMProvider {
         llamadas,
         fallbacks,
         imagenes,
+        // T-194: hasta acá las columnas tokens_in/tokens_out existían pero
+        // quedaban en 0: el costo real por negocio solo se podía adivinar
+        // con el saldo de Google.
+        ...(uso && { tokensIn: uso.tokensIn, tokensOut: uso.tokensOut }),
       });
     } catch (err) {
       console.error("[AI] no se pudo registrar el uso en uso_ia:", err);
@@ -82,10 +88,10 @@ export class ResilientProvider implements ILLMProvider {
     for (const provider of this.providers) {
       try {
         const result = await provider.enhance(ctx);
-        await this.registrar(provider.model ?? "?", 1);
+        await this.registrar(provider.model ?? "?", 1, 0, 0, provider.consumirUso?.());
         return result;
       } catch (err) {
-        await this.registrar(provider.model ?? "?", 1);
+        await this.registrar(provider.model ?? "?", 1, 0, 0, provider.consumirUso?.());
         console.error(
           `[AI] ${provider.model ?? "proveedor"} falló (enhance), probando el siguiente:`,
           err,
@@ -100,10 +106,10 @@ export class ResilientProvider implements ILLMProvider {
     for (const provider of this.providers) {
       try {
         const result = await provider.extractDateTime(input);
-        await this.registrar(provider.model ?? "?", 1);
+        await this.registrar(provider.model ?? "?", 1, 0, 0, provider.consumirUso?.());
         return result;
       } catch (err) {
-        await this.registrar(provider.model ?? "?", 1);
+        await this.registrar(provider.model ?? "?", 1, 0, 0, provider.consumirUso?.());
         console.error(
           `[AI] ${provider.model ?? "proveedor"} falló (extractDateTime), probando el siguiente:`,
           err,
@@ -118,10 +124,10 @@ export class ResilientProvider implements ILLMProvider {
     for (const provider of this.providers) {
       try {
         const result = await provider.interpret(input);
-        await this.registrar(provider.model ?? "?", 1);
+        await this.registrar(provider.model ?? "?", 1, 0, 0, provider.consumirUso?.());
         return result;
       } catch (err) {
-        await this.registrar(provider.model ?? "?", 1);
+        await this.registrar(provider.model ?? "?", 1, 0, 0, provider.consumirUso?.());
         console.error(
           `[AI] ${provider.model ?? "proveedor"} falló (interpret), probando el siguiente:`,
           err,
@@ -142,13 +148,13 @@ export class ResilientProvider implements ILLMProvider {
     for (const provider of this.providers) {
       try {
         const result = await provider.runAgent(input);
-        await this.registrar(provider.model ?? "?", 1);
+        await this.registrar(provider.model ?? "?", 1, 0, 0, provider.consumirUso?.());
         if (result) return result;
         console.error(
           `[AI] ${provider.model ?? "proveedor"} devolvió un JSON inválido en runAgent, probando el siguiente`,
         );
       } catch (err) {
-        await this.registrar(provider.model ?? "?", 1);
+        await this.registrar(provider.model ?? "?", 1, 0, 0, provider.consumirUso?.());
         console.error(
           `[AI] ${provider.model ?? "proveedor"} falló (runAgent), probando el siguiente:`,
           err,
@@ -171,13 +177,13 @@ export class ResilientProvider implements ILLMProvider {
       if (!provider.supportsVision || !provider.describeImage) continue;
       try {
         const result = await provider.describeImage(input);
-        await this.registrar(provider.model ?? "?", 1, 0, 1);
+        await this.registrar(provider.model ?? "?", 1, 0, 1, provider.consumirUso?.());
         if (result) return result;
         console.error(
           `[AI] ${provider.model ?? "proveedor"} devolvió un JSON inválido en describeImage, probando el siguiente`,
         );
       } catch (err) {
-        await this.registrar(provider.model ?? "?", 1, 0, 1);
+        await this.registrar(provider.model ?? "?", 1, 0, 1, provider.consumirUso?.());
         console.error(
           `[AI] ${provider.model ?? "proveedor"} falló (describeImage), probando el siguiente:`,
           err,
@@ -199,13 +205,13 @@ export class ResilientProvider implements ILLMProvider {
       if (!provider.supportsVision || !provider.describePaymentReceipt) continue;
       try {
         const result = await provider.describePaymentReceipt(input);
-        await this.registrar(provider.model ?? "?", 1, 0, 1);
+        await this.registrar(provider.model ?? "?", 1, 0, 1, provider.consumirUso?.());
         if (result) return result;
         console.error(
           `[AI] ${provider.model ?? "proveedor"} devolvió un JSON inválido en describePaymentReceipt, probando el siguiente`,
         );
       } catch (err) {
-        await this.registrar(provider.model ?? "?", 1, 0, 1);
+        await this.registrar(provider.model ?? "?", 1, 0, 1, provider.consumirUso?.());
         console.error(
           `[AI] ${provider.model ?? "proveedor"} falló (describePaymentReceipt), probando el siguiente:`,
           err,
@@ -226,10 +232,10 @@ export class ResilientProvider implements ILLMProvider {
       if (!provider.transcribeAudio) continue;
       try {
         const texto = await provider.transcribeAudio(input);
-        await this.registrar(provider.model ?? "?", 1);
+        await this.registrar(provider.model ?? "?", 1, 0, 0, provider.consumirUso?.());
         if (texto) return texto;
       } catch (err) {
-        await this.registrar(provider.model ?? "?", 1);
+        await this.registrar(provider.model ?? "?", 1, 0, 0, provider.consumirUso?.());
         console.error(
           `[AI] ${provider.model ?? "proveedor"} falló (transcribeAudio), probando el siguiente:`,
           err,

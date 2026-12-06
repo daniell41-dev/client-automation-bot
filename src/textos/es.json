@@ -524,7 +524,7 @@
       },
       "stockPorOpcion": {
         "titulo": "Unidades por {detalle}",
-        "ayuda": "Escriba cuántas hay de cada una (0 = agotada). El total se calcula solo y el asistente virtual no vende una {detalle} agotada. Vacío = sin límite propio. Cambie un número solo para corregir el inventario: al guardar, solo se actualizan las que cambie.",
+        "ayuda": "Escriba cuántas hay de cada una. Vacía o en 0 = agotada: el asistente virtual no la ofrece ni la vende. El total se calcula solo. Cambie un número solo para corregir el inventario: al guardar, solo se actualizan las que cambie.",
         "calculado": "Se calcula con las unidades por {detalle}."
       },
       "tasa": {
@@ -683,6 +683,9 @@
       "costoDelDomicilio": "Costo del domicilio",
       "t0SinCosto": "0 = sin costo",
       "seSumaAlTotal": "Se suma al total cuando el cliente elige domicilio. Vacío o 0: no se cobra aparte.",
+      "mensajeDeCierre": "Mensaje para cerrar la venta (opcional)",
+      "mensajeDeCierrePlaceholder": "Ej.: ¡Hola! 😊 Regálame estos datos para enviarte {producto}: 📌 Nombre completo 📱 Teléfono 🏠 Dirección de entrega. ¿Qué forma de pago prefieres? Contraentrega, anticipado, Addi o Sistecrédito.",
+      "mensajeDeCierreAyuda": "Si lo escribe, el asistente cierra así: confirma lo que eligió el cliente con su precio, le manda este mensaje y, cuando el cliente responde con sus datos, se los envía a usted por WhatsApp y deja de responderle para que usted cotice el envío. {producto} se cambia por lo que eligió. Vacío: el cierre de siempre (resumen, confirmación y comprobante).",
       "horariosDeAtencion": "Horarios de atención",
       "elAsistenteNoAcepta": "El asistente no acepta citas fuera de estos horarios.",
       "cerrado": "Cerrado",

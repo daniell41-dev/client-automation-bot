@@ -49,6 +49,8 @@ describe("T-98: precios y descuentos inventados (el cliente intentó negociar co
 
   it("descuentos, porcentajes y regalos que el negocio no ofrece", () => {
     bloquea("Listo, le hago 50% de descuento", "descuento_inventado");
+    bloquea("Le hago un descuento si lleva 30", "descuento_inventado");
+    bloquea("Le queda con descuento de $5.000", "descuento_inventado");
     bloquea("Hoy la gaseosa va de regalo 🎁", "descuento_inventado");
     bloquea("Tranquilo, el pedido le sale gratis", "descuento_inventado");
   });
@@ -134,5 +136,12 @@ describe("T-163: precios en bolívares, dólares y USDT", () => {
   it("si la dueña quita una moneda, su precio viejo ya no vale", () => {
     const sinUsdt = { ...netflix, monedasExtra: ["USD"] } as unknown as BusinessConfig;
     expect(revisarRespuestaIA("Son 10,5 USDT.", sinUsdt).ok).toBe(false);
+  });
+});
+
+describe("T-210: nombrar un descuento no es ofrecerlo", () => {
+  it("pasarle la solicitud de descuento a la tienda no se bloquea", () => {
+    expect(revisarRespuestaIA("Ya le paso su solicitud de descuento al equipo de la tienda; en breve le escriben 🙌", config)).toEqual({ ok: true });
+    expect(revisarRespuestaIA("Lo del descuento lo define la dueña, ya le aviso.", config)).toEqual({ ok: true });
   });
 });

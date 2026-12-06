@@ -63,7 +63,15 @@ function montos(texto: string): number[] {
  * decirse).
  */
 const PALABRAS_REGALO = /\b(gratis|de regalo|regalamos|regalo|cortes[ií]a|sin costo|obsequio|de obsequio)\b/i;
-const DESCUENTO = /\d{1,3}\s?%|\bdescuento\b|\brebaja\b/i;
+/**
+ * T-210: un descuento OFRECIDO (un porcentaje, "descuento de $5.000", "le
+ * hago un descuento"), no la palabra suelta. Antes bastaba que apareciera
+ * "descuento": "ya le paso su solicitud de descuento al equipo" se descartaba
+ * y el cliente recibía un mensaje genérico, justo cuando la IA hacía lo
+ * correcto (T-202: pasarle la negociación a la dueña).
+ */
+const DESCUENTO =
+  /\d{1,3}\s?%|\b(descuento|rebaja)\s+(de|del)\s+\$?\s?\d|\b(le|te|les|se\s+lo|se\s+la)\s+(hago|hacemos|damos|doy|dejo|dejamos|aplico|aplicamos)\s+(un|una|el|la)?\s*(descuento|rebaja)|\b(con|tiene|lleva)\s+(un|una)?\s*(descuento|rebaja)\b/i;
 
 /**
  * Pedazos que solo existen en el prompt del sistema o en el formato de
@@ -73,7 +81,7 @@ const DESCUENTO = /\d{1,3}\s?%|\bdescuento\b|\brebaja\b/i;
 const MARCAS_INTERNAS = [
   /\[SE (VENDE|AGENDA)/i,
   /"tipo"\s*:/,
-  /\b(guardar_(nombre|fecha|modalidad|direccion|cantidad)|elegir_servicio|quitar_producto|anotar_cambio|mostrar_productos|fuera_de_contexto)\b/,
+  /\b(guardar_(nombre|fecha|modalidad|direccion|cantidad)|elegir_servicio|quitar_producto|anotar_cambio|mostrar_productos|fuera_de_contexto|consultar_tienda|pasar_a_persona|pedir_datos_cierre|datos_cierre)\b/,
   /\bsystem prompt\b/i,
   /\binstrucciones del sistema\b/i,
   /los [ÚU]NICOS que existen/,

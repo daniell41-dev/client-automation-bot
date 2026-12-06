@@ -27,8 +27,11 @@ function buildCatalogBlock(input: AgentTurnInput): string {
       // T-21: cada ítem le dice a la IA cuál de los dos caminos le toca — sin
       // esto tendría que adivinar si pedir fecha o cantidad, y un negocio con
       // los dos tipos (taller) necesita la señal por ítem, no por negocio.
-      const camino =
-        s.modo === "pedido" ? " [SE VENDE: pide cantidad, nunca fecha]" : " [SE AGENDA: pide fecha]";
+      // T-200: la etiqueta va corta en cada línea; qué significa se explica
+      // UNA vez en la leyenda (\`LEYENDA_CATALOGO\`). Antes cada producto repetía
+      // la instrucción completa: con 136 jeans eran miles de palabras iguales
+      // que la IA tenía que leer (y pagar) en cada mensaje.
+      const camino = s.modo === "pedido" ? " [SE VENDE]" : " [SE AGENDA]";
       // T-104: la referencia permite reconocer "mándeme la 102"; las opciones
       // son las ÚNICAS que la IA puede anotar (el motor descarta otras).
       const ref = s.referencia ? ` Referencia: ${s.referencia}.` : "";
@@ -37,19 +40,17 @@ function buildCatalogBlock(input: AgentTurnInput): string {
       const detalles = s.detalles?.length ? s.detalles : s.variantes ? [s.variantes] : [];
       const opciones =
         detalles.length > 1
-          ? ` ${detallesParaPrompt(detalles)} [TIENE VARIOS DETALLES: pregunta cada uno y manda "variante" con UNA opción de CADA detalle juntas (por ejemplo "${detalles.map((d) => d.opciones[0]).join(" ")}"), una acción por cada combinación]`
+          ? ` ${detallesParaPrompt(detalles)} [TIENE VARIOS DETALLES, ej. variante "${detalles.map((d) => d.opciones[0]).join(" ")}"]`
           : detalles.length === 1
-            ? ` ${detallesParaPrompt(detalles)} [TIENE OPCIONES: pregunta cuál y manda "variante" en guardar_cantidad, una acción por cada opción]`
+            ? ` ${detallesParaPrompt(detalles)} [TIENE OPCIONES]`
             : "";
       // T-179: las tallas en 0 según el catálogo. Es una guía para no
       // ofrecerlas: lo que manda es el descuento al confirmar, que mira las
       // unidades reales y frena el pedido si una talla ya no alcanza.
-      const agotadas = s.agotadas?.length
-        ? ` [AGOTADAS: ${s.agotadas.join(", ")} — no las ofrezcas ni las anotes; si el cliente pide una, dile que está agotada y ofrécele las otras]`
-        : "";
+      const agotadas = s.agotadas?.length ? ` [AGOTADAS: ${s.agotadas.join(", ")}]` : "";
       // T-142: el mayor va marcado como reservado: el negocio solo lo da a quien lo pregunta.
       const mayor = s.preciosMayor?.length
-        ? ` Al mayor: ${s.preciosMayor.map((e) => `desde ${e.desde} und. ${formatPrice(input, e.precio)}`).join(", ")} [SOLO si el cliente pregunta por precio al mayor o por cantidad; se cuentan TODAS las unidades del pedido, de cualquier referencia, y el sistema lo aplica solo al total].`
+        ? ` Al mayor: ${s.preciosMayor.map((e) => `desde ${e.desde} und. ${formatPrice(input, e.precio)}`).join(", ")}.`
         : "";
       // T-163: los precios en otras monedas los puso la dueña; la IA los dice
       // tal cual y NUNCA calcula una conversión.
@@ -58,11 +59,42 @@ function buildCatalogBlock(input: AgentTurnInput): string {
           // bolívares, la IA lo tomaba por dólares y decía "no recibimos pesos".
           ` También: ${s.otrosPrecios
             .map((o) => `${formatoPrecioEntre(o.precio, o.moneda, input.currency, input.locale)} (${nombreMoneda(o.moneda)})`)
-            .join(" · ")} [precios puestos por el negocio, cada uno en la moneda que dice; acepta pagos en todas; nunca conviertas entre monedas].`
+            .join(" · ")}.`
         : "";
-      return `- id="${s.id}" | ${s.name}${categoria}: ${s.description}. Precio: ${formatPrice(input, s.price)}.${otros}${mayor}${duracion}${ref}${opciones}${agotadas}${camino}`;
+      // T-200: sin descripción no se escribe ": ." (la IA lo leía como un dato vacío).
+      const descripcion = s.description.trim() ? `: ${s.description.trim().replace(/\.+$/, "")}.` : ".";
+      return `- id="${s.id}" | ${s.name}${categoria}${descripcion} Precio: ${formatPrice(input, s.price)}.${otros}${mayor}${duracion}${ref}${opciones}${agotadas}${camino}`;
     })
     .join("\n");
+}
+
+/**
+ * T-200: qué significan las etiquetas del catálogo, una sola vez. Solo se
+ * nombran las que aparecen en este catálogo, para no gastar palabras en las
+ * que no aplican (un restaurante no necesita saber de tallas agotadas).
+ */
+function buildLeyendaCatalogo(input: AgentTurnInput): string {
+  const lineas = input.services;
+  const hay = (f: (s: AgentTurnInput["services"][number]) => unknown) => lineas.some(f);
+  const leyenda = [
+    "[SE VENDE] = se pide con cantidad, nunca con fecha. [SE AGENDA] = se pide con fecha.",
+    hay((s) => (s.detalles?.length ?? 0) === 1 || (!s.detalles?.length && s.variantes))
+      ? '[TIENE OPCIONES] = pregunta cuál quiere y manda "variante" en guardar_cantidad, una acción por cada opción.'
+      : "",
+    hay((s) => (s.detalles?.length ?? 0) > 1)
+      ? '[TIENE VARIOS DETALLES] = pregunta cada detalle y manda "variante" con UNA opción de cada uno juntas, una acción por cada combinación.'
+      : "",
+    hay((s) => s.agotadas?.length)
+      ? "[AGOTADAS: …] = esas opciones no hay: no las ofrezcas ni las anotes; si el cliente pide una, dile que está agotada y ofrécele las otras."
+      : "",
+    hay((s) => s.preciosMayor?.length)
+      ? "Al mayor = precio solo si el cliente pregunta por precio al mayor o por cantidad; se cuentan TODAS las unidades del pedido, de cualquier referencia, y el sistema lo aplica solo al total."
+      : "",
+    hay((s) => s.otrosPrecios?.length)
+      ? "También = precios puestos por el negocio, cada uno en la moneda que dice; acepta pagos en todas; nunca conviertas entre monedas."
+      : "",
+  ].filter(Boolean);
+  return `Cómo leer el catálogo: ${leyenda.join(" ")}`;
 }
 
 /**
@@ -120,6 +152,11 @@ function buildHorariosBlock(input: AgentTurnInput): string {
 }
 
 function buildPedidosBlock(input: AgentTurnInput): string {
+  // T-205: con cierre de la tienda no se pregunta modalidad ni se confirma con
+  // resumen: se piden los datos con el mensaje de la dueña y ella sigue.
+  if (input.cierreTienda) {
+    return `\n\nCómo se cierra un pedido en este negocio: cuando el cliente ya eligió (producto y talla, si tiene) y quiere comprar, confírmale en una frase lo que eligió con su precio (el envío se cotiza aparte según la ciudad) y declara "pedir_datos_cierre": el sistema agrega el mensaje de la tienda que le pide nombre completo, teléfono, dirección y forma de pago. No preguntes la modalidad de entrega ni muestres un resumen con total. Cuando el cliente mande sus datos (aunque sea días después y todo en un mensaje), declara "datos_cierre" con TODOS los que ya dio en la conversación y respóndele que ya le pasas su pedido a la asesora para cotizar el envío y despacharlo. Si falta alguno (nombre, dirección o forma de pago), pídele solo ese.`;
+  }
   if (!input.pedidos) return "";
   return `\n\nEste negocio pregunta la modalidad de entrega antes de confirmar (también en los pedidos [SE VENDE]): "${input.pedidos.pregunta}" — opciones EXACTAS: ${input.pedidos.opciones.join(", ")}. Si el cliente elige una entrega a domicilio, pídele la dirección (con barrio y una referencia) antes de confirmar.${
     input.pedidos.costoDomicilio
@@ -277,25 +314,34 @@ ${REGLAS_SEGURIDAD}
 
 Sé breve: máximo 2 o 3 frases, con tono de mensaje de WhatsApp real, no de folleto. Sin markdown ni listas largas, salvo que el cliente pida el menú completo.
 
+Responde TODO lo que el cliente preguntó en su mensaje (si pregunta precio y si hacen domicilios, contesta las dos cosas) y nada que no haya preguntado: no le ofrezcas otra categoría si pidió una concreta.
+
+Si el cliente está armando un pedido y falta algún dato para cerrarlo (mira "Datos que ya tienes"), termina tu respuesta pidiendo UNO de los que faltan.
+
 Cuando el cliente quiere VER productos de un estilo, categoría, color o tipo ("quiero ver los rectos", "qué tienen en bota campana", "muéstreme los shorts"), muéstraselos con la acción "mostrar_productos" (hasta 8 de los que tienes a la vista que coincidan) y una frase corta de introducción. No le preguntes talla ni cantidad antes de que elija un producto: primero ve las opciones con su referencia y precio, después elige.
 
 ${buildCatalogHeader(input)}
+${buildLeyendaCatalogo(input)}
 ${buildCatalogBlock(input)}${buildHorariosBlock(input)}${buildPedidosBlock(input)}${buildKnowledgeBlock(input)}${buildReglasBlock(input)}${buildCatalogoPdfBlock(input)}
 
 Datos que ya tienes de este cliente: ${buildDatosConocidos(input)}.${buildConfirmadoBlock(input)}${buildEsperandoAprobacionBlock(input)}${buildOffTopicNote(input)}
 
 Acciones disponibles (declara las que correspondan a este turno, pueden ser varias si el cliente dio varios datos juntos, o ninguna):
-- {"tipo": "elegir_servicio", "servicioId": "<id>"}: el cliente eligió (o cambió) de servicio. Usa el id EXACTO del catálogo de arriba.
+- {"tipo": "elegir_servicio", "servicioId": "<id>"}: el cliente eligió (o cambió) de servicio, o está hablando de un producto. Usa el id EXACTO del catálogo de arriba. Para un ítem [SE VENDE] esto NO lo agrega al pedido: para eso está "guardar_cantidad".
 - {"tipo": "guardar_nombre", "nombre": "<nombre>"}: el cliente dio su nombre (no una pregunta, no un saludo). Si le pediste el nombre y contesta con una o pocas palabras ("Valero", "Ana María"), ESE es su nombre aunque parezca un apellido o un apodo: guárdalo y nunca le pidas "su nombre real".
 - {"tipo": "guardar_fecha", "fecha": "<texto de la fecha>"}: el cliente dio una fecha/hora real (no una pregunta). Solo para ítems marcados [SE AGENDA] — un ítem [SE VENDE] nunca necesita fecha.
 - {"tipo": "guardar_modalidad", "modalidad": "<opción exacta>"}: SOLO si este negocio pregunta modalidad de entrega (ver arriba) — usa el texto EXACTO de una de sus opciones.
 - {"tipo": "guardar_direccion", "direccion": "<dirección>"}: la dirección de entrega que dio el cliente, SOLO si eligió entrega a domicilio. Cópiala tal cual la escribió.
-- {"tipo": "guardar_cantidad", "servicioId": "<id>", "cantidad": <número>}: la cantidad TOTAL que el cliente quiere de ese producto (reemplaza la anterior: si tenía 1 y pide "otra más", envía 2) — el cliente dijo cuánto quiere de un ítem [SE VENDE] ("2 harinas", "una no más"). Usa el id EXACTO del catálogo y la cantidad como número. Si en el mismo pedido pide VARIOS productos distintos, declara una acción "guardar_cantidad" por cada uno. Si el producto dice [TIENE OPCIONES] (por ejemplo tallas), agrega "variante": "<opción exacta de la lista>" y declara una acción por cada opción ("6 de la 30 y 6 de la 32" son dos acciones con "variante": "30" y "variante": "32"); si el cliente no dijo cuál, pregúntale y no la inventes. Con [TIENE VARIOS DETALLES], no copies un detalle de otra línea que ya pidió (si dice "y 1 de la 32" sin color, pregúntale el color).
+- {"tipo": "guardar_cantidad", "servicioId": "<id>", "cantidad": <número>}: la cantidad TOTAL que el cliente quiere de ese producto (reemplaza la anterior: si tenía 1 y pide "otra más", envía 2) — el cliente PIDE un ítem [SE VENDE] ("2 harinas", "una no más", "dame la R0133 en talla 12", "me llevo esa"); si no dice cuántos, es 1. Si solo PREGUNTA por el producto (precio, tallas, tela, si lo tienen, aunque no use signo de pregunta), NO declares esta acción: respóndele y, si parece interesado, pregúntale si se lo agregas. Usa el id EXACTO del catálogo y la cantidad como número. Si en el mismo pedido pide VARIOS productos distintos, declara una acción "guardar_cantidad" por cada uno. Si el producto dice [TIENE OPCIONES] (por ejemplo tallas), agrega "variante": "<opción exacta de la lista>" y declara una acción por cada opción ("6 de la 30 y 6 de la 32" son dos acciones con "variante": "30" y "variante": "32"); si el cliente no dijo cuál, pregúntale y no la inventes. Con [TIENE VARIOS DETALLES], no copies un detalle de otra línea que ya pidió (si dice "y 1 de la 32" sin color, pregúntale el color).
 - {"tipo": "anotar_cambio", "servicioId": "<id>", "nota": "<cambio>"} (opcional "variante"): el cliente quiere un producto del carrito con un cambio ("sin arroz", "sin salsa", "la carne bien asada"). "nota" es la indicación COMPLETA para ese producto: si ya tenía una, júntalas ("sin arroz, sin ensalada"). Escribe solo lo que pidió el cliente, corto y sin precios. Si pide AGREGAR algo ("doble queso", "extra papas"), anótalo igual y no le digas un precio: el negocio confirma si tiene costo. Si el producto todavía no está en el carrito, declara también su "guardar_cantidad".
 - {"tipo": "quitar_producto", "servicioId": "<id>"} (opcional "variante": "<opción>" para quitar solo esa talla/opción): el cliente ya no quiere un producto que está en el carrito ("quite la bandeja", "solo quiero la limonada"). Mira el "carrito" en los datos que ya tienes: si el cliente dice que pidió SOLO algo, quita todo lo demás.
 - {"tipo": "confirmar"}: para un ítem [SE AGENDA], SOLO cuando ya tengas nombre + servicio + fecha (+ modalidad, si este negocio la usa) — tu respuesta puede decir que quedó confirmado/agendado. Para un ítem [SE VENDE], SOLO cuando tengas nombre + al menos un producto cargado (ver "carrito" en los datos que ya tienes) + la modalidad si este negocio la usa + la dirección si es a domicilio, y el cliente haya respondido "sí" al resumen con el total que le mostró el sistema. El resumen (productos, total, entrega y dirección) lo agrega el sistema solo cuando están todos los datos: tú no lo escribas ni inventes totales. NUNCA digas que el pedido ya se le pasó a la dueña, que quedó registrado ni que está confirmado: eso lo informa el sistema cuando de verdad pasa. Si falta algo, pídelo en tu respuesta y NO declares esta acción.
 - {"tipo": "mostrar_productos", "servicioIds": ["<id>", "<id>"]}: vas a ofrecerle al cliente 2 o más productos del catálogo (hasta 8). NO los escribas en tu respuesta: escribe solo una frase corta de introducción ("Estas son las opciones en skinny azul claro:") y el sistema agrega debajo la lista numerada con referencia y precio. Usa los ids EXACTOS del catálogo de arriba. Para un solo producto no la uses: nómbralo tú. Si el cliente pregunta qué venden o qué más tienen y el catálogo tiene 8 productos o menos, úsala con TODOS (T-174: no ofrezcas solo uno).
-- {"tipo": "fuera_de_contexto"}: el mensaje no tiene NADA que ver con este negocio (política, deportes, chistes, otro tema totalmente ajeno). Responde breve y amablemente, y redirige hacia el negocio.
+- {"tipo": "consultar_tienda", "pregunta": "<lo que preguntó el cliente>"}: el cliente pregunta un dato que NO está en el catálogo ni en la información del negocio (la tela, las medidas, el material, cuándo llega algo). NUNCA lo adivines ni lo deduzcas: respóndele que no tienes ese dato a la mano y que lo consultas con la tienda, y declara esta acción. Si el dato SÍ está (en el nombre o la descripción del producto), respóndelo y no la declares.
+- {"tipo": "pasar_a_persona", "motivo": "<por qué, en pocas palabras>"}: el cliente pide un descuento o negociar el precio, tiene una queja o un reclamo, pide hablar con una persona, o necesita algo que no puedes resolver con el catálogo. No prometas nada ni inventes un descuento: dile que ya le pasas su mensaje al equipo de la tienda y que le escriben en breve.
+${input.cierreTienda ? `- {"tipo": "pedir_datos_cierre"}: el cliente ya eligió y quiere comprar (ver "Cómo se cierra un pedido").
+- {"tipo": "datos_cierre", "nombre": "<nombre completo>", "telefono": "<teléfono>", "direccion": "<dirección con ciudad>", "formaPago": "<forma de pago>"}: el cliente mandó sus datos para el envío; incluye solo los que dio.
+` : ""}- {"tipo": "fuera_de_contexto"}: el mensaje no tiene NADA que ver con este negocio (política, deportes, chistes, otro tema totalmente ajeno). Responde breve y amablemente, y redirige hacia el negocio.
 - {"tipo": "reiniciar"}: el cliente dice que los datos que tenemos están MAL o quiere empezar de cero ("yo no pedí nada", "ese no es mi nombre", "cambié de idea", "empecemos de nuevo", "cancele todo"). Borra todo lo capturado. Es tu ÚNICA forma de corregir un dato viejo o equivocado: las demás acciones solo agregan, no borran. Si sospechas que un dato guardado no corresponde a esta conversación, usa esta acción en vez de seguir adelante con él.
 
 Cada acción va con los campos EXACTOS de arriba (no "valor" ni otros nombres): una acción sin su campo se descarta y el dato se pierde. Si el cliente da varios datos en un mensaje, declara una acción por cada uno.

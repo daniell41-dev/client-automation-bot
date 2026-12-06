@@ -8,6 +8,7 @@
  */
 
 import { randomUUID } from "node:crypto";
+import type { DatosCierre } from "@/core/engine/cierre-tienda";
 import type {
   BusinessConfig,
   ConversationStage,
@@ -47,6 +48,15 @@ import { formatoPrecio } from "@/core/moneda";
 export interface RespondResult {
   /** Lead creado o actualizado tras procesar el mensaje. */
   lead: Lead;
+  /**
+   * T-199: preguntas que la IA no supo responder ("consultar_tienda").
+   * `handleIncoming` se las avisa a la dueña; solo las llena el agente.
+   */
+  consultasTienda?: string[];
+  /** T-202: la IA pasó la conversación a la dueña; el motivo va en el aviso. */
+  pasarAPersona?: string;
+  /** T-205: el cliente mandó los datos de cierre completos; \`handle.ts\` avisa a la dueña. */
+  cierreTienda?: DatosCierre;
   /** Mensajes a enviar al cliente, en orden. */
   messages: OutgoingMessage[];
   /**
