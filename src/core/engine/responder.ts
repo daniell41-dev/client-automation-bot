@@ -8,6 +8,7 @@
  */
 
 import { randomUUID } from "node:crypto";
+import type { DatosCierre } from "@/core/engine/cierre-tienda";
 import type {
   BusinessConfig,
   ConversationStage,
@@ -54,6 +55,8 @@ export interface RespondResult {
   consultasTienda?: string[];
   /** T-202: la IA pasó la conversación a la dueña; el motivo va en el aviso. */
   pasarAPersona?: string;
+  /** T-205: el cliente mandó los datos de cierre completos; \`handle.ts\` avisa a la dueña. */
+  cierreTienda?: DatosCierre;
   /** Mensajes a enviar al cliente, en orden. */
   messages: OutgoingMessage[];
   /**

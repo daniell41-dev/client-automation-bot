@@ -265,6 +265,14 @@ export interface PedidosConfig {
    * opción a domicilio. Sin esto o en 0, el domicilio no se cobra aparte.
    */
   costoDomicilio?: number;
+  /**
+   * T-205: cierre "a la manera de la tienda". Con este texto, el pedido no se
+   * cierra con resumen + "¿confirma?" + comprobante: el asistente confirma lo
+   * elegido con su precio, manda este mensaje (que pide nombre, teléfono,
+   * dirección y forma de pago) y, con los datos, le avisa a la dueña por
+   * WhatsApp y se pausa con ese cliente. `{producto}` se cambia por lo elegido.
+   */
+  mensajeCierre?: string;
 }
 
 /** T-45: tipo de cuenta, para que el cliente sepa cómo transferir. */

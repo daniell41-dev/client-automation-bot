@@ -243,6 +243,20 @@ export function CitasEditor({
               </div>
               {/* T-52: solo aplica si alguna opción es a domicilio; el bot
                   lo suma al total del resumen, del pedido y del comprobante. */}
+              {/* T-205: el cierre "a la manera de la tienda" (texto de la dueña). */}
+              <div>
+                <label className={labelCls} htmlFor="mensaje-cierre">{tt.mensajeDeCierre}</label>
+                <textarea
+                  id="mensaje-cierre"
+                  rows={4}
+                  maxLength={1500}
+                  className={inputCls}
+                  value={pedidos.mensajeCierre ?? ""}
+                  onChange={(e) => setPedidos((prev) => ({ ...prev, mensajeCierre: e.target.value }))}
+                  placeholder={tt.mensajeDeCierrePlaceholder}
+                />
+                <p className="mt-1.5 text-xs text-ink-soft">{tt.mensajeDeCierreAyuda}</p>
+              </div>
               {pedidos.opciones.some((o) => esDomicilio(o)) && (
                 <div className="max-w-xs">
                   <label className={labelCls} htmlFor="costo-domicilio">{tt.costoDelDomicilio}</label>
@@ -408,6 +422,8 @@ export function CitasEditor({
                 ...pedidos,
                 pregunta: pedidos.pregunta.trim(),
                 opciones: pedidos.opciones.map((o) => o.trim()).filter(Boolean),
+                // T-205: vacío = sin cierre propio (Zod no acepta un texto vacío).
+                mensajeCierre: pedidos.mensajeCierre?.trim() || undefined,
               },
             })}
           />

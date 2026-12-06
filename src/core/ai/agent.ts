@@ -73,6 +73,7 @@ import {
 } from "@/core/engine/flows/pedido";
 import { formatoPrecio, otrosPreciosDe } from "@/core/moneda";
 import { opcionesAgotadas } from "@/core/catalogo/stock-opcion";
+import { datosCompletos, mensajeDeCierre, type DatosCierre } from "@/core/engine/cierre-tienda";
 import {
   configDePago,
   leerMonedaElegida,
@@ -173,6 +174,7 @@ function buildAgentInput(
       },
     }),
     horarios: config.horarios,
+    cierreTienda: !!config.pedidos?.mensajeCierre?.trim(),
     pedidos: config.pedidos?.enabled
       ? {
           pregunta: config.pedidos.pregunta,
@@ -664,6 +666,14 @@ export async function runAgentTurn(
   }
 
   const declaroConfirmar = aiResult.acciones.some((a) => a.tipo === "confirmar");
+  // T-205: con mensaje de cierre, un pedido no se cierra con resumen y
+  // "¿confirma?": se cierra con los datos del cliente y el aviso a la dueña.
+  const cierreTienda = esPedido && !!config.pedidos?.mensajeCierre?.trim();
+  const datosDeCierre = acciones.find((a) => a.tipo === "datos_cierre");
+  if (cierreTienda && datosDeCierre) {
+    if (datosDeCierre.nombre) lead.name = datosDeCierre.nombre.trim();
+    if (datosDeCierre.direccion) lead.direccion = datosDeCierre.direccion.trim();
+  }
   // Un pedido no tiene fecha: alcanza con el nombre y el carrito, más (T-36)
   // la modalidad si el negocio la usa y la dirección si es a domicilio — un
   // pedido a domicilio sin dirección no se puede entregar.
@@ -676,7 +686,7 @@ export async function runAgentTurn(
     (!config.pedidos?.enabled || !!lead.entrega) &&
     (!esDomicilio(lead.entrega) || !!lead.direccion);
   const listoParaConfirmar = esPedido
-    ? pedidoCompleto
+    ? pedidoCompleto && !cierreTienda
     : !!lead.name &&
       !!lead.serviceId &&
       !!lead.tentativeDate &&
@@ -726,7 +736,7 @@ export async function runAgentTurn(
     lead.stage = deriveStage(lead, config);
     // T-48: la IA quiso cerrar un pedido al que le falta algo. Su respuesta
     // seguramente dice que ya se lo pasó a la dueña, y no es cierto.
-    preguntarFaltante = esPedido && confirmarPedido;
+    preguntarFaltante = esPedido && confirmarPedido && !cierreTienda;
   }
 
   let respuestaFinal = aiResult.respuesta;
@@ -780,6 +790,7 @@ export async function runAgentTurn(
     opciones = PEDIDO_CONFIRM_OPTIONS;
   } else if (
     esPedido &&
+    !cierreTienda &&
     !wasAlreadyConfirmed &&
     !wasAwaitingApproval &&
     lead.stage !== "esperando_aprobacion" &&
@@ -854,6 +865,30 @@ export async function runAgentTurn(
       `entrega=${lead.entrega ?? "-"} direccion=${lead.direccion ?? "-"}`,
   );
 
+  // T-205: el cliente ya eligió y quiere comprar: después de lo que dijo la
+  // IA (lo elegido y su precio) va el mensaje de cierre de la dueña, tal cual
+  // lo escribió. Si falta la talla, no: primero la IA tiene que preguntarla.
+  let cierreCompleto: DatosCierre | undefined;
+  if (
+    cierreTienda &&
+    respuestaFinal === aiResult.respuesta &&
+    acciones.some((a) => a.tipo === "pedir_datos_cierre") &&
+    (lead.items?.length ?? 0) > 0 &&
+    !faltaVariante(lead.items ?? [], config.services)
+  ) {
+    respuestaFinal = `${respuestaFinal}\n\n${mensajeDeCierre(config, lead.items ?? [])}`;
+  }
+  // T-205: con los datos completos, el pedido pasa a la dueña (en `handle.ts`).
+  if (cierreTienda && datosDeCierre && (lead.items?.length ?? 0) > 0) {
+    const datos: DatosCierre = {
+      nombre: datosDeCierre.nombre ?? lead.name ?? undefined,
+      telefono: datosDeCierre.telefono,
+      direccion: datosDeCierre.direccion ?? lead.direccion ?? undefined,
+      formaPago: datosDeCierre.formaPago,
+    };
+    if (datosCompletos(datos)) cierreCompleto = datos;
+  }
+
   // T-199: lo que la IA no supo responder se le avisa a la dueña (en `handle.ts`).
   const consultasTienda = acciones.flatMap((a) => (a.tipo === "consultar_tienda" ? [a.pregunta] : []));
   // T-202: la pausa y el aviso los decide `handle.ts`, que sabe si hay a quién avisarle.
@@ -872,6 +907,7 @@ export async function runAgentTurn(
     messages,
     ...(consultasTienda.length > 0 && { consultasTienda }),
     ...(pasarAPersona !== undefined && { pasarAPersona }),
+    ...(cierreCompleto && { cierreTienda: cierreCompleto }),
   };
 }
 

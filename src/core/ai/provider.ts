@@ -162,6 +162,8 @@ export interface AgentTurnInput {
   /** Presente solo si el negocio activó la modalidad de entrega/pedidos. */
   /** T-52: `costoDomicilio` para que la IA pueda contestar cuánto sale el domicilio. */
   pedidos?: { pregunta: string; opciones: string[]; costoDomicilio?: number };
+  /** T-205: el negocio cierra los pedidos con su propio mensaje y el paso a la dueña. */
+  cierreTienda?: boolean;
   lead: AgentLeadState;
   /**
    * T-121: el negocio tiene catálogo en PDF. El sistema lo manda solo cuando

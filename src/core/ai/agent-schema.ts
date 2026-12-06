@@ -81,6 +81,19 @@ const agentActionSchema = z.discriminatedUnion("tipo", [
    * se pausa con ese cliente, igual que cuando pide hablar con una persona (T-155).
    */
   z.object({ tipo: z.literal("pasar_a_persona"), motivo: z.string().min(1) }),
+  /**
+   * T-205: el cliente ya eligió y quiere comprar, en un negocio con mensaje de
+   * cierre: el sistema agrega el mensaje de la dueña que pide los datos.
+   */
+  z.object({ tipo: z.literal("pedir_datos_cierre") }),
+  /** T-205: los datos que el cliente mandó para cerrar (todo lo que haya en su mensaje). */
+  z.object({
+    tipo: z.literal("datos_cierre"),
+    nombre: z.string().min(1).optional(),
+    telefono: z.string().min(1).optional(),
+    direccion: z.string().min(1).optional(),
+    formaPago: z.string().min(1).optional(),
+  }),
   /** El mensaje no tiene nada que ver con el negocio (charla ajena al contexto de venta). */
   z.object({ tipo: z.literal("fuera_de_contexto") }),
   /**

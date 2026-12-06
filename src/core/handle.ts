@@ -48,6 +48,7 @@ import { cuentaDelPago, describirCuenta } from "@/core/engine/cuenta-del-pago";
 import { decidirAccionWompi, type EstadoWompi } from "@/core/engine/pago-wompi";
 import { runAgentTurn } from "@/core/ai/agent";
 import { textoConsultaDuena } from "@/core/engine/consulta-tienda";
+import { textoCierreDuena } from "@/core/engine/cierre-tienda";
 import { pideNoContactar } from "@/core/engine/seguimientos";
 import { reformulacionSegura } from "@/core/ai/filtro-respuesta";
 import { isResetRequest } from "@/core/engine/intake";
@@ -843,6 +844,23 @@ export async function handleIncoming(
 
   if (!result) {
     result = respond(existing, message, config, now);
+  }
+
+  // T-205: el cliente mandó sus datos para cerrar (cierre a la manera de la
+  // tienda). La dueña recibe el pedido por WhatsApp y sigue ella: cotiza el
+  // envío y manda la guía. El asistente se pausa con ese cliente para no
+  // cruzarse con ella. Sin número de Notificaciones no hay a quién pasárselo:
+  // queda en el registro y el asistente sigue atendiendo.
+  if (result.cierreTienda) {
+    console.log(`[Cierre] ${config.slug}: datos de cierre completos de un cliente`);
+    if (notifier && config.notifyPhoneNumber) {
+      result.lead.atencionHumanaDesde = now.toISOString();
+      try {
+        await notifier.send({ to: config.notifyPhoneNumber, text: textoCierreDuena(config, result.lead, result.cierreTienda) });
+      } catch (err) {
+        console.error("[Cierre] no se pudo avisar a la dueña:", err);
+      }
+    }
   }
 
   // T-202: la IA pasó la conversación a la dueña (descuento, queja, algo que

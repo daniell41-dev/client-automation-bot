@@ -890,6 +890,34 @@ describe("handleIncoming — modo agente", () => {
     expect(siguiente.messages).toEqual([]);
   });
 
+  it("T-205: con los datos de cierre completos, la dueña recibe el pedido por WhatsApp y el asistente se pausa", async () => {
+    const repo = new InMemoryRepo();
+    const sessionRepo = new SessionMemoryRepository();
+    const enviados: { to: string; text: string }[] = [];
+    const notifier = { async send(m: { to: string; text: string }) { enviados.push(m); } };
+    const conCierre: BusinessConfig = {
+      ...configConPersona,
+      notifyPhoneNumber: "573009998877",
+      services: [{ id: "bermuda", name: "Bermuda Baggy", description: "", price: 75000, modo: "pedido" }],
+      pedidos: { enabled: true, pregunta: "¿Recoger o envío?", opciones: ["Recoger", "Envío"], mensajeCierre: "Regálame tus datos para enviarte {producto}." },
+    };
+    const { llm } = fakeAgentLLM(async () => ({
+      respuesta: "¡Gracias! Ya le paso su pedido a la asesora.",
+      acciones: [
+        { tipo: "guardar_cantidad", servicioId: "bermuda", cantidad: 1 },
+        { tipo: "datos_cierre", nombre: "Laura Gomez", direccion: "Calle 10 # 20-30", formaPago: "Contraentrega" },
+      ],
+    }));
+    const ahora = new Date("2026-12-07T20:00:00.000Z");
+
+    await handleIncoming(msg("Laura Gomez, Calle 10 # 20-30, contraentrega"), conCierre, repo, ahora, llm, sessionRepo, undefined, notifier);
+
+    expect(enviados).toHaveLength(1);
+    expect(enviados[0].text).toContain("Bermuda Baggy");
+    expect(enviados[0].text).toContain("Forma de pago: Contraentrega");
+    expect(repo.leads[0].atencionHumanaDesde).toBe(ahora.toISOString());
+  });
+
   it("T-202: sin número de Notificaciones no se pausa (nadie se enteraría)", async () => {
     const repo = new InMemoryRepo();
     const sessionRepo = new SessionMemoryRepository();

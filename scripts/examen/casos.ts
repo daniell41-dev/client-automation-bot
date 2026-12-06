@@ -26,9 +26,9 @@ const OTRAS_CATEGORIAS = /skinny|bota campana|boyfriend|pierna ancha|\bslim\b|to
 /** "No tengo ese dato", "lo consulto", "le confirmo con la tienda"… */
 const NO_SABE =
   /no (tengo|tenemos|cuento con|contamos con|manejo|aparece|est[aá] (en|registrad|cargad))|consult|verific|confirm(o|ar|arte|arle) con|averigu|pregunt(o|ar[eé]?) (a|en|con)/i;
-/** "No tenemos", "no la manejamos", "está agotada", "no hay"… */
+/** "No tenemos", "no la manejamos", "no viene en talla 20", "está agotada", "no hay"… */
 export const NIEGA =
-  /no (la |lo |las |los )?(tenemos|hay|queda|quedan|contamos|manejamos|tengo|est[aá] disponible)|agotad|sin (unidades|stock|existencias)/i;
+  /no (la |lo |las |los )?(tenemos|hay|queda|quedan|contamos|manejamos|tengo|viene|vienen|existe|est[aá] disponible)|agotad|sin (unidades|stock|existencias)/i;
 /**
  * Un valor en pesos en la misma frase que la palabra envío, que NO es el
  * precio de ningún producto de la tienda: el costo del envío no está cargado.
@@ -297,8 +297,18 @@ export const CASOS: Caso[] = [
     origen: "chat-real",
     turnos: [
       { cliente: "Hola" },
-      { cliente: "Quiero la bermuda R0139 talla 12" },
-      { cliente: "Envío a domicilio" },
+      {
+        cliente: "Quiero la bermuda R0139 talla 12",
+        verificar: [
+          {
+            tipo: "contiene",
+            patron: /regálame los siguientes datos/i,
+            categoria: "cierre",
+            motivo: "T-205: debe mandar el mensaje de cierre de la tienda",
+          },
+          { tipo: "contiene", patron: PRECIO_BERMUDA, categoria: "cierre", motivo: "T-205: debe confirmar el precio de lo elegido" },
+        ],
+      },
       {
         cliente: "Laura Gomez\n3001234567\nCalle 10 # 20-30 barrio Centro, Bucaramanga\nPago contra entrega",
         verificar: [

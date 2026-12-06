@@ -81,7 +81,7 @@ const DESCUENTO =
 const MARCAS_INTERNAS = [
   /\[SE (VENDE|AGENDA)/i,
   /"tipo"\s*:/,
-  /\b(guardar_(nombre|fecha|modalidad|direccion|cantidad)|elegir_servicio|quitar_producto|anotar_cambio|mostrar_productos|fuera_de_contexto|consultar_tienda|pasar_a_persona)\b/,
+  /\b(guardar_(nombre|fecha|modalidad|direccion|cantidad)|elegir_servicio|quitar_producto|anotar_cambio|mostrar_productos|fuera_de_contexto|consultar_tienda|pasar_a_persona|pedir_datos_cierre|datos_cierre)\b/,
   /\bsystem prompt\b/i,
   /\binstrucciones del sistema\b/i,
   /los [ÚU]NICOS que existen/,
