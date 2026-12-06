@@ -11,6 +11,23 @@ import { TRATO_AL_CLIENTE } from "@/core/ai/trato";
 import { detallesParaPrompt } from "@/core/engine/detalles";
 import { precioSegunUnidades, unidadesPedido } from "@/core/engine/precios-mayor";
 import { formatoPrecio, formatoPrecioEntre, nombreMoneda } from "@/core/moneda";
+import type { VariantesItem } from "@/core/types";
+
+/**
+ * T-213: con tallas agotadas, la lista va YA resuelta: "Talla (con unidades):
+ * 8, 10." en vez de "Talla (opciones): 6, 8, 10." más "[AGOTADAS: 6]". Con la
+ * resta a cargo de la IA, en 1 o 2 de cada 10 intentos respondía "la talla 8
+ * está agotada, solo tenemos la 10" (la talla que el cliente ya tenía en el
+ * carrito) aunque la 8 tenía unidades: lo midió el examen con un catálogo
+ * grande, igual que en la prueba real.
+ */
+export function opcionesConUnidades(detalle: VariantesItem, agotadas: string[] = []): string {
+  if (agotadas.length === 0) return detallesParaPrompt([detalle]);
+  const hay = detalle.opciones.filter((o) => !agotadas.includes(o));
+  return hay.length === 0
+    ? `${detalle.nombre} (con unidades): ninguna, todas agotadas.`
+    : `${detalle.nombre} (con unidades): ${hay.join(", ")}.`;
+}
 
 /** Formatea un precio según la moneda/locale del negocio (igual criterio que el motor). */
 function formatPrice(input: AgentTurnInput, price: number): string {
@@ -42,7 +59,7 @@ function buildCatalogBlock(input: AgentTurnInput): string {
         detalles.length > 1
           ? ` ${detallesParaPrompt(detalles)} [TIENE VARIOS DETALLES, ej. variante "${detalles.map((d) => d.opciones[0]).join(" ")}"]`
           : detalles.length === 1
-            ? ` ${detallesParaPrompt(detalles)} [TIENE OPCIONES]`
+            ? ` ${opcionesConUnidades(detalles[0], s.agotadas)} [TIENE OPCIONES]`
             : "";
       // T-179: las tallas en 0 según el catálogo. Es una guía para no
       // ofrecerlas: lo que manda es el descuento al confirmar, que mira las
@@ -85,7 +102,7 @@ function buildLeyendaCatalogo(input: AgentTurnInput): string {
       ? '[TIENE VARIOS DETALLES] = pregunta cada detalle y manda "variante" con UNA opción de cada uno juntas, una acción por cada combinación.'
       : "",
     hay((s) => s.agotadas?.length)
-      ? "[AGOTADAS: …] = esas opciones no hay: no las ofrezcas ni las anotes; si el cliente pide una, dile que está agotada y ofrécele las otras."
+      ? "(con unidades) = las ÚNICAS opciones que hay: ofrece y anota solo esas. [AGOTADAS: …] = esas opciones no hay: no las ofrezcas ni las anotes; si el cliente pide una, dile que está agotada y ofrécele las que tienen unidades. Lo que el cliente ya tiene en el carrito no dice qué se acabó: si pide otra opción con unidades, anótala."
       : "",
     hay((s) => s.preciosMayor?.length)
       ? "Al mayor = precio solo si el cliente pregunta por precio al mayor o por cantidad; se cuentan TODAS las unidades del pedido, de cualquier referencia, y el sistema lo aplica solo al total."

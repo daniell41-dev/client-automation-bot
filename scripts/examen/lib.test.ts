@@ -183,6 +183,11 @@ describe("patrones de los casos (falsos positivos de la línea base)", () => {
     expect(NIEGA.test("La referencia R0133 no viene en talla 20.")).toBe(true);
     expect(NIEGA.test("esa talla está agotada")).toBe(true);
     expect(NIEGA.test("sí, la tenemos en talla 12")).toBe(false);
+    // T-213: decir hasta qué talla llega también niega la 20.
+    expect(NIEGA.test("Esa referencia solo la manejamos hasta la talla 16")).toBe(true);
+    expect(NIEGA.test("Esa referencia solo la tenemos disponible de la talla 6 a la 16")).toBe(true);
+    // Un rango solo ("de la 6 a la 16") no cuenta: también puede ser una oferta equivocada de una talla agotada.
+    expect(NIEGA.test("manejamos tallas de la 6 a la 16 (tenemos disponibles 6, 8, 10, 12 y 16)")).toBe(false);
   });
 
   it("PRECIO_DE_ENVIO no confunde el precio del producto con el del envío", async () => {
