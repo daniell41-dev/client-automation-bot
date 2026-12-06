@@ -115,7 +115,12 @@ describe("T-154: datos después del pago", () => {
 
     expect((await cliente("4821")).messages[0].text).toBe("¡Listo! Ya le pasé sus datos a Tienda virtual 🙌");
     expect(avisos).toEqual([
-      { to: DUENA, text: "📲 Tienda virtual: el pedido #1 de Carla mandó sus datos:\n• Perfil: Carla\n• Código: 4821" },
+      expect.objectContaining({
+        to: DUENA,
+        text: "📲 Tienda virtual: el pedido #1 de Carla mandó sus datos:\n• Perfil: Carla\n• Código: 4821",
+        // T-212: con la plantilla de aviso, por si la dueña no escribió en 24h.
+        plantilla: "aviso",
+      }),
     ]);
     expect(repo.leads[0].datosPostPago?.respuestas).toEqual(["Carla", "4821"]);
   });

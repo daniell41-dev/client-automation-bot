@@ -432,7 +432,7 @@ describe("handleIncoming — datos de plantilla en el aviso a la dueña (T-25)",
     expect(params![2]).toContain("2x Harina 1 Kg");
   });
 
-  it("el aviso informativo de cita confirmada NO lleva plantilla (no espera respuesta)", async () => {
+  it("T-212: el aviso informativo de cita confirmada va con la plantilla de aviso (sin botones), no con la de aprobación", async () => {
     const repo = new InMemoryRepo();
     const notifier = fakeNotifier();
     await handleIncoming(msg("limpieza facial"), configConNotify, repo, new Date(), fakeLLM(), undefined, undefined, notifier);
@@ -442,7 +442,10 @@ describe("handleIncoming — datos de plantilla en el aviso a la dueña (T-25)",
     await handleIncoming(msg("sí"), configConNotify, repo, new Date(), fakeLLM(), undefined, undefined, notifier);
 
     expect(notifier.sent).toHaveLength(1);
-    expect(notifier.sent[0].plantillaParams).toBeUndefined();
+    // Antes no llevaba plantilla y, si la dueña no había escrito en 24h, Meta no lo entregaba.
+    expect(notifier.sent[0].plantilla).toBe("aviso");
+    expect(notifier.sent[0].plantillaParams).toHaveLength(2);
+    expect(notifier.sent[0].botones).toBeUndefined();
   });
 });
 
