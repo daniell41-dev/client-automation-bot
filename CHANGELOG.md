@@ -6,6 +6,8 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.26.0] — 2026-12-06
+
 ### Back office
 - **Cuánto gasta cada negocio en IA, de verdad (T-194).** Cada llamada a la IA ahora registra los tokens que usó (entrada y salida) en el uso de IA del negocio; antes esas columnas quedaban en 0 y el costo solo se podía estimar con el saldo de Google. El examen también informa cuánto gastó cada corrida.
 
