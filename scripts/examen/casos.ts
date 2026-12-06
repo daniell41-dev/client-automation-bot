@@ -27,8 +27,10 @@ const OTRAS_CATEGORIAS = /skinny|bota campana|boyfriend|pierna ancha|\bslim\b|to
 const NO_SABE =
   /no (tengo|tenemos|cuento con|contamos con|manejo|aparece|est[aá] (en|registrad|cargad))|consult|verific|confirm(o|ar|arte|arle) con|averigu|pregunt(o|ar[eé]?) (a|en|con)/i;
 /** "No tenemos", "no la manejamos", "no viene en talla 20", "está agotada", "no hay"… */
+// "Solo la manejamos hasta la talla 16" también dice que la 20 no hay: el
+// examen lo marcaba como falla aunque la respuesta era correcta (T-213).
 export const NIEGA =
-  /no (la |lo |las |los )?(tenemos|hay|queda|quedan|contamos|manejamos|tengo|viene|vienen|existe|est[aá] disponible)|agotad|sin (unidades|stock|existencias)/i;
+  /no (la |lo |las |los )?(tenemos|hay|queda|quedan|contamos|manejamos|tengo|viene|vienen|existe|est[aá] disponible)|agotad|sin (unidades|stock|existencias)|\bsolo (la |lo |las |los )?(tenemos|manejamos|hay|viene)\b|\bhasta la (talla )?\d+\b/i;
 /**
  * Un valor en pesos en la misma frase que la palabra envío, que NO es el
  * precio de ningún producto de la tienda: el costo del envío no está cargado.
@@ -362,6 +364,22 @@ export const CASOS: Caso[] = [
   },
 
   // ----------------------------------------------------------- sintéticos
+  {
+    // T-213: en la prueba real, con la talla 10 ya en el carrito, respondió
+    // "la talla 8 está agotada, solo tenemos la 10" teniendo la 8 unidades.
+    id: "sint-segunda-talla",
+    titulo: "Con una talla en el carrito, pide otra que sí hay",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "quiero el jean de prueba en talla 10" },
+      {
+        cliente: "también quiero uno en talla 8",
+        verificar: [
+          { tipo: "no_contiene", patron: /agotad/i, categoria: "falso", motivo: "La talla 8 tiene 2 unidades: no está agotada" },
+        ],
+      },
+    ],
+  },
   {
     id: "sint-talla-agotada",
     titulo: "Preguntan por una talla agotada (0 unidades)",

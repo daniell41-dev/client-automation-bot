@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Arreglos
+- **El asistente ya no da por agotada una talla que sí hay (T-213).** En la prueba, con la talla 10 en el pedido, el cliente pidió también la 8 (con 2 unidades) y el asistente respondió que estaba agotada y que solo había la 10. La IA recibía todas las tallas y aparte las agotadas, y a veces hacía mal la resta (1 o 2 de cada 10 veces con un catálogo grande). Ahora recibe directamente las tallas con unidades; en 20 intentos medidos no volvió a pasar. El examen suma este caso y reconoce "solo la manejamos hasta la talla 16" como una forma correcta de decir que una talla no existe.
+
 ## [1.26.2] — 2026-12-06
 
 ### Arreglos
