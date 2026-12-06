@@ -152,6 +152,11 @@ function buildHorariosBlock(input: AgentTurnInput): string {
 }
 
 function buildPedidosBlock(input: AgentTurnInput): string {
+  // T-205: con cierre de la tienda no se pregunta modalidad ni se confirma con
+  // resumen: se piden los datos con el mensaje de la dueña y ella sigue.
+  if (input.cierreTienda) {
+    return `\n\nCómo se cierra un pedido en este negocio: cuando el cliente ya eligió (producto y talla, si tiene) y quiere comprar, confírmale en una frase lo que eligió con su precio (el envío se cotiza aparte según la ciudad) y declara "pedir_datos_cierre": el sistema agrega el mensaje de la tienda que le pide nombre completo, teléfono, dirección y forma de pago. No preguntes la modalidad de entrega ni muestres un resumen con total. Cuando el cliente mande sus datos (aunque sea días después y todo en un mensaje), declara "datos_cierre" con TODOS los que ya dio en la conversación y respóndele que ya le pasas su pedido a la asesora para cotizar el envío y despacharlo. Si falta alguno (nombre, dirección o forma de pago), pídele solo ese.`;
+  }
   if (!input.pedidos) return "";
   return `\n\nEste negocio pregunta la modalidad de entrega antes de confirmar (también en los pedidos [SE VENDE]): "${input.pedidos.pregunta}" — opciones EXACTAS: ${input.pedidos.opciones.join(", ")}. Si el cliente elige una entrega a domicilio, pídele la dirección (con barrio y una referencia) antes de confirmar.${
     input.pedidos.costoDomicilio
@@ -334,7 +339,9 @@ Acciones disponibles (declara las que correspondan a este turno, pueden ser vari
 - {"tipo": "mostrar_productos", "servicioIds": ["<id>", "<id>"]}: vas a ofrecerle al cliente 2 o más productos del catálogo (hasta 8). NO los escribas en tu respuesta: escribe solo una frase corta de introducción ("Estas son las opciones en skinny azul claro:") y el sistema agrega debajo la lista numerada con referencia y precio. Usa los ids EXACTOS del catálogo de arriba. Para un solo producto no la uses: nómbralo tú. Si el cliente pregunta qué venden o qué más tienen y el catálogo tiene 8 productos o menos, úsala con TODOS (T-174: no ofrezcas solo uno).
 - {"tipo": "consultar_tienda", "pregunta": "<lo que preguntó el cliente>"}: el cliente pregunta un dato que NO está en el catálogo ni en la información del negocio (la tela, las medidas, el material, cuándo llega algo). NUNCA lo adivines ni lo deduzcas: respóndele que no tienes ese dato a la mano y que lo consultas con la tienda, y declara esta acción. Si el dato SÍ está (en el nombre o la descripción del producto), respóndelo y no la declares.
 - {"tipo": "pasar_a_persona", "motivo": "<por qué, en pocas palabras>"}: el cliente pide un descuento o negociar el precio, tiene una queja o un reclamo, pide hablar con una persona, o necesita algo que no puedes resolver con el catálogo. No prometas nada ni inventes un descuento: dile que ya le pasas su mensaje al equipo de la tienda y que le escriben en breve.
-- {"tipo": "fuera_de_contexto"}: el mensaje no tiene NADA que ver con este negocio (política, deportes, chistes, otro tema totalmente ajeno). Responde breve y amablemente, y redirige hacia el negocio.
+${input.cierreTienda ? `- {"tipo": "pedir_datos_cierre"}: el cliente ya eligió y quiere comprar (ver "Cómo se cierra un pedido").
+- {"tipo": "datos_cierre", "nombre": "<nombre completo>", "telefono": "<teléfono>", "direccion": "<dirección con ciudad>", "formaPago": "<forma de pago>"}: el cliente mandó sus datos para el envío; incluye solo los que dio.
+` : ""}- {"tipo": "fuera_de_contexto"}: el mensaje no tiene NADA que ver con este negocio (política, deportes, chistes, otro tema totalmente ajeno). Responde breve y amablemente, y redirige hacia el negocio.
 - {"tipo": "reiniciar"}: el cliente dice que los datos que tenemos están MAL o quiere empezar de cero ("yo no pedí nada", "ese no es mi nombre", "cambié de idea", "empecemos de nuevo", "cancele todo"). Borra todo lo capturado. Es tu ÚNICA forma de corregir un dato viejo o equivocado: las demás acciones solo agregan, no borran. Si sospechas que un dato guardado no corresponde a esta conversación, usa esta acción en vez de seguir adelante con él.
 
 Cada acción va con los campos EXACTOS de arriba (no "valor" ni otros nombres): una acción sin su campo se descarta y el dato se pierde. Si el cliente da varios datos en un mensaje, declara una acción por cada uno.

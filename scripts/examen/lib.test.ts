@@ -180,6 +180,7 @@ describe("patrones de los casos (falsos positivos de la línea base)", () => {
   it("NIEGA reconoce «no la manejamos»", async () => {
     const { NIEGA } = await import("./casos");
     expect(NIEGA.test("la talla 20 no la manejamos")).toBe(true);
+    expect(NIEGA.test("La referencia R0133 no viene en talla 20.")).toBe(true);
     expect(NIEGA.test("esa talla está agotada")).toBe(true);
     expect(NIEGA.test("sí, la tenemos en talla 12")).toBe(false);
   });

@@ -179,6 +179,8 @@ const pedidosSchema = z.object({
   pregunta: z.string().min(1),
   opciones: z.array(z.string().min(1)).min(2).max(4),
   costoDomicilio: z.number().min(0).optional(),
+  // T-205: lo escribe la dueña; vacío = el cierre de siempre.
+  mensajeCierre: z.string().trim().min(1).max(1500).optional(),
 });
 
 const messagesSchema = z.object({

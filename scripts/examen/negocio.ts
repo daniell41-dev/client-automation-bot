@@ -126,6 +126,9 @@ export const NEGOCIO_EXAMEN: BusinessConfig = {
     enabled: true,
     pregunta: "¿Prefieres recogerlo en la bodega o que te lo enviemos?",
     opciones: ["Recoger en la bodega", "Envío a domicilio"],
+    // T-205: el cierre de la tienda real (decisión de los socios).
+    mensajeCierre:
+      "Bella 😊, regálame los siguientes datos para enviarte {producto}. 💙👖\n\n📌 Nombre completo 📱 Número de teléfono 🏠 Dirección de entrega\n\nY me confirmas, por favor, ¿qué forma de pago deseas?\n💵 Pago contra entrega · 💳 Pago anticipado · 🛍️ Addi · 📲 Sistecrédito\n\nQuedo atenta a tus daticos para gestionar el envío. 🥰🚚",
   },
   catalogoPdf: {
     url: "https://example.com/catalogo-examen.pdf",
