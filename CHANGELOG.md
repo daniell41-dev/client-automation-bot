@@ -6,6 +6,8 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.26.3] — 2026-12-06
+
 ### Arreglos
 - **El aviso del cierre de la tienda trae el pedido completo aunque la dueña no haya escrito ese día (T-215).** Con la plantilla, el aviso decía solo que un cliente quería comprar; ahora dice qué producto y talla, el precio, la dirección, la forma de pago y el teléfono, para que la dueña pueda despachar sin abrir el portal.
 - **En una tienda con mensaje de cierre, el asistente ya no sale con "¿recoger en bodega o envío?" (T-214).** Cuando un filtro de seguridad descartaba la respuesta de la IA, el código ponía esa pregunta aunque la tienda pida esos datos con su propio mensaje de cierre. Ahora pregunta si desea agregar algo más o cerrar el pedido, y si el cliente acaba de mandar todos sus datos le confirma que su pedido pasó a la asesora (el aviso a la dueña sale igual). El filtro que impide que el asistente escriba números de cuenta que el negocio no cargó sigue igual de estricto.
