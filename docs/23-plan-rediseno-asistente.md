@@ -92,6 +92,7 @@ muestra el asistente a ningún cliente nuevo.
 | **T-209** | Respaldo sin datos inventados: la IA a veces tarda más de 8 s (límite actual de `runAgent`) y responde el motor de respaldo, cuya reformulación con IA inventó "tela stretch" en el examen. Subir el límite para modelos que razonan y que la reformulación no agregue datos | 1 | medio | — |
 | **T-210** | El filtro de T-98 descartó como "descuento inventado" una respuesta con un precio al mayor real (examen, demo-3): revisar falsos positivos | 1 | medio | — |
 | **T-213** | Tallas con unidades ya resueltas en el catálogo que ve la IA: con la talla 10 en el carrito, dijo "la 8 está agotada, solo tenemos la 10" teniendo la 8 unidades (prueba real; 1-2 de cada 10 en el examen con catálogo grande). Ahora la línea dice "Talla (con unidades): 8, 10" y la IA no tiene que restar las agotadas. Caso `sint-segunda-talla` en el examen | 1 | bajo | — |
+| **T-214** | Respaldo coherente con el cierre de la tienda: si un filtro descarta la respuesta de la IA, el código ya no pregunta "¿recoger o envío?" en una tienda con mensaje de cierre (examen, demo-3); si el cliente acaba de mandar todos sus datos, le confirma que el pedido pasó a la asesora. El filtro de números inventados (T-51/T-98) no se relaja | 1 | bajo | — |
 
 Revisar los resultados de cada corrida del examen y decidir qué corregir también es trabajo de
 esfuerzo **alto**: es justo donde antes se metían parches.
