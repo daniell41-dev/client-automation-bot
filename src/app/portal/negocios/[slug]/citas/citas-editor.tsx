@@ -127,18 +127,136 @@ export function CitasEditor({
     );
 
   const reservables = services.filter((s) => s.reservable);
+  // T-211: solo se listan los que se pueden agendar (tienen duración o ya
+  // están marcados); el resto "se pide, no se reserva" y va resumido.
+  const agendables = services.filter((s) => s.durationMinutes || s.reservable);
+  const soloPedido = services.length - agendables.length;
 
   return (
     <div className="flex flex-wrap items-start gap-5 fade-up">
       {/* ── Columna de trabajo ── */}
       <div className="min-w-0 flex-[1_1_460px] space-y-4 sm:min-w-[420px]">
+        {/* T-211: en un negocio sin nada para reservar (una tienda), la
+            modalidad de pedido y el mensaje de cierre van primero: antes había
+            que bajar por toda la lista de productos para llegar a ellos. */}
+        {agendables.length === 0 ? (
+          <>
+        {/* Modalidad de pedido */}
+        <Card
+          title={tt.modalidadDePedido}
+          subtitle={tt.paraNegociosDondeEl}
+          action={
+            <Toggle
+              checked={pedidos.enabled}
+              onChange={(next) => setPedidos((prev) => ({ ...prev, enabled: next }))}
+              label={tt.preguntarModalidadDeEntrega}
+            />
+          }
+        >
+          {pedidos.enabled && (
+            <div className="space-y-3">
+              <div>
+                <label className={labelCls}>{tt.preguntaDelAsistente}</label>
+                <input
+                  className={inputCls}
+                  value={pedidos.pregunta}
+                  onChange={(e) =>
+                    setPedidos((prev) => ({ ...prev, pregunta: e.target.value }))
+                  }
+                  placeholder={tt.vaARecogerSu}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>{tt.opciones2A4}</label>
+                <div className="space-y-2">
+                  {pedidos.opciones.map((opcion, i) => (
+                    <div key={i} className="flex items-center gap-2">
+                      <input
+                        className={inputCls}
+                        value={opcion}
+                        onChange={(e) => patchOpcion(i, e.target.value)}
+                        placeholder={tt.retirarEnElLocal}
+                      />
+                      {pedidos.opciones.length > 2 && (
+                        <button
+                          type="button"
+                          aria-label={tt.quitarOpcion}
+                          onClick={() =>
+                            setPedidos((prev) => ({
+                              ...prev,
+                              opciones: prev.opciones.filter((_, j) => j !== i),
+                            }))
+                          }
+                          className="text-ink-soft hover:text-warn-ink"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {pedidos.opciones.length < 4 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPedidos((prev) => ({
+                        ...prev,
+                        opciones: [...prev.opciones, ""],
+                      }))
+                    }
+                    className="mt-2 inline-flex items-center gap-1 text-sm font-bold text-primary hover:underline"
+                  >
+                    <Plus className="h-4 w-4" />{tt.agregarOpcion}</button>
+                )}
+              </div>
+              {/* T-52: solo aplica si alguna opción es a domicilio; el bot
+                  lo suma al total del resumen, del pedido y del comprobante. */}
+              {/* T-205: el cierre "a la manera de la tienda" (texto de la dueña). */}
+              <div>
+                <label className={labelCls} htmlFor="mensaje-cierre">{tt.mensajeDeCierre}</label>
+                <textarea
+                  id="mensaje-cierre"
+                  rows={4}
+                  maxLength={1500}
+                  className={inputCls}
+                  value={pedidos.mensajeCierre ?? ""}
+                  onChange={(e) => setPedidos((prev) => ({ ...prev, mensajeCierre: e.target.value }))}
+                  placeholder={tt.mensajeDeCierrePlaceholder}
+                />
+                <p className="mt-1.5 text-xs text-ink-soft">{tt.mensajeDeCierreAyuda}</p>
+              </div>
+              {pedidos.opciones.some((o) => esDomicilio(o)) && (
+                <div className="max-w-xs">
+                  <label className={labelCls} htmlFor="costo-domicilio">{tt.costoDelDomicilio}</label>
+                  <input
+                    id="costo-domicilio"
+                    type="number"
+                    min={0}
+                    step={500}
+                    className={inputCls}
+                    value={pedidos.costoDomicilio ?? ""}
+                    onChange={(e) =>
+                      setPedidos((prev) => ({
+                        ...prev,
+                        costoDomicilio: e.target.value === "" ? undefined : Math.max(0, Number(e.target.value)),
+                      }))
+                    }
+                    placeholder={tt.t0SinCosto}
+                  />
+                  <p className="mt-1.5 text-xs text-ink-soft">{tt.seSumaAlTotal}</p>
+                </div>
+              )}
+            </div>
+          )}
+        </Card>
+
         {/* Servicios reservables */}
         <Card
           title={tt.serviciosReservables}
           subtitle={tt.elAsistenteSoloOfrece}
         >
           <div className="space-y-2">
-            {services.map((s) => (
+            {agendables.map((s) => (
               <div
                 key={s.id}
                 className="flex items-center gap-3 rounded-xl border border-line p-3"
@@ -170,6 +288,60 @@ export function CitasEditor({
                 )}
               </div>
             ))}
+            {/* T-211: lo que solo se pide (136 jeans en la tienda de la demo)
+                se resume en una línea en vez de una fila por producto. */}
+            {soloPedido > 0 && (
+              <p className="text-sm text-ink-soft">{soloPedido === 1 ? tt.productoSoloPedido : formato(tt.productosSoloPedido, { n: soloPedido })}</p>
+            )}
+          </div>
+        </Card>
+
+          </>
+        ) : (
+          <>
+        {/* Servicios reservables */}
+        <Card
+          title={tt.serviciosReservables}
+          subtitle={tt.elAsistenteSoloOfrece}
+        >
+          <div className="space-y-2">
+            {agendables.map((s) => (
+              <div
+                key={s.id}
+                className="flex items-center gap-3 rounded-xl border border-line p-3"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-primary-tint text-primary">
+                  <CalendarDays className="h-4 w-4" />
+                </span>
+                <span className="min-w-0 flex-1 leading-tight">
+                  <span className="block truncate text-sm font-bold text-ink">
+                    {s.name}
+                  </span>
+                  <span className="block text-[13px] text-ink-soft">
+                    {[s.durationMinutes ? `${s.durationMinutes} min` : null, s.categoria]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </span>
+                {/* T-47: sin duración no se puede agendar (el schema lo
+                    rechaza al guardar). En un restaurante los platos no
+                    tienen duración: se piden, no se reservan. */}
+                {s.durationMinutes || s.reservable ? (
+                  <Toggle
+                    checked={Boolean(s.reservable)}
+                    onChange={(next) => toggleReservable(s.id, next)}
+                    label={`Reservable: ${s.name}`}
+                  />
+                ) : (
+                  <span className="text-right text-xs text-ink-soft">{tt.sePideNoSe}</span>
+                )}
+              </div>
+            ))}
+            {/* T-211: lo que solo se pide (136 jeans en la tienda de la demo)
+                se resume en una línea en vez de una fila por producto. */}
+            {soloPedido > 0 && (
+              <p className="text-sm text-ink-soft">{soloPedido === 1 ? tt.productoSoloPedido : formato(tt.productosSoloPedido, { n: soloPedido })}</p>
+            )}
           </div>
         </Card>
 
@@ -281,6 +453,9 @@ export function CitasEditor({
             </div>
           )}
         </Card>
+
+          </>
+        )}
 
         {/* Horarios de atención */}
         <Card
