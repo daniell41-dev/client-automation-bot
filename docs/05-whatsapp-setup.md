@@ -221,25 +221,38 @@ La aprobación suele tardar entre unos minutos y un día.
 
 Todos los demás avisos a la dueña pasan por `avisoDuena()` (`src/core/engine/aviso-duena.ts`):
 el texto completo va cuando la ventana está abierta y, si está cerrada, esta plantilla con
-el nombre del negocio y un resumen de una línea. `OwnerNotifier.send` solo acepta ese tipo
-de mensaje, así que un aviso nuevo sin plantilla no compila.
+tres datos: el negocio, el cliente (nombre **y número**, para que la dueña le escriba desde la
+notificación) y el motivo. `OwnerNotifier.send` solo acepta ese tipo de mensaje, así que un
+aviso nuevo sin plantilla no compila.
 
 En **WhatsApp Manager → Plantillas de mensajes → Crear plantilla**:
 
-- **Categoría**: Utilidad. **Nombre**: `aviso_duena` (o el que quieras; va en `WHATSAPP_TEMPLATE_AVISO`).
-- **Idioma**: Español (el mismo de `WHATSAPP_TEMPLATE_IDIOMA`).
-- **Cuerpo** (texto fijo alrededor de los parámetros: Meta rechaza plantillas que empiezan,
-  terminan o son casi solo parámetros):
+- **Categoría**: Servicio (Utilidad). **Nombre**: `aviso_duena` (o el que quieras; va en `WHATSAPP_TEMPLATE_AVISO`).
+- **Idioma**: Español (el mismo de `WHATSAPP_TEMPLATE_IDIOMA`). **Tipo de variable**: Número.
+- **Cuerpo** — tal cual, con los saltos de línea; tiene que tener exactamente **tres** variables
+  porque el código manda tres (si no coinciden, Meta rechaza cada envío):
 
   ```
-  Hola, su asistente virtual de {{1}} tiene un aviso para usted: {{2}}. Responda este mensaje para ver el detalle completo.
+  Un cliente de {{1}} necesita su atención.
+  Cliente: {{2}}
+  Motivo: {{3}}
+  Puede escribirle directamente o ver la conversación completa en su portal.
   ```
-- **Ejemplos**: `{{1}}` = `Jeans de prueba`, `{{2}}` = `un cliente preguntó algo que el asistente no sabe: «¿la tela es rígida?»`.
-- Sin botones.
+- **Ejemplos**: `{{1}}` = `Tienda Ejemplo`, `{{2}}` = `Laura Pérez · 573001234567`,
+  `{{3}}` = `pregunta que el asistente no pudo responder`. Sin productos en los ejemplos.
+- Sin encabezado, sin pie de página, sin botones.
+
+**Por qué esta forma (lección aprendida):** la primera versión era "Hola, su asistente virtual de
+{{1}} tiene un aviso para usted: {{2}}…" y Meta la marcaba como **Marketing** con cualquier
+redacción: un texto libre dentro de un aviso genérico no deja comprobar que sea una notificación de
+un pedido. Esta copia la forma de la de aprobación (§7), que Meta aprobó como Servicio: un hecho
+concreto y datos con etiqueta. No elegir Marketing: además de costar más, Meta limita cuántos
+mensajes de marketing le entrega a una misma persona, y este aviso no puede perderse. Tampoco
+prometer "responda para ver el detalle": responder reabre la ventana para los avisos siguientes,
+pero no reenvía el que llegó como plantilla.
 
 Una vez aprobada, en `.env.production`: `WHATSAPP_TEMPLATE_AVISO=aviso_duena` y reiniciar el
-contenedor. Cuando la dueña responde a la plantilla se reabre la ventana y los siguientes
-avisos llegan completos.
+contenedor.
 
 ## 8. Problemas comunes al conectar por primera vez
 

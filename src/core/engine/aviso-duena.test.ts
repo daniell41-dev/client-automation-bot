@@ -5,25 +5,36 @@
 
 import { describe, expect, expectTypeOf, it } from "vitest";
 
-import { avisoDuena, enUnaLinea, type AvisoDuena } from "@/core/engine/aviso-duena";
+import { avisoDuena, clienteParaAviso, enUnaLinea, type AvisoDuena } from "@/core/engine/aviso-duena";
 import type { OwnerNotifier } from "@/core/handle";
 import type { BusinessConfig } from "@/core/types";
 
 const config = { name: "Jeans de prueba", notifyPhoneNumber: "573159998877" } as BusinessConfig;
 
 describe("avisoDuena (T-212)", () => {
-  it("lleva el texto completo y la plantilla de aviso con negocio y resumen en una línea", () => {
-    const a = avisoDuena(config, "❓ Línea 1\nLínea 2", "un cliente preguntó\nalgo")!;
+  const laura = { contact: "573001234567", name: "Laura Pérez" };
+
+  it("lleva el texto completo y la plantilla con negocio, cliente y motivo, cada uno en una línea", () => {
+    const a = avisoDuena(config, "❓ Línea 1\nLínea 2", laura, "preguntó algo\nque no sabe")!;
     expect(a).toEqual({
       to: "573159998877",
       text: "❓ Línea 1\nLínea 2",
       plantilla: "aviso",
-      plantillaParams: ["Jeans de prueba", "un cliente preguntó · algo"],
+      // Tres datos, como la plantilla aprobada en Meta: si el número cambia, el envío falla.
+      plantillaParams: ["Jeans de prueba", "Laura Pérez · 573001234567", "preguntó algo · que no sabe"],
     });
   });
 
   it("sin número de Notificaciones no hay aviso", () => {
-    expect(avisoDuena({ ...config, notifyPhoneNumber: undefined }, "x", "y")).toBeUndefined();
+    expect(avisoDuena({ ...config, notifyPhoneNumber: undefined }, "x", laura, "y")).toBeUndefined();
+  });
+
+  it("el cliente va siempre con su número, para que la dueña le escriba desde la notificación", () => {
+    expect(clienteParaAviso(laura)).toBe("Laura Pérez · 573001234567");
+    expect(clienteParaAviso({ contact: "+57 300 123 4567" })).toBe("573001234567");
+    // En Instagram el contacto es un id interno: no se muestra como teléfono.
+    expect(clienteParaAviso({ contact: "17841400000000", name: "Laura", channel: "instagram" })).toBe("Laura (por Instagram)");
+    expect(clienteParaAviso({ contact: "17841400000000", channel: "instagram" })).toBe("un cliente de Instagram");
   });
 
   it("enUnaLinea quita saltos y corta lo muy largo (Meta rechaza parámetros así)", () => {
