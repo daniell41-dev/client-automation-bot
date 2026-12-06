@@ -48,7 +48,7 @@ import { cuentaDelPago, describirCuenta } from "@/core/engine/cuenta-del-pago";
 import { decidirAccionWompi, type EstadoWompi } from "@/core/engine/pago-wompi";
 import { runAgentTurn } from "@/core/ai/agent";
 import { textoConsultaDuena } from "@/core/engine/consulta-tienda";
-import { avisoDuena, enUnaLinea, type AvisoDuena } from "@/core/engine/aviso-duena";
+import { avisoDuena, parametrosAviso, type AvisoDuena } from "@/core/engine/aviso-duena";
 import { textoCierreDuena } from "@/core/engine/cierre-tienda";
 import { pideNoContactar } from "@/core/engine/seguimientos";
 import { reformulacionSegura } from "@/core/ai/filtro-respuesta";
@@ -671,7 +671,7 @@ export async function handleIncoming(
     await repo.save(lead);
     try {
       await notifier.send(
-        avisoDuena(config, textoAvisoDuena(config, lead, message.text), `un cliente (${lead.name ?? lead.contact}) pide hablar con una persona`)!,
+        avisoDuena(config, textoAvisoDuena(config, lead, message.text), lead, "pidió hablar con una persona")!,
       );
     } catch (err) {
       console.error("[Atención] no se pudo avisar a la dueña que un cliente pidió una persona:", err);
@@ -702,7 +702,7 @@ export async function handleIncoming(
       if (resultado.tipo === "completo" && notifier && config.notifyPhoneNumber) {
         try {
           await notifier.send(
-            avisoDuena(config, resultado.aviso, `un cliente (${lead.name ?? lead.contact}) completó los datos que pidió después del pago`)!,
+            avisoDuena(config, resultado.aviso, lead, "ya mandó los datos que se le piden después del pago")!,
           );
         } catch (err) {
           console.error("[Pedidos] no se pudo mandar a la dueña los datos después del pago:", err);
@@ -870,7 +870,8 @@ export async function handleIncoming(
           avisoDuena(
             config,
             textoCierreDuena(config, result.lead, result.cierreTienda),
-            `un cliente (${result.cierreTienda.nombre ?? result.lead.contact}) quiere comprar y ya mandó sus datos para el envío`,
+            { ...result.lead, name: result.cierreTienda.nombre ?? result.lead.name },
+            "quiere comprar y ya mandó sus datos para el envío",
           )!,
         );
       } catch (err) {
@@ -890,7 +891,8 @@ export async function handleIncoming(
         avisoDuena(
           config,
           textoAvisoDuena(config, result.lead, `${message.text} (motivo: ${result.pasarAPersona})`),
-          `un cliente (${result.lead.name ?? result.lead.contact}) necesita que usted lo atienda: ${result.pasarAPersona}`,
+          result.lead,
+          `necesita que una persona lo atienda: ${result.pasarAPersona}`,
         )!,
       );
     } catch (err) {
@@ -909,7 +911,8 @@ export async function handleIncoming(
         avisoDuena(
           config,
           textoConsultaDuena(config, result.lead, pregunta),
-          `un cliente (${result.lead.name ?? result.lead.contact}) preguntó algo que el asistente no sabe: «${pregunta}»`,
+          result.lead,
+          `preguntó algo que el asistente no sabe responder: «${pregunta}»`,
         )!,
       );
     } catch (err) {
@@ -1440,7 +1443,7 @@ async function notifyOwner(
         ? { plantilla: "aprobacion" as const, plantillaParams: [config.name, lead.name ?? lead.contact, resumenPlantilla] }
         : {
             plantilla: "aviso" as const,
-            plantillaParams: [enUnaLinea(config.name, 60), enUnaLinea(`pedido de ${lead.name ?? lead.contact}: ${resumenPlantilla}`)],
+            plantillaParams: parametrosAviso(config, lead, `confirmación nueva: ${resumenPlantilla}`),
           }),
       botones:
         opciones.pidiendoAprobacion && opciones.pedido
@@ -1826,7 +1829,7 @@ async function anotarCuentaDevolucion(
   if (notifier && config.notifyPhoneNumber) {
     try {
       await notifier.send(
-        avisoDuena(config, avisoCuentaParaDueña(pedido, montoTexto, cuenta), `el cliente del pedido #${pedido.numero} mandó la cuenta para la devolución`)!,
+        avisoDuena(config, avisoCuentaParaDueña(pedido, montoTexto, cuenta), lead, `mandó la cuenta para devolverle el pago del pedido #${pedido.numero}`)!,
       );
     } catch (err) {
       // El panel la muestra igual: la dueña no pierde la cuenta, solo el aviso.
@@ -2049,7 +2052,7 @@ export async function handleWompiWebhookEvent(
     }
   }
   // T-212: con plantilla de aviso, para que llegue aunque la dueña no haya escrito hoy.
-  const avisoDueña = (text: string): AvisoDuena | undefined => avisoDuena(config, text, enUnaLinea(text, 300));
+  const avisoDueña = (text: string, motivo: string): AvisoDuena | undefined => avisoDuena(config, text, lead, motivo);
   const etiqueta = etiquetaPedido(lead, pedido ?? undefined);
 
   if (pedido && !pedidoPendienteDeDecision(pedido.estado)) {
@@ -2058,6 +2061,7 @@ export async function handleWompiWebhookEvent(
         ownerMessage: avisoDueña(
           `⚠️ ${config.name}: Wompi aprobó un pago del ${etiqueta}, que ya estaba ${pedido.estado}. ` +
             "No lo reactivé: revíselo en su panel de Wompi y devuelva la plata o contacte al cliente.",
+          `Wompi aprobó un pago del ${etiqueta}, que ya estaba ${pedido.estado}: revíselo y devuelva la plata`,
         ),
       };
     }
@@ -2101,6 +2105,7 @@ export async function handleWompiWebhookEvent(
       ownerMessage: avisoDueña(
         `⚠️ ${config.name}: Wompi aprobó ${formatPrice(config, opciones.montoEnCentavos / 100)} por el ${etiqueta}, ` +
           `que es de ${formatPrice(config, esperadoCentavos / 100)}. No lo confirmé: revíselo antes de prepararlo.`,
+        `Wompi aprobó un monto distinto al del ${etiqueta}: revíselo antes de prepararlo`,
       ),
     };
   }
@@ -2123,6 +2128,7 @@ export async function handleWompiWebhookEvent(
         ownerMessage: avisoDueña(
           `⚠️ ${config.name}: el ${etiqueta} se pagó con Wompi, pero no hay stock de: ${nombres}. ` +
             "Contacte al cliente para reponer o devolver la plata.",
+          `el ${etiqueta} se pagó con Wompi pero no hay stock de: ${nombres}`,
         ),
       };
     }
@@ -2151,6 +2157,7 @@ export async function handleWompiWebhookEvent(
       ]
         .filter(Boolean)
         .join("\n"),
+      `el ${etiqueta} se pagó con Wompi y ya puede prepararlo${codigo ? ` (código de retiro: ${codigo})` : ""}`,
     ),
   };
 }
