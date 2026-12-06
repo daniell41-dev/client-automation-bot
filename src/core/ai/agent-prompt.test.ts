@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildAgentSystemPrompt,
   buildAgentUserMessage,
+  opcionesConUnidades,
   parseAgentResponse,
 } from "@/core/ai/agent-prompt";
 import type { AgentTurnInput } from "@/core/ai/provider";
@@ -545,6 +546,20 @@ describe("T-179: las tallas agotadas se le dicen a la IA", () => {
 
   it("sin tallas agotadas no agrega nada", () => {
     expect(buildAgentSystemPrompt({ ...baseInput, services: [jean] })).not.toContain("AGOTADAS");
+  });
+
+  it("T-213: las tallas que hay van ya resueltas; la IA no tiene que restar", () => {
+    // En la prueba real dijo "la 8 está agotada, solo tenemos la 10" teniendo
+    // la 8 dos unidades: confundía lo del carrito con lo que hay.
+    const prompt = buildAgentSystemPrompt({ ...baseInput, services: [{ ...jean, agotadas: ["6"] }] });
+    expect(prompt).toContain("Talla (con unidades): 8, 10. [TIENE OPCIONES] [AGOTADAS: 6]");
+    expect(prompt).not.toContain("Talla (opciones): 6, 8, 10");
+    expect(prompt).toContain("Lo que el cliente ya tiene en el carrito no dice qué se acabó");
+  });
+
+  it("T-213: sin agotadas la lista sigue igual, y con todas agotadas lo dice", () => {
+    expect(opcionesConUnidades(jean.detalles[0])).toBe("Talla (opciones): 6, 8, 10.");
+    expect(opcionesConUnidades(jean.detalles[0], ["6", "8", "10"])).toBe("Talla (con unidades): ninguna, todas agotadas.");
   });
 });
 

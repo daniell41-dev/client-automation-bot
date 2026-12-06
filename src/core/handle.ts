@@ -49,7 +49,7 @@ import { decidirAccionWompi, type EstadoWompi } from "@/core/engine/pago-wompi";
 import { runAgentTurn } from "@/core/ai/agent";
 import { textoConsultaDuena } from "@/core/engine/consulta-tienda";
 import { avisoDuena, parametrosAviso, type AvisoDuena } from "@/core/engine/aviso-duena";
-import { textoCierreDuena } from "@/core/engine/cierre-tienda";
+import { motivoCierreDuena, textoCierreDuena } from "@/core/engine/cierre-tienda";
 import { pideNoContactar } from "@/core/engine/seguimientos";
 import { reformulacionSegura } from "@/core/ai/filtro-respuesta";
 import { isResetRequest } from "@/core/engine/intake";
@@ -871,7 +871,7 @@ export async function handleIncoming(
             config,
             textoCierreDuena(config, result.lead, result.cierreTienda),
             { ...result.lead, name: result.cierreTienda.nombre ?? result.lead.name },
-            "quiere comprar y ya mandó sus datos para el envío",
+            motivoCierreDuena(config, result.lead.items ?? [], result.cierreTienda),
           )!,
         );
       } catch (err) {

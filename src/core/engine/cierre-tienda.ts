@@ -48,6 +48,34 @@ export function datosCompletos(d: DatosCierre): boolean {
   return Boolean(d.nombre?.trim() && d.direccion?.trim() && d.formaPago?.trim());
 }
 
+/** "1× Bermuda Baggy (talla 12) — $ 75.000": cada línea del carrito con su precio. */
+function lineasDelPedido(config: BusinessConfig, items: CartItem[]): string[] {
+  return items.map((i) => {
+    const s = config.services.find((x) => x.id === i.serviceId);
+    const precio = s ? ` — ${formatoPrecio(s.price * i.cantidad, config.currency, config.locale)}` : "";
+    return `${i.cantidad}× ${s?.name ?? i.serviceId}${i.variante ? ` (talla ${i.variante})` : ""}${precio}`;
+  });
+}
+
+/**
+ * T-215: el "Motivo" de la plantilla cuando la ventana de la dueña está
+ * cerrada. Antes decía solo "quiere comprar y ya mandó sus datos para el
+ * envío": la dueña no sabía qué producto ni a dónde mandarlo sin abrir el
+ * portal, y en este cierre no se guarda pedido (decisión de los socios), así
+ * que tenía que buscarlo en la conversación. Ahora trae lo mismo que el aviso
+ * completo, en una línea (la plantilla no admite saltos de línea).
+ */
+export function motivoCierreDuena(config: BusinessConfig, items: CartItem[], datos: DatosCierre): string {
+  return [
+    `quiere comprar ${lineasDelPedido(config, items).join(", ")}`,
+    datos.direccion?.trim() && `Dirección: ${datos.direccion.trim()}`,
+    datos.formaPago?.trim() && `Pago: ${datos.formaPago.trim()}`,
+    datos.telefono?.trim() && `Tel: ${datos.telefono.trim()}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /** El aviso a la dueña: qué eligió, a qué precio, y los datos del cliente para despachar. */
 export function textoCierreDuena(
   config: BusinessConfig,
@@ -56,11 +84,7 @@ export function textoCierreDuena(
 ): string {
   const numero = lead.contact.replace(/\D/g, "");
   const porWhatsapp = lead.channel !== "instagram" && numero.length >= 7;
-  const lineas = (lead.items ?? []).map((i) => {
-    const s = config.services.find((x) => x.id === i.serviceId);
-    const precio = s ? ` — ${formatoPrecio(s.price * i.cantidad, config.currency, config.locale)}` : "";
-    return `• ${i.cantidad}× ${s?.name ?? i.serviceId}${i.variante ? ` (talla ${i.variante})` : ""}${precio}`;
-  });
+  const lineas = lineasDelPedido(config, lead.items ?? []).map((l) => `• ${l}`);
   return [
     `🛍️ ${config.name}: un cliente quiere comprar y ya mandó sus datos.`,
     ...lineas,

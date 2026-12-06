@@ -5,11 +5,11 @@
 
 import { describe, expect, it } from "vitest";
 
-import { runAgentTurn } from "@/core/ai/agent";
+import { PREGUNTA_SEGUIR_CIERRE, RESPUESTA_CIERRE_RECIBIDO, preguntaQueFaltaPedido, runAgentTurn } from "@/core/ai/agent";
 import type { AgentResponse } from "@/core/ai/agent-schema";
 import type { ILLMProvider } from "@/core/ai/provider";
 import { parseBusinessConfig } from "@/core/config-schema";
-import { datosCompletos, mensajeDeCierre, textoCierreDuena } from "@/core/engine/cierre-tienda";
+import { datosCompletos, mensajeDeCierre, motivoCierreDuena, textoCierreDuena } from "@/core/engine/cierre-tienda";
 import type { BusinessConfig, IncomingMessage, Lead } from "@/core/types";
 
 const MENSAJE =
@@ -78,6 +78,17 @@ describe("T-205: piezas del cierre", () => {
     expect(t).toContain("Teléfono: 573001112233");
     expect(t).toContain("Forma de pago: Contraentrega");
     expect(t).toContain("https://wa.me/573001112233");
+  });
+
+  it("T-215: el motivo de la plantilla trae producto, precio y datos de envío, en una línea", () => {
+    const m = motivoCierreDuena(config, [{ serviceId: "r0139", cantidad: 1, variante: "12" }], {
+      nombre: "Laura Gómez",
+      telefono: "3001234567",
+      direccion: "Calle 10 # 20-30, Bucaramanga",
+      formaPago: "Contraentrega",
+    });
+    expect(m).toMatch(/^quiere comprar 1× Bermuda Baggy Azul Hielo \(talla 12\) — \$\s?75\.000 · Dirección: Calle 10 # 20-30, Bucaramanga · Pago: Contraentrega · Tel: 3001234567$/);
+    expect(m).not.toContain("\n");
   });
 
   it("Zod acepta el mensaje de cierre y rechaza uno vacío", () => {
@@ -153,5 +164,60 @@ describe("T-205: el flujo en el agente", () => {
       now,
     );
     expect(r!.cierreTienda).toBeUndefined();
+  });
+});
+
+describe("T-214: cuando el código habla por la IA en una tienda con cierre", () => {
+  const conTalla = (): Lead =>
+    ({
+      id: "l1",
+      businessSlug: "jeans",
+      contact: "573001112233",
+      channel: "mock",
+      state: "interesado",
+      stage: "carrito_abierto",
+      items: [{ serviceId: "r0139", cantidad: 1, variante: "12" }],
+      serviceId: "r0139",
+      createdAt: now.toISOString(),
+      updatedAt: now.toISOString(),
+    }) as unknown as Lead;
+
+  it("no pregunta «¿recoger o envío?» si se descarta la respuesta de la IA", async () => {
+    // Un número de 10 cifras que el negocio no cargó: el filtro T-51 descarta el texto.
+    const r = await runAgentTurn(
+      conTalla(),
+      msg("y la tela cual es"),
+      config,
+      ia({ respuesta: "Es rígida. Para separarla consigne al 3123456789.", acciones: [] }),
+      persona,
+      [],
+      now,
+    );
+    expect(r!.messages[0].text).toBe(PREGUNTA_SEGUIR_CIERRE);
+    expect(r!.messages[0].text).not.toContain("¿Recoger o envío?");
+  });
+
+  it("con los datos de cierre completos, el cliente lee que su pedido pasó a la asesora", async () => {
+    const r = await runAgentTurn(
+      conTalla(),
+      msg("Laura Gomez 3001234567 Calle 10 # 20-30 contraentrega"),
+      config,
+      ia({
+        respuesta: "¡Gracias Laura! Su teléfono 3001234567 quedó anotado.",
+        acciones: [{ tipo: "datos_cierre", nombre: "Laura Gomez", telefono: "3001234567", direccion: "Calle 10 # 20-30", formaPago: "contraentrega" }],
+      }),
+      persona,
+      [],
+      now,
+    );
+    // El filtro sigue descartando el número (T-98: no se relaja), pero el pedido pasa igual a la dueña.
+    expect(r!.messages[0].text).toBe(RESPUESTA_CIERRE_RECIBIDO);
+    expect(r!.cierreTienda?.nombre).toBe("Laura Gomez");
+  });
+
+  it("sin mensaje de cierre, lo que falta se sigue preguntando como siempre", () => {
+    const sinCierre = { ...config, pedidos: { ...config.pedidos!, mensajeCierre: undefined } };
+    expect(preguntaQueFaltaPedido(conTalla(), sinCierre)).toBe("¿Recoger o envío?");
+    expect(preguntaQueFaltaPedido(conTalla(), config)).toBe(PREGUNTA_SEGUIR_CIERRE);
   });
 });

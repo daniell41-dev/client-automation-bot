@@ -6,6 +6,13 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.26.3] — 2026-12-06
+
+### Arreglos
+- **El aviso del cierre de la tienda trae el pedido completo aunque la dueña no haya escrito ese día (T-215).** Con la plantilla, el aviso decía solo que un cliente quería comprar; ahora dice qué producto y talla, el precio, la dirección, la forma de pago y el teléfono, para que la dueña pueda despachar sin abrir el portal.
+- **En una tienda con mensaje de cierre, el asistente ya no sale con "¿recoger en bodega o envío?" (T-214).** Cuando un filtro de seguridad descartaba la respuesta de la IA, el código ponía esa pregunta aunque la tienda pida esos datos con su propio mensaje de cierre. Ahora pregunta si desea agregar algo más o cerrar el pedido, y si el cliente acaba de mandar todos sus datos le confirma que su pedido pasó a la asesora (el aviso a la dueña sale igual). El filtro que impide que el asistente escriba números de cuenta que el negocio no cargó sigue igual de estricto.
+- **El asistente ya no da por agotada una talla que sí hay (T-213).** En la prueba, con la talla 10 en el pedido, el cliente pidió también la 8 (con 2 unidades) y el asistente respondió que estaba agotada y que solo había la 10. La IA recibía todas las tallas y aparte las agotadas, y a veces hacía mal la resta (1 o 2 de cada 10 veces con un catálogo grande). Ahora recibe directamente las tallas con unidades; en 20 intentos medidos no volvió a pasar. El examen suma este caso y reconoce "solo la manejamos hasta la talla 16" como una forma correcta de decir que una talla no existe.
+
 ## [1.26.2] — 2026-12-06
 
 ### Arreglos

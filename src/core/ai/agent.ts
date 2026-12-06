@@ -253,11 +253,22 @@ function resumenParaConfirmar(lead: Lead, config: BusinessConfig): string {
     .join("\n\n");
 }
 
+/** T-214: la respuesta cuando el código habla por la IA y el cliente ya mandó todos sus datos de cierre. */
+export const RESPUESTA_CIERRE_RECIBIDO = "¡Gracias! Ya le paso su pedido a la asesora para cotizar el envío y despacharlo 🙌";
+
+/** T-214: lo que se pregunta en una tienda con mensaje de cierre cuando el código tiene que hablar por la IA. */
+export const PREGUNTA_SEGUIR_CIERRE = "¿Desea agregar algo más a su pedido o le pido los datos para cerrarlo?";
+
 /** T-48: lo próximo que falta para poder cerrar el pedido, en el orden del motor guiado. */
-function preguntaQueFaltaPedido(lead: Lead, config: BusinessConfig): string {
+export function preguntaQueFaltaPedido(lead: Lead, config: BusinessConfig): string {
   if (!(lead.items?.length ?? 0)) return "¿Qué le gustaría pedir y cuántas unidades?";
   const sinVariante = faltaVariante(lead.items ?? [], config.services);
   if (sinVariante) return preguntaVariante(sinVariante.service);
+  // T-214: con mensaje de cierre no se pregunta modalidad, dirección ni nombre:
+  // esos datos los pide el mensaje de la dueña. En el examen, cuando el filtro
+  // descartó una respuesta de la IA, al cliente le llegó "¿Prefieres recogerlo
+  // en la bodega o que te lo enviemos?" en plena tienda con cierre propio.
+  if (config.pedidos?.mensajeCierre?.trim()) return PREGUNTA_SEGUIR_CIERRE;
   if (config.pedidos?.enabled && !lead.entrega) return config.pedidos.pregunta;
   if (esDomicilio(lead.entrega) && !lead.direccion) return ASK_DIRECCION;
   return render(config.messages.askName, { nombre: "", servicio: "" });
@@ -674,6 +685,17 @@ export async function runAgentTurn(
     if (datosDeCierre.nombre) lead.name = datosDeCierre.nombre.trim();
     if (datosDeCierre.direccion) lead.direccion = datosDeCierre.direccion.trim();
   }
+  // T-205: con los datos completos, el pedido pasa a la dueña (en `handle.ts`).
+  let cierreCompleto: DatosCierre | undefined;
+  if (cierreTienda && datosDeCierre && (lead.items?.length ?? 0) > 0) {
+    const datos: DatosCierre = {
+      nombre: datosDeCierre.nombre ?? lead.name ?? undefined,
+      telefono: datosDeCierre.telefono,
+      direccion: datosDeCierre.direccion ?? lead.direccion ?? undefined,
+      formaPago: datosDeCierre.formaPago,
+    };
+    if (datosCompletos(datos)) cierreCompleto = datos;
+  }
   // Un pedido no tiene fecha: alcanza con el nombre y el carrito, más (T-36)
   // la modalidad si el negocio la usa y la dirección si es a domicilio — un
   // pedido a domicilio sin dirección no se puede entregar.
@@ -749,11 +771,19 @@ export async function runAgentTurn(
   if (!revision.ok) {
     console.error(`[Agent] respuesta de la IA descartada (${revision.motivos.join(", ")}); se manda una segura`);
   }
+  // T-214: no se aceptan los números que escribió el cliente, aunque sea su
+  // teléfono en los datos de cierre: una captura del asistente oficial diciendo
+  // "pague al Nequi <número del cliente>" serviría para estafar a otros (T-98).
+  // Si se descarta con los datos completos, igual le llega "ya le paso su pedido".
   if (inventaDatosDePago(aiResult.respuesta, config) || !revision.ok) {
     if (revision.ok) {
       console.error("[Agent] la IA escribió un número de cuenta que no está configurado; se descarta su respuesta");
     }
-    respuestaFinal = mostrarResumen
+    // T-214: si el cliente acaba de mandar todos sus datos de cierre, el
+    // pedido pasa igual a la dueña: lo que tiene que leer es eso, no otra pregunta.
+    respuestaFinal = cierreCompleto
+      ? RESPUESTA_CIERRE_RECIBIDO
+      : mostrarResumen
       ? resumenParaConfirmar(lead, config)
       : esPedido && !listoParaConfirmar
         ? preguntaQueFaltaPedido(lead, config)
@@ -868,7 +898,6 @@ export async function runAgentTurn(
   // T-205: el cliente ya eligió y quiere comprar: después de lo que dijo la
   // IA (lo elegido y su precio) va el mensaje de cierre de la dueña, tal cual
   // lo escribió. Si falta la talla, no: primero la IA tiene que preguntarla.
-  let cierreCompleto: DatosCierre | undefined;
   if (
     cierreTienda &&
     respuestaFinal === aiResult.respuesta &&
@@ -877,16 +906,6 @@ export async function runAgentTurn(
     !faltaVariante(lead.items ?? [], config.services)
   ) {
     respuestaFinal = `${respuestaFinal}\n\n${mensajeDeCierre(config, lead.items ?? [])}`;
-  }
-  // T-205: con los datos completos, el pedido pasa a la dueña (en `handle.ts`).
-  if (cierreTienda && datosDeCierre && (lead.items?.length ?? 0) > 0) {
-    const datos: DatosCierre = {
-      nombre: datosDeCierre.nombre ?? lead.name ?? undefined,
-      telefono: datosDeCierre.telefono,
-      direccion: datosDeCierre.direccion ?? lead.direccion ?? undefined,
-      formaPago: datosDeCierre.formaPago,
-    };
-    if (datosCompletos(datos)) cierreCompleto = datos;
   }
 
   // T-199: lo que la IA no supo responder se le avisa a la dueña (en `handle.ts`).
