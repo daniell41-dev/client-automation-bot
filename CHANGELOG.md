@@ -6,6 +6,11 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.26.2] — 2026-12-06
+
+### Arreglos
+- **Todos los avisos a la dueña llegan aunque no haya escrito ese día (T-212).** WhatsApp solo entrega mensajes libres a quien le escribió al negocio en las últimas 24 horas; fuera de eso hace falta una plantilla aprobada por Meta. Solo el aviso de pedido para aprobar la usaba: los de "no sé, lo consulto con la tienda", pasar a una persona, cierre de la tienda, cita confirmada, cuenta de devolución y Wompi se perdían si la dueña no había escrito (en la prueba, el aviso de la consulta nunca llegó). Ahora todos pasan por un solo lugar que arma el texto completo y la plantilla, y una prueba impide agregar un aviso que no lo haga. La plantilla dice qué cliente es (nombre y número, para escribirle desde la notificación) y por qué necesita a la dueña, con la misma forma que la de aprobación que Meta ya aceptó como Servicio (una primera versión con un texto libre adentro la marcaba como Marketing). Hace falta crear en Meta la plantilla general de aviso (`docs/05` §7.1) y poner su nombre en `WHATSAPP_TEMPLATE_AVISO`.
+
 ## [1.26.1] — 2026-12-06
 
 ### Portal de la dueña

@@ -20,7 +20,8 @@ cp .env.example .env.local
 | `WHATSAPP_PHONE_NUMBER_ID` | ID del número de WhatsApp Business (no el número en sí). |
 | `WHATSAPP_APP_SECRET` | Secreto de la app; valida la firma `X-Hub-Signature-256`. |
 | `WHATSAPP_TEMPLATE_APROBACION` | Opcional (T-25). Nombre de la plantilla para avisarle a la dueña fuera de la ventana de 24h — ver §7. |
-| `WHATSAPP_TEMPLATE_IDIOMA` | Opcional. Idioma de esa plantilla (default `es`). |
+| `WHATSAPP_TEMPLATE_AVISO` | Opcional (T-212). Plantilla general para los demás avisos a la dueña (consulta, pasar a una persona, cierre, cita confirmada, cuenta de devolución, Wompi) fuera de la ventana de 24h — ver §7.1. |
+| `WHATSAPP_TEMPLATE_IDIOMA` | Opcional. Idioma de las plantillas (default `es`). |
 
 > **Nunca** commitees `.env.local` ni pegues estos valores en el código o en issues/PRs.
 
@@ -213,10 +214,45 @@ La aprobación suele tardar entre unos minutos y un día.
   riesgo del comprobante ni las alertas de stock bajo. Es a propósito — lleva lo mínimo
   para decidir, y cuando la dueña responde SÍ/NO **se reabre la ventana de 24h**, así que
   el resto de la conversación vuelve a ser texto libre.
-- **El aviso informativo de cita confirmada no usa plantilla**: no espera respuesta y no
-  bloquea nada, así que si cae fuera de la ventana simplemente no se envía. Si en algún
-  momento se quiere cubrir, hace falta registrar una plantilla aparte (el texto fijo es
-  distinto).
+- **Los avisos que no piden aprobar nada** (cita confirmada, consulta, pasar a una persona,
+  cierre de la tienda…) no usan esta plantilla sino la general de §7.1 (T-212).
+
+### 7.1 Plantilla general de aviso (T-212)
+
+Todos los demás avisos a la dueña pasan por `avisoDuena()` (`src/core/engine/aviso-duena.ts`):
+el texto completo va cuando la ventana está abierta y, si está cerrada, esta plantilla con
+tres datos: el negocio, el cliente (nombre **y número**, para que la dueña le escriba desde la
+notificación) y el motivo. `OwnerNotifier.send` solo acepta ese tipo de mensaje, así que un
+aviso nuevo sin plantilla no compila.
+
+En **WhatsApp Manager → Plantillas de mensajes → Crear plantilla**:
+
+- **Categoría**: Servicio (Utilidad). **Nombre**: `aviso_duena` (o el que quieras; va en `WHATSAPP_TEMPLATE_AVISO`).
+- **Idioma**: Español (el mismo de `WHATSAPP_TEMPLATE_IDIOMA`). **Tipo de variable**: Número.
+- **Cuerpo** — tal cual, con los saltos de línea; tiene que tener exactamente **tres** variables
+  porque el código manda tres (si no coinciden, Meta rechaza cada envío):
+
+  ```
+  Un cliente de {{1}} necesita su atención.
+  Cliente: {{2}}
+  Motivo: {{3}}
+  Puede escribirle directamente o ver la conversación completa en su portal.
+  ```
+- **Ejemplos**: `{{1}}` = `Tienda Ejemplo`, `{{2}}` = `Laura Pérez · 573001234567`,
+  `{{3}}` = `pregunta que el asistente no pudo responder`. Sin productos en los ejemplos.
+- Sin encabezado, sin pie de página, sin botones.
+
+**Por qué esta forma (lección aprendida):** la primera versión era "Hola, su asistente virtual de
+{{1}} tiene un aviso para usted: {{2}}…" y Meta la marcaba como **Marketing** con cualquier
+redacción: un texto libre dentro de un aviso genérico no deja comprobar que sea una notificación de
+un pedido. Esta copia la forma de la de aprobación (§7), que Meta aprobó como Servicio: un hecho
+concreto y datos con etiqueta. No elegir Marketing: además de costar más, Meta limita cuántos
+mensajes de marketing le entrega a una misma persona, y este aviso no puede perderse. Tampoco
+prometer "responda para ver el detalle": responder reabre la ventana para los avisos siguientes,
+pero no reenvía el que llegó como plantilla.
+
+Una vez aprobada, en `.env.production`: `WHATSAPP_TEMPLATE_AVISO=aviso_duena` y reiniciar el
+contenedor.
 
 ## 8. Problemas comunes al conectar por primera vez
 

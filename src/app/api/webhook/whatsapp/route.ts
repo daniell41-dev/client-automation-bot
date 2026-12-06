@@ -143,6 +143,11 @@ export async function processWebhookPayload(payload: unknown): Promise<void> {
         conBotones: process.env.WHATSAPP_TEMPLATE_BOTONES === "true",
       }
     : undefined;
+  // T-212: plantilla general para los demás avisos a la dueña (consulta,
+  // pasar a una persona, cierre, cuenta de devolución). Ver docs/05 §7.
+  const plantillaAvisoGeneral = process.env.WHATSAPP_TEMPLATE_AVISO
+    ? { nombre: process.env.WHATSAPP_TEMPLATE_AVISO, idioma: process.env.WHATSAPP_TEMPLATE_IDIOMA ?? "es" }
+    : undefined;
 
   // T-58: Meta avisa DESPUÉS, por este mismo webhook, cuando no pudo
   // entregar algo que el bot mandó. Sin este log, un aviso a la dueña
@@ -317,11 +322,12 @@ export async function processWebhookPayload(payload: unknown): Promise<void> {
       // completo en texto libre, que además no tiene costo.
       const ultimoDuena = await ventanaDuena.ultimoMensaje(negocioVentana).catch(() => undefined);
       const notificadorDuena =
-        accessToken && plantillaAviso && !ventanaAbierta(ultimoDuena, new Date())
+        accessToken && (plantillaAviso || plantillaAvisoGeneral) && !ventanaAbierta(ultimoDuena, new Date())
           ? new WhatsAppChannel({
               phoneNumberId: parsed.phoneNumberId,
               accessToken,
               plantilla: plantillaAviso,
+              plantillaAviso: plantillaAvisoGeneral,
               forzarPlantilla: true,
               medidor: { negocio: negocioUso, repo: usoWhatsapp },
             })

@@ -25,7 +25,9 @@ import {
   createLeadRepository,
   getWompiEventsSecret,
   createWhatsAppUsageRepository,
+  createVentanaDuenaRepository,
 } from "@/core/storage/factory";
+import { ventanaAbierta } from "@/core/storage/ventana-duena-repository";
 import { handleWompiWebhookEvent } from "@/core/handle";
 import { WhatsAppChannel } from "@/core/channels/whatsapp/send";
 
@@ -106,11 +108,24 @@ export async function processWompiWebhookPayload(event: WompiWebhookEvent): Prom
         medidor: { negocio: resolved.negocioId ?? config.slug, repo: createWhatsAppUsageRepository() },
       });
       if (result.customerMessage) await channel.send(result.customerMessage);
-      // Texto libre: si la dueña no escribió en 24h, Meta lo rechaza y queda
-      // en el log. La plantilla de aprobación no sirve acá (pide decidir
-      // algo que ya está decidido).
+      // T-212: si la dueña no escribió en las últimas 24h, el aviso sale con
+      // la plantilla general de aviso (la de aprobación no sirve acá: pide
+      // decidir algo que ya está decidido). Con la ventana abierta, texto libre.
       if (result.ownerMessage) {
-        await channel.send(result.ownerMessage).catch((err) => {
+        const negocio = resolved.negocioId ?? config.slug;
+        const ultimo = await createVentanaDuenaRepository().ultimoMensaje(negocio).catch(() => undefined);
+        const plantillaAviso = process.env.WHATSAPP_TEMPLATE_AVISO;
+        const canalDuena =
+          plantillaAviso && !ventanaAbierta(ultimo, new Date())
+            ? new WhatsAppChannel({
+                phoneNumberId: resolved.whatsappPhoneNumberId,
+                accessToken,
+                plantillaAviso: { nombre: plantillaAviso, idioma: process.env.WHATSAPP_TEMPLATE_IDIOMA ?? "es" },
+                forzarPlantilla: true,
+                medidor: { negocio, repo: createWhatsAppUsageRepository() },
+              })
+            : channel;
+        await canalDuena.send(result.ownerMessage).catch((err) => {
           console.error("[Wompi] no se pudo avisar a la dueña:", err);
         });
       }

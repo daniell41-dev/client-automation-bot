@@ -432,7 +432,7 @@ describe("handleIncoming — datos de plantilla en el aviso a la dueña (T-25)",
     expect(params![2]).toContain("2x Harina 1 Kg");
   });
 
-  it("el aviso informativo de cita confirmada NO lleva plantilla (no espera respuesta)", async () => {
+  it("T-212: el aviso informativo de cita confirmada va con la plantilla de aviso (sin botones), no con la de aprobación", async () => {
     const repo = new InMemoryRepo();
     const notifier = fakeNotifier();
     await handleIncoming(msg("limpieza facial"), configConNotify, repo, new Date(), fakeLLM(), undefined, undefined, notifier);
@@ -442,7 +442,15 @@ describe("handleIncoming — datos de plantilla en el aviso a la dueña (T-25)",
     await handleIncoming(msg("sí"), configConNotify, repo, new Date(), fakeLLM(), undefined, undefined, notifier);
 
     expect(notifier.sent).toHaveLength(1);
-    expect(notifier.sent[0].plantillaParams).toBeUndefined();
+    // Antes no llevaba plantilla y, si la dueña no había escrito en 24h, Meta no lo entregaba.
+    expect(notifier.sent[0].plantilla).toBe("aviso");
+    // Negocio, cliente con su número (para escribirle desde la notificación) y motivo.
+    const [negocio, cliente, motivo] = notifier.sent[0].plantillaParams ?? [];
+    expect(notifier.sent[0].plantillaParams).toHaveLength(3);
+    expect(negocio).toBe(configConNotify.name);
+    expect(cliente).toMatch(/^Laura · \d{7,}$/);
+    expect(motivo).toMatch(/^confirmación nueva: /);
+    expect(notifier.sent[0].botones).toBeUndefined();
   });
 });
 
@@ -890,6 +898,28 @@ describe("handleIncoming — modo agente", () => {
     expect(siguiente.messages).toEqual([]);
   });
 
+  it("T-212: el aviso de una consulta sirve con la ventana cerrada: la plantilla trae quién es, su número y la pregunta", async () => {
+    // El caso de la prueba real: el cliente preguntó algo que el asistente no
+    // sabía y la dueña, que no había escrito ese día, nunca recibió el aviso.
+    const repo = new InMemoryRepo();
+    const enviados: { text: string; plantilla?: string; plantillaParams?: string[] }[] = [];
+    const notifier = { async send(m: { to: string; text: string; plantilla?: string; plantillaParams?: string[] }) { enviados.push(m); } };
+    const conAviso: BusinessConfig = { ...configConPersona, notifyPhoneNumber: "573009998877" };
+    const { llm } = fakeAgentLLM(async () => ({
+      respuesta: "No tengo esa información, la consulto con la tienda y le cuento.",
+      acciones: [{ tipo: "consultar_tienda", pregunta: "¿la tela es rígida?" }],
+    }));
+
+    await handleIncoming(msg("la tela es rigida?"), conAviso, repo, new Date("2026-12-07T20:00:00.000Z"), llm, new SessionMemoryRepository(), undefined, notifier);
+
+    expect(enviados).toHaveLength(1);
+    expect(enviados[0].plantilla).toBe("aviso");
+    const [negocio, cliente, motivo] = enviados[0].plantillaParams!;
+    expect(negocio).toBe(conAviso.name);
+    expect(cliente).toMatch(/\d{7,}/);
+    expect(motivo).toContain("«¿la tela es rígida?»");
+  });
+
   it("T-205: con los datos de cierre completos, la dueña recibe el pedido por WhatsApp y el asistente se pausa", async () => {
     const repo = new InMemoryRepo();
     const sessionRepo = new SessionMemoryRepository();
@@ -915,6 +945,8 @@ describe("handleIncoming — modo agente", () => {
     expect(enviados).toHaveLength(1);
     expect(enviados[0].text).toContain("Bermuda Baggy");
     expect(enviados[0].text).toContain("Forma de pago: Contraentrega");
+    // T-212: con la ventana cerrada, la plantilla nombra al cliente con el nombre que acaba de dar y su número.
+    expect((enviados[0] as { plantillaParams?: string[] }).plantillaParams?.[1]).toMatch(/^Laura Gomez · \d{7,}$/);
     expect(repo.leads[0].atencionHumanaDesde).toBe(ahora.toISOString());
   });
 
