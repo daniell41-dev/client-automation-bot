@@ -947,6 +947,11 @@ describe("handleIncoming — modo agente", () => {
     expect(enviados[0].text).toContain("Forma de pago: Contraentrega");
     // T-212: con la ventana cerrada, la plantilla nombra al cliente con el nombre que acaba de dar y su número.
     expect((enviados[0] as { plantillaParams?: string[] }).plantillaParams?.[1]).toMatch(/^Laura Gomez · \d{7,}$/);
+    // T-215: y el motivo trae qué compró y a dónde mandarlo, sin abrir el portal.
+    const motivo = (enviados[0] as { plantillaParams?: string[] }).plantillaParams?.[2] ?? "";
+    expect(motivo).toContain("1× Bermuda Baggy");
+    expect(motivo).toContain("Dirección: Calle 10 # 20-30");
+    expect(motivo).toContain("Pago: Contraentrega");
     expect(repo.leads[0].atencionHumanaDesde).toBe(ahora.toISOString());
   });
 
