@@ -49,6 +49,13 @@ export interface WhatsAppChannelOptions {
    */
   forzarPlantilla?: boolean;
   /**
+   * T-212: plantilla general para los avisos a la dueña que no son un pedido
+   * para aprobar (consulta, pasar a una persona, cierre, cuenta de
+   * devolución…). Sin ella, esos avisos salen solo como texto libre y Meta no
+   * los entrega con la ventana cerrada.
+   */
+  plantillaAviso?: { nombre: string; idioma: string };
+  /**
    * T-159: subir el documento (el catálogo en PDF) a Meta una vez y mandarlo
    * por id, en vez de que Meta lo baje del link en cada envío. Solo lo
    * activa el webhook, que es por donde sale el catálogo.
@@ -295,6 +302,16 @@ export class WhatsAppChannel implements ChannelAdapter {
 
   constructor(private readonly opts: WhatsAppChannelOptions) {}
 
+  /**
+   * T-212: la plantilla que corresponde a ESTE mensaje. Un aviso general a
+   * la dueña usa la plantilla de aviso (sin botones); un pedido para aprobar,
+   * la de aprobación. Si la que corresponde no está configurada, no hay
+   * respaldo: el mensaje sale como texto libre, igual que antes.
+   */
+  private plantillaPara(message: OutgoingMessage): WhatsAppChannelOptions["plantilla"] | undefined {
+    return message.plantilla === "aviso" ? this.opts.plantillaAviso : this.opts.plantilla;
+  }
+
   async send(message: OutgoingMessage): Promise<void> {
     // T-160: Meta rechaza un texto de más de 4.096 caracteres con un 400 y el
     // mensaje se pierde entero (pasó con una lista de 113 jeans). Mejor
@@ -312,9 +329,10 @@ export class WhatsAppChannel implements ChannelAdapter {
       return;
     }
     const fetchImpl = this.opts.fetchImpl ?? fetch;
-    if (this.opts.forzarPlantilla && this.opts.plantilla && (message.plantillaParams?.length ?? 0) > 0) {
+    const plantillaDelMensaje = this.plantillaPara(message);
+    if (this.opts.forzarPlantilla && plantillaDelMensaje && (message.plantillaParams?.length ?? 0) > 0) {
       const plantilla = buildTemplateRequest(
-        { ...this.opts, plantilla: this.opts.plantilla },
+        { ...this.opts, plantilla: plantillaDelMensaje },
         message.to,
         message.plantillaParams!,
         message.botones,
@@ -361,7 +379,7 @@ export class WhatsAppChannel implements ChannelAdapter {
     // principal: es paga, tiene el texto fijo aprobado por Meta y pierde el
     // formato multilínea del aviso.
     const puedeReintentar =
-      this.opts.plantilla !== undefined &&
+      plantillaDelMensaje !== undefined &&
       message.plantillaParams !== undefined &&
       message.plantillaParams.length > 0 &&
       esVentanaCerrada(detail);
@@ -371,7 +389,7 @@ export class WhatsAppChannel implements ChannelAdapter {
     }
 
     const plantilla = buildTemplateRequest(
-      { ...this.opts, plantilla: this.opts.plantilla! },
+      { ...this.opts, plantilla: plantillaDelMensaje! },
       message.to,
       message.plantillaParams!,
       message.botones,

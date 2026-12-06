@@ -361,6 +361,37 @@ describe("WhatsAppChannel.send — forzarPlantilla (T-59)", () => {
   });
 });
 
+describe("WhatsAppChannel.send — plantilla de aviso (T-212)", () => {
+  const plantillaAviso = { nombre: "aviso_duena", idioma: "es" };
+  const consulta = {
+    to: "573159998877",
+    text: "❓ Jeans: un cliente preguntó…",
+    plantilla: "aviso" as const,
+    plantillaParams: ["Jeans", "un cliente preguntó algo que el asistente no sabe"],
+  };
+
+  it("un aviso general usa la plantilla de aviso, no la de aprobación", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({ ok: true } as Response);
+    await new WhatsAppChannel({ ...opts, fetchImpl, plantilla, plantillaAviso, forzarPlantilla: true }).send(consulta);
+    const body = JSON.parse(fetchImpl.mock.calls[0][1].body as string);
+    expect(body.type).toBe("template");
+    expect(body.template.name).toBe("aviso_duena");
+  });
+
+  it("un pedido para aprobar sigue usando la de aprobación", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({ ok: true } as Response);
+    const pedido = { to: "573159998877", text: "🔔 Pedido", plantilla: "aprobacion" as const, plantillaParams: ["Jeans", "Laura", "#1"] };
+    await new WhatsAppChannel({ ...opts, fetchImpl, plantilla, plantillaAviso, forzarPlantilla: true }).send(pedido);
+    expect(JSON.parse(fetchImpl.mock.calls[0][1].body as string).template.name).toBe(plantilla.nombre);
+  });
+
+  it("sin plantilla de aviso configurada, el aviso general sale como texto (no usa la de aprobación por error)", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({ ok: true } as Response);
+    await new WhatsAppChannel({ ...opts, fetchImpl, plantilla, forzarPlantilla: true }).send(consulta);
+    expect(JSON.parse(fetchImpl.mock.calls[0][1].body as string).type).toBe("text");
+  });
+});
+
 describe("buildSendRequest — documento (T-121)", () => {
   const documento = {
     url: "https://x.supabase.co/storage/v1/object/public/catalogos/n/catalogo-1.pdf",

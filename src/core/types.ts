@@ -675,6 +675,13 @@ export interface OutgoingMessage {
    */
   plantillaParams?: string[];
   /**
+   * T-212: QUÉ plantilla corresponde cuando hace falta (el canal decide cuál
+   * es su nombre en Meta): "aprobacion" = pedido con Aprobar/Rechazar (T-25,
+   * 3 parámetros); "aviso" = cualquier otro aviso a la dueña (2 parámetros:
+   * negocio y resumen). Sin declarar = "aprobacion", como antes de T-212.
+   */
+  plantilla?: "aprobacion" | "aviso";
+  /**
    * T-31: botones de respuesta (WhatsApp admite hasta 3, con títulos de hasta
    * 20 caracteres). El `id` vuelve en `IncomingMessage.botonId` cuando se
    * toca. Un canal sin botones manda solo `text`, que siempre trae también la
