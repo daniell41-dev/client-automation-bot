@@ -9,7 +9,7 @@ import { PREGUNTA_SEGUIR_CIERRE, RESPUESTA_CIERRE_RECIBIDO, preguntaQueFaltaPedi
 import type { AgentResponse } from "@/core/ai/agent-schema";
 import type { ILLMProvider } from "@/core/ai/provider";
 import { parseBusinessConfig } from "@/core/config-schema";
-import { datosCompletos, mensajeDeCierre, textoCierreDuena } from "@/core/engine/cierre-tienda";
+import { datosCompletos, mensajeDeCierre, motivoCierreDuena, textoCierreDuena } from "@/core/engine/cierre-tienda";
 import type { BusinessConfig, IncomingMessage, Lead } from "@/core/types";
 
 const MENSAJE =
@@ -78,6 +78,17 @@ describe("T-205: piezas del cierre", () => {
     expect(t).toContain("Teléfono: 573001112233");
     expect(t).toContain("Forma de pago: Contraentrega");
     expect(t).toContain("https://wa.me/573001112233");
+  });
+
+  it("T-215: el motivo de la plantilla trae producto, precio y datos de envío, en una línea", () => {
+    const m = motivoCierreDuena(config, [{ serviceId: "r0139", cantidad: 1, variante: "12" }], {
+      nombre: "Laura Gómez",
+      telefono: "3001234567",
+      direccion: "Calle 10 # 20-30, Bucaramanga",
+      formaPago: "Contraentrega",
+    });
+    expect(m).toMatch(/^quiere comprar 1× Bermuda Baggy Azul Hielo \(talla 12\) — \$\s?75\.000 · Dirección: Calle 10 # 20-30, Bucaramanga · Pago: Contraentrega · Tel: 3001234567$/);
+    expect(m).not.toContain("\n");
   });
 
   it("Zod acepta el mensaje de cierre y rechaza uno vacío", () => {
