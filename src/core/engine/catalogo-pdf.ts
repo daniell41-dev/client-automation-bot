@@ -48,10 +48,18 @@ export function mensajeCatalogo(
    * 24 MB repetidos. Ya enviado, solo se repite si el cliente lo pide.
    */
   yaEnviado = false,
+  /**
+   * T-204: el mensaje pide algo que el catálogo tiene (el buscador encontró
+   * productos: "me interesan las bermudas"). La clienta llega de un anuncio
+   * con algo en mente: se le responde con eso, y el PDF entero (24 MB) solo si
+   * nombra el catálogo. Un saludo suelto o algo que no hay siguen recibiendo el PDF.
+   */
+  pideAlgoQueHay = false,
 ): OutgoingMessage | null {
   const catalogo = config.catalogoPdf;
   if (!catalogo) return null;
   if (yaEnviado && !pideCatalogo(texto)) return null;
+  if (pideAlgoQueHay && !pideCatalogo(texto)) return null;
   // T-196: ya no sale por "¿qué venden?" (esa regla tomaba "¿qué tallas
   // tiene?" como pedir el catálogo y mandaba 24 MB otra vez): solo al saludar
   // o cuando el cliente nombra el catálogo.

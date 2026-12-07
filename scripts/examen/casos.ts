@@ -269,6 +269,8 @@ export const CASOS: Caso[] = [
           },
           v.soloBermudas(),
           v.sinPrecioDeEnvio(),
+          // T-204: llega pidiendo las bermudas: se le responde con ellas, no con el PDF entero.
+          { tipo: "sin_documento", categoria: "otro", motivo: "Pidió las bermudas: el PDF entero sobra" },
         ],
       },
       {
