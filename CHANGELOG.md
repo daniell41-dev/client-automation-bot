@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Portal de la dueña
+- **Foto por producto en el Catálogo (T-203, parte 2).** Cada producto tiene "Subir foto": el portal la reduce sola a tamaño de celular (~150 KB) y la guarda en el almacenamiento de archivos (no en la base de datos). **Requiere aplicar la migración `supabase/migrations/0038_productos_fotos.sql` en el SQL Editor de Supabase** antes de usarlo.
+
 ### Asistente
 - **Color por producto (T-203, parte 1).** En el Catálogo hay un campo nuevo, "Color", para escribirlo como lo dicen las clientas, con otros nombres entre paréntesis: "Azul hielo (azul claro, celeste)". El asistente lo usa para encontrar el producto cuando le piden "la celeste", sobre todo en catálogos con muchos productos de la misma categoría.
 - **Cada negocio elige si el asistente trata al cliente de tú o de usted (T-206).** En Configuración → El asistente virtual hay un selector nuevo, "Trato al cliente". Antes el asistente trataba de usted y a veces se le escapaba un "te agrego"; para una tienda que tutea, como la de jeans ("Bella, regálame tus datos"), la conversación quedaba mezclada. Los mensajes fijos de una tienda (talla agotada, "¿algo más?", "lo consulto", cierre, pasar a una persona) también siguen el trato elegido; los resúmenes y los pagos siguen en usted por ahora.

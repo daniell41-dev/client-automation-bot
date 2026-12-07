@@ -167,6 +167,8 @@ export interface Service {
    * escrito en el nombre o la descripción no se encontraba.
    */
   color?: string;
+  /** T-203: link público de la foto del producto (bucket `productos`, migración 0038). */
+  foto?: string;
   /** T-104: si el producto viene en opciones (tallas, colores…), cuáles hay. */
   variantes?: VariantesItem;
   /**

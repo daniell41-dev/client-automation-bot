@@ -14,6 +14,8 @@ import { revalidatePath } from "next/cache";
 // T-157: los mismos topes que revisa el navegador antes de mandar el archivo (y que los buckets).
 import {
   MAX_CATALOGO_PDF_BYTES,
+  MAX_FOTO_PRODUCTO_BYTES,
+  rutaFotoValida,
   MAX_QR_BYTES,
   rutaCatalogoValida,
   totalDeContentRange,
@@ -630,6 +632,40 @@ export async function quitarQrPago(_prev: ActionState, formData: FormData): Prom
   const slug = String(formData.get("slug") ?? "");
   if (!slug) return { error: tt.faltaElNegocio };
   return guardarQr(slug, null);
+}
+
+// ── T-203: foto de un producto ───────────────────────────────────────────────
+
+const BUCKET_PRODUCTOS = "productos";
+
+/**
+ * T-203: permiso firmado para que el navegador suba la foto (ya reducida)
+ * directo al bucket, igual que el catálogo en PDF (T-158). Devuelve también
+ * el link público: el editor lo pone en el producto y se guarda con el resto
+ * del catálogo, que pasa por Zod como siempre.
+ */
+export async function prepararSubidaFoto(
+  slug: string,
+  bytes: number,
+): Promise<{ ruta: string; token: string; url: string } | { error: string }> {
+  const me = await getUserRole();
+  if (!me) return { error: tt.noAutorizado };
+  if (!Number.isFinite(bytes) || bytes <= 0) return { error: tt.elijaLaFoto };
+  if (bytes > MAX_FOTO_PRODUCTO_BYTES) return { error: tt.laFotoPesaMas };
+
+  // Con el cliente de la dueña: RLS solo le deja ver SUS negocios.
+  const supabase = await createUserClient();
+  const { data: negocio } = await supabase.from("negocios").select("id").eq("slug", slug).maybeSingle();
+  if (!negocio) return { error: tt.negocioNoEncontradoO };
+
+  const admin = createAdminClient();
+  if (!admin) return { error: tt.faltaConfigurarSupabaseEn };
+  // Nombre nuevo en cada subida: WhatsApp cachea por URL.
+  const ruta = `${negocio.id as string}/foto-${Date.now()}.jpg`;
+  if (!rutaFotoValida(ruta, negocio.id as string)) return { error: tt.negocioNoEncontradoO };
+  const { data, error } = await admin.storage.from(BUCKET_PRODUCTOS).createSignedUploadUrl(ruta);
+  if (error || !data) return { error: formato(tt.noSePudoSubir2, { message: error?.message ?? "" }) };
+  return { ruta, token: data.token, url: admin.storage.from(BUCKET_PRODUCTOS).getPublicUrl(ruta).data.publicUrl };
 }
 
 // ── T-121: catálogo en PDF ───────────────────────────────────────────────────

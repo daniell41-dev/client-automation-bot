@@ -19,6 +19,8 @@
 import { formato, textos } from "@/textos";
 
 export const MAX_QR_BYTES = 2 * 1024 * 1024;
+/** T-203: mismo tope que el bucket `productos` (0038); el portal la reduce antes, así que casi nunca se acerca. */
+export const MAX_FOTO_PRODUCTO_BYTES = 1024 * 1024;
 export const MAX_CATALOGO_PDF_BYTES = 30 * 1024 * 1024;
 /** Desde aquí el PDF sube, pero con aviso: a los clientes les tarda en descargar. */
 export const AVISO_CATALOGO_PDF_BYTES = 10 * 1024 * 1024;
@@ -46,6 +48,11 @@ export function avisoArchivoPesado(bytes: number): string | null {
  */
 export function rutaCatalogoValida(ruta: string, negocioId: string): boolean {
   return ruta.startsWith(`${negocioId}/`) && /^[^/]+\/catalogo-\d+\.pdf$/.test(ruta);
+}
+
+/** T-203: igual que el catálogo, la foto solo puede ir a una ruta de ESTE negocio: "<id>/foto-<número>.jpg". */
+export function rutaFotoValida(ruta: string, negocioId: string): boolean {
+  return ruta.startsWith(`${negocioId}/`) && /^[^/]+\/foto-\d+\.jpg$/.test(ruta);
 }
 
 /** El tamaño total de un `Content-Range: bytes 0-4/25165824`, o `null` si no viene. */
