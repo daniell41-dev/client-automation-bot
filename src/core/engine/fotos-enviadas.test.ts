@@ -91,4 +91,16 @@ describe("T-203: de la foto citada al producto", () => {
     expect(visto!.services.map((s) => s.id)).toContain("b-R0139");
     expect(buildAgentUserMessage(visto!)).toContain("El cliente responde citando la foto de: Bermuda Baggy Ref R0139");
   });
+
+  it("si la respuesta ya dejó el turno de la foto, solo le pone el id (no la duplica)", async () => {
+    const repo = new SessionMemoryRepository();
+    const cliente = { businessSlug: "jeans", from: "573009990000", channel: "whatsapp" as const };
+    const sesion = await repo.getOrCreate("jeans", "573009990000", "whatsapp");
+    sesion.history.push({ role: "assistant", text: "[foto] Bermuda Baggy Ref R0139 — $ 75.000", timestamp: "t", servicioFoto: "b-R0139" });
+    await repo.save(sesion);
+    await anotarFotos(repo, cliente, [turnoFoto]);
+    const despues = await repo.getOrCreate("jeans", "573009990000", "whatsapp");
+    expect(despues.history).toHaveLength(1);
+    expect(despues.history[0].fotoId).toBe("wamid.FOTO1");
+  });
 });

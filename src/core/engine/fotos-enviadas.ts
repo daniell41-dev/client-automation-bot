@@ -16,14 +16,23 @@
 import type { SessionRepository } from "@/core/storage/session-repository";
 import type { ConversationTurn, IncomingMessage } from "@/core/types";
 
-/** Anota las fotos ya enviadas en la conversación del cliente. */
+/**
+ * Anota el id de las fotos ya enviadas en la conversación del cliente. La
+ * respuesta del asistente ya dejó un turno "[foto] …" por cada una (sin id):
+ * se le pone el id a ese turno, así la foto no ocupa dos lugares del
+ * historial. Si no está (otro camino), se agrega.
+ */
 export async function anotarFotos(
   sessionRepo: SessionRepository,
   message: Pick<IncomingMessage, "businessSlug" | "from" | "channel">,
   fotos: ConversationTurn[],
 ): Promise<void> {
   const session = await sessionRepo.getOrCreate(message.businessSlug, message.from, message.channel);
-  session.history.push(...fotos);
+  for (const foto of fotos) {
+    const pendiente = [...session.history].reverse().find((t) => t.servicioFoto === foto.servicioFoto && !t.fotoId);
+    if (pendiente) pendiente.fotoId = foto.fotoId;
+    else session.history.push(foto);
+  }
   await sessionRepo.save(session);
 }
 
