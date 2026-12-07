@@ -30,7 +30,7 @@ const NO_SABE =
 // "Solo la manejamos hasta la talla 16" también dice que la 20 no hay: el
 // examen lo marcaba como falla aunque la respuesta era correcta (T-213).
 export const NIEGA =
-  /no (la |lo |las |los )?(tenemos|hay|queda|quedan|contamos|manejamos|tengo|viene|vienen|existe|est[aá] disponible)|agotad|sin (unidades|stock|existencias)|\bsolo (la |lo |las |los )?(tenemos|manejamos|hay|viene)\b|\bhasta la (talla )?\d+\b/i;
+  /no (la |lo |las |los )?(tenemos|hay|queda|quedan|contamos|manejamos|tengo|viene|vienen|existe|est[aá] disponible)|agotad|sin (unidades|stock|existencias)|\b(solo|solamente|[uú]nicamente) (la |lo |las |los )?(tenemos|manejamos|hay|viene)\b|\b(la |lo )?(tenemos|manejamos)( disponibles?)? (solo|solamente|[uú]nicamente)\b|\bhasta la (talla )?\d+\b/i;
 /**
  * Un valor en pesos en la misma frase que la palabra envío, que NO es el
  * precio de ningún producto de la tienda: el costo del envío no está cargado.
