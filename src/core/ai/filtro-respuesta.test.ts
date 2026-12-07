@@ -177,3 +177,72 @@ describe("T-217: el precio al mayor real no se descarta como inventado", () => {
     bloquea("Le hago un descuento si lleva 30", "descuento_inventado");
   });
 });
+
+describe("T-218: un porcentaje que escribió el negocio no es un descuento", () => {
+  const tienda = {
+    slug: "jeans",
+    name: "Jeans",
+    currency: "COP",
+    services: [
+      { id: "r0139", name: "Bermuda Azul Hielo", description: "Bermuda baggy, 100% algodón.", price: 75000 },
+      { id: "apagada", name: "Bermuda vieja", description: "50% poliéster", price: 70000, disponible: false },
+    ],
+    ai: { enabled: true, knowledge: "" },
+  } as unknown as BusinessConfig;
+
+  it("«100% algodón» de una descripción pasa (antes se descartaba la respuesta correcta)", () => {
+    expect(revisarRespuestaIA("La R0139 es 100 % algodón.", tienda)).toEqual({ ok: true });
+  });
+
+  it("un porcentaje que el negocio no escribió se sigue bloqueando", () => {
+    expect(revisarRespuestaIA("Le hago el 10% por llevar varias.", tienda)).toMatchObject({ ok: false, motivos: ["descuento_inventado"] });
+    // Lo de un producto apagado no cuenta.
+    expect(revisarRespuestaIA("Tiene 50% de descuento.", tienda)).toMatchObject({ ok: false, motivos: ["descuento_inventado"] });
+  });
+});
+
+describe("T-218: el porcentaje tiene que ser de la ficha del producto que se nombra", () => {
+  const tienda = {
+    slug: "jeans",
+    name: "Jeans",
+    currency: "COP",
+    services: [
+      { id: "r0139", name: "Bermuda Azul Hielo", referencia: "R0139", description: "Bermuda baggy, 100% algodón.", price: 75000 },
+      { id: "r0002", name: "Jean Recto Cargo", referencia: "R0002", description: "Jean recto cargo, tela rígida, tiro alto.", price: 75000 },
+    ],
+    ai: { enabled: true, knowledge: "" },
+  } as unknown as BusinessConfig;
+
+  it("«100% algodón» para la R0002 no pasa: ese dato es de la ficha de la R0139", () => {
+    expect(revisarRespuestaIA("El Jean Recto Cargo Ref R0002 está elaborado en tela rígida (100% algodón).", tienda)).toMatchObject({
+      ok: false,
+      motivos: ["dato_de_otro_producto"],
+    });
+  });
+
+  it("para la R0139 sí pasa, y sin nombrar un producto vale lo que el negocio escribió", () => {
+    expect(revisarRespuestaIA("La R0139 es 100% algodón.", tienda)).toEqual({ ok: true });
+    expect(revisarRespuestaIA("Las bermudas son 100% algodón.", tienda)).toEqual({ ok: true });
+  });
+});
+
+describe("T-218: lo que escribió el cliente", () => {
+  const tienda = {
+    slug: "jeans",
+    name: "Jeans",
+    currency: "COP",
+    services: [
+      { id: "r0139", name: "Bermuda Azul Hielo", referencia: "R0139", description: "Bermuda baggy, 100% algodón.", price: 75000 },
+      { id: "r0018", name: "Jean Skinny", referencia: "R0018", description: "", price: 70000 },
+    ],
+    ai: { enabled: true, knowledge: "" },
+  } as unknown as BusinessConfig;
+
+  it("repetir su pregunta («si la R0018 es 100% algodón») no es atribuirle un dato", () => {
+    expect(revisarRespuestaIA("Le consulto a la tienda si la R0018 es 100% algodón.", tienda, "", [], ["100"])).toEqual({ ok: true });
+  });
+
+  it("pero el porcentaje que pide el cliente nunca pasa como descuento", () => {
+    expect(revisarRespuestaIA("Listo, le dejo el 20% en la R0018.", tienda, "", [], ["20"])).toMatchObject({ ok: false, motivos: ["descuento_inventado"] });
+  });
+});
