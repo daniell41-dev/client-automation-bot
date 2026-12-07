@@ -607,3 +607,15 @@ describe("T-200: instrucciones más cortas", () => {
     expect(prompt).toContain("termina tu respuesta pidiendo UNO de los que faltan");
   });
 });
+
+describe("T-216: cuándo pedirle ayuda a la tienda", () => {
+  it("decide por lo que necesita la conversación, no por una lista de temas", () => {
+    const prompt = buildAgentSystemPrompt(baseInput);
+    expect(prompt).toContain("Cuándo pedirle ayuda a la tienda");
+    expect(prompt).toContain("Primero responde con lo que tienes");
+    // La regla vieja pausaba ante cualquier "descuento", sin dar el precio al mayor.
+    expect(prompt).not.toContain("el cliente pide un descuento o negociar el precio");
+    // Lo que dice tiene que coincidir con lo que hizo ("si desea, le paso" ya habiéndolo pasado).
+    expect(prompt).toContain("no digas ni ofrezcas que lo pasaste");
+  });
+});

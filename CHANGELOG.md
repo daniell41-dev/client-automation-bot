@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Asistente
+- **El asistente pide ayuda a la tienda según lo que necesita la conversación, no según el tema (T-216).** Antes, cualquier pedido de descuento pausaba la conversación y pasaba a la dueña, sin dar el precio al mayor que estaba en el catálogo; el cliente quedaba sin respuesta. Ahora el asistente responde primero con los datos que tiene (el precio al mayor), consulta a la tienda lo que solo ella decide (una rebaja mayor) sin dejar de atender, y pausa la conversación solo cuando hace falta una persona (un reclamo, el cliente pide hablar con alguien). Lo que le dice al cliente coincide con lo que hizo. El aviso de consulta a la dueña ahora dice "necesita una respuesta de la tienda". El examen mide si escaló y cómo.
+
 ## [1.26.3] — 2026-12-06
 
 ### Arreglos

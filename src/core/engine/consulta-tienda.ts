@@ -1,6 +1,7 @@
 /**
  * T-199: el cliente preguntó algo que el asistente no sabe (la tela, una
  * medida, cuándo llega una referencia) y la IA declaró "consultar_tienda".
+ * T-216: o algo que la tienda tiene que decidir (un precio más bajo que el del mayor).
  *
  * Por qué existe: en la demo, sin descripción cargada, la IA afirmó que el jean
  * era "de tela rígida". Con una instrucción ("no inventes") no alcanzó: la IA
@@ -21,9 +22,10 @@ export function textoConsultaDuena(
   // En Instagram el contacto es un id de Instagram, no un teléfono: no hay link de WhatsApp.
   const porWhatsapp = lead.channel !== "instagram" && numero.length >= 7;
   return [
-    `❓ ${config.name}: un cliente preguntó algo que el asistente no sabe responder.`,
+    // T-216: también llega lo que la tienda tiene que decidir (una rebaja), no solo lo que el asistente no sabe.
+    `❓ ${config.name}: un cliente necesita una respuesta de la tienda.`,
     `Cliente: ${lead.name ?? lead.contact}`,
-    `Preguntó: «${pregunta.trim().slice(0, 200)}»`,
+    `Consulta: «${pregunta.trim().slice(0, 200)}»`,
     porWhatsapp ? `Respóndale aquí: https://wa.me/${numero}` : "Respóndale desde la bandeja de Instagram del negocio.",
     "Si es un dato fijo (la tela, las medidas), agréguelo a la descripción del producto o a la información del negocio para que el asistente lo sepa la próxima vez.",
   ].join("\n");
