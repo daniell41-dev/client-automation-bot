@@ -31,6 +31,8 @@ export type RevisionRespuesta = { ok: true } | { ok: false; motivos: MotivoBloqu
 
 /** Hasta cuántas unidades de un mismo ítem se acepta "N × precio" en el texto. */
 const MAX_UNIDADES = 20;
+/** T-217: hasta cuántas unidades se acepta un total por una cantidad que dijo el cliente. */
+const MAX_CANTIDAD_CLIENTE = 1000;
 
 /**
  * Montos escritos como dinero: "$18.000", "$ 18.000", "18.000 pesos",
@@ -70,8 +72,9 @@ const PALABRAS_REGALO = /\b(gratis|de regalo|regalamos|regalo|cortes[ií]a|sin c
  * y el cliente recibía un mensaje genérico, justo cuando la IA hacía lo
  * correcto (T-202: pasarle la negociación a la dueña).
  */
+const PORCENTAJE = /\d{1,3}\s?%/;
 const DESCUENTO =
-  /\d{1,3}\s?%|\b(descuento|rebaja)\s+(de|del)\s+\$?\s?\d|\b(le|te|les|se\s+lo|se\s+la)\s+(hago|hacemos|damos|doy|dejo|dejamos|aplico|aplicamos)\s+(un|una|el|la)?\s*(descuento|rebaja)|\b(con|tiene|lleva)\s+(un|una)?\s*(descuento|rebaja)\b/i;
+  /\b(descuento|rebaja)\s+(de|del)\s+\$?\s?\d|\b(le|te|les|se\s+lo|se\s+la)\s+(hago|hacemos|damos|doy|dejo|dejamos|aplico|aplicamos)\s+(un|una|el|la)?\s*(descuento|rebaja)|\b(con|tiene|lleva)\s+(un|una)?\s*(descuento|rebaja)\b/i;
 
 /**
  * Pedazos que solo existen en el prompt del sistema o en el formato de
@@ -97,7 +100,17 @@ function normalizar(texto: string): string {
  * `permitidoExtra`: texto que el sistema ya dio por bueno (en el modo guiado,
  * el borrador que la IA reformula): sus montos y palabras también valen.
  */
-export function revisarRespuestaIA(texto: string, config: BusinessConfig, permitidoExtra = ""): RevisionRespuesta {
+export function revisarRespuestaIA(
+  texto: string,
+  config: BusinessConfig,
+  permitidoExtra = "",
+  /**
+   * T-217: las cantidades que dijo el cliente ("si llevo 30"). Un total por
+   * esa cantidad con un precio real ($ 7 × 30 = $ 210) no es inventado; antes
+   * solo se aceptaban hasta 20 unidades y un mayorista pide más.
+   */
+  cantidades: number[] = [],
+): RevisionRespuesta {
   const motivos: MotivoBloqueo[] = [];
   const conocimiento = `${config.ai?.knowledge ?? ""}\n${permitidoExtra}`;
 
@@ -110,6 +123,7 @@ export function revisarRespuestaIA(texto: string, config: BusinessConfig, permit
     const precios = [s.price, ...preciosMayorDe(s, config).map((e) => e.precio), ...otrosPreciosDe(s, config).map((o) => o.precio)];
     for (const precio of precios) {
       for (let n = 1; n <= MAX_UNIDADES; n++) permitidos.add(redondear(precio * n));
+      for (const n of cantidades) if (n > 0 && n <= MAX_CANTIDAD_CLIENTE) permitidos.add(redondear(precio * n));
     }
   }
   const domicilio = config.pedidos?.costoDomicilio;
@@ -122,7 +136,15 @@ export function revisarRespuestaIA(texto: string, config: BusinessConfig, permit
   const regalo = texto.match(PALABRAS_REGALO)?.[0];
   const regaloPermitido =
     regalo !== undefined && (conocimientoNorm.includes(normalizar(regalo)) || (domicilio === 0 && /domicilio/i.test(texto)));
-  const descuento = DESCUENTO.test(texto) && !/descuento|rebaja|%/.test(conocimientoNorm);
+  // T-217: con precios al mayor, el negocio SÍ hace descuento por cantidad, y
+  // "por ser al mayor le hacemos un descuento: $ 7 c/u" es verdad. Se seguía
+  // descartando como inventado. El monto lo sigue controlando el chequeo de
+  // precios de arriba (una rebaja a un precio que no está, no pasa); el
+  // porcentaje no, porque el negocio no lo cargó en ningún lado.
+  const hayMayor = (config.services ?? []).some((s) => s.disponible !== false && preciosMayorDe(s, config).length > 0);
+  const descuento =
+    (PORCENTAJE.test(texto) && !conocimientoNorm.includes("%")) ||
+    (DESCUENTO.test(texto) && !hayMayor && !/descuento|rebaja/.test(conocimientoNorm));
   if ((regalo !== undefined && !regaloPermitido) || descuento) motivos.push("descuento_inventado");
 
   // 3. Instrucciones internas a la vista.

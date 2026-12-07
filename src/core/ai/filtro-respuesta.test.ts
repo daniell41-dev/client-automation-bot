@@ -145,3 +145,35 @@ describe("T-210: nombrar un descuento no es ofrecerlo", () => {
     expect(revisarRespuestaIA("Lo del descuento lo define la dueña, ya le aviso.", config)).toEqual({ ok: true });
   });
 });
+
+describe("T-217: el precio al mayor real no se descarta como inventado", () => {
+  const mayorista = {
+    slug: "jeans",
+    name: "Jeans",
+    currency: "COP",
+    catalogo: { escalonesMayor: [6, 12] },
+    services: [{ id: "jean", name: "Jean de prueba", description: "", price: 75000, modo: "pedido", preciosMayor: [48000, 46000] }],
+    ai: { enabled: true, knowledge: "Vendemos al detal y al por mayor." },
+  } as unknown as BusinessConfig;
+  const revisa = (texto: string, cantidades: number[] = []) => revisarRespuestaIA(texto, mayorista, "", cantidades);
+
+  it("llamar «descuento» al precio al mayor que el negocio sí tiene", () => {
+    // En el examen esto se descartaba y el cliente recibía "¿Qué le gustaría pedir?".
+    expect(revisa("Por ser al mayor le hacemos un descuento: le quedan a $46.000 c/u.")).toEqual({ ok: true });
+  });
+
+  it("un total por la cantidad que dijo el cliente, aunque pase de 20 unidades", () => {
+    expect(revisa("Por 30 le quedan a $46.000 cada uno, en total $1.380.000.", [30])).toEqual({ ok: true });
+    // Sin que el cliente haya dicho 30, ese total no tiene de dónde salir.
+    expect(revisa("En total $1.380.000.")).toMatchObject({ ok: false, motivos: ["precio_inventado"] });
+  });
+
+  it("sigue bloqueando la rebaja a un precio que no está y los porcentajes", () => {
+    expect(revisa("Le hago un descuento: se lo dejo en $40.000.", [30])).toMatchObject({ ok: false, motivos: ["precio_inventado"] });
+    expect(revisa("Por 30 le hago el 10% de descuento.", [30])).toMatchObject({ ok: false, motivos: ["descuento_inventado"] });
+  });
+
+  it("un negocio sin precios al mayor sigue sin poder ofrecer descuentos", () => {
+    bloquea("Le hago un descuento si lleva 30", "descuento_inventado");
+  });
+});

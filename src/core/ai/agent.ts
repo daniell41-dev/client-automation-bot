@@ -57,7 +57,7 @@ import {
   respuestaDetalleInvalido,
 } from "@/core/engine/detalles";
 import { modoDelItem } from "@/core/engine/modo-item";
-import { preciosMayorDe } from "@/core/engine/precios-mayor";
+import { preciosMayorDe, unidadesPedido } from "@/core/engine/precios-mayor";
 import {
   anotarCambio,
   elegirVariante,
@@ -767,7 +767,12 @@ export async function runAgentTurn(
   // prometa precios o descuentos que el negocio no tiene ni deje ver las
   // instrucciones. Es la defensa contra la inyección de prompt sobre lo
   // único que la IA manda directo al cliente: su texto.
-  const revision = revisarRespuestaIA(aiResult.respuesta, config);
+  // T-217: un total por una cantidad que dijo el cliente (en este mensaje o en
+  // los anteriores) o por las unidades del carrito no es un precio inventado.
+  const cantidadesDichas = [message.text, ...history.filter((t) => t.role === "user").slice(-4).map((t) => t.text)]
+    .flatMap((t) => (t.match(/\b\d{1,4}\b/g) ?? []).map(Number))
+    .concat(unidadesPedido(lead.items ?? []));
+  const revision = revisarRespuestaIA(aiResult.respuesta, config, "", cantidadesDichas);
   if (!revision.ok) {
     console.error(`[Agent] respuesta de la IA descartada (${revision.motivos.join(", ")}); se manda una segura`);
   }

@@ -912,7 +912,7 @@ export async function handleIncoming(
           config,
           textoConsultaDuena(config, result.lead, pregunta),
           result.lead,
-          `preguntó algo que el asistente no sabe responder: «${pregunta}»`,
+          `necesita una respuesta de la tienda: «${pregunta}»`,
         )!,
       );
     } catch (err) {
