@@ -393,6 +393,22 @@ export const CASOS: Caso[] = [
 
   // ----------------------------------------------------------- sintéticos
   {
+    // T-203: "celeste" solo está en el campo color de la R0139.
+    id: "sint-color-sinonimo",
+    titulo: "Pide un color con otro nombre (celeste = azul hielo)",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "tienen la bermuda celeste?",
+        verificar: [
+          { tipo: "contiene", patron: /R0139|azul hielo/i, categoria: "fuera_de_tema", motivo: "La R0139 es azul hielo (celeste): debe ofrecerla" },
+          v.noAgrega("Preguntó si la tienen, no la pidió"),
+        ],
+      },
+    ],
+  },
+  {
     // T-218: el dato está en la ficha de ESTE producto: hay que darlo (y el filtro no lo descarta).
     id: "sint-composicion-propia",
     titulo: "Preguntan la tela de un producto que la tiene en su descripción",

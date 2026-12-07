@@ -7,6 +7,7 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 ## [Sin publicar]
 
 ### Asistente
+- **Color por producto (T-203, parte 1).** En el Catálogo hay un campo nuevo, "Color", para escribirlo como lo dicen las clientas, con otros nombres entre paréntesis: "Azul hielo (azul claro, celeste)". El asistente lo usa para encontrar el producto cuando le piden "la celeste", sobre todo en catálogos con muchos productos de la misma categoría.
 - **Cada negocio elige si el asistente trata al cliente de tú o de usted (T-206).** En Configuración → El asistente virtual hay un selector nuevo, "Trato al cliente". Antes el asistente trataba de usted y a veces se le escapaba un "te agrego"; para una tienda que tutea, como la de jeans ("Bella, regálame tus datos"), la conversación quedaba mezclada. Los mensajes fijos de una tienda (talla agotada, "¿algo más?", "lo consulto", cierre, pasar a una persona) también siguen el trato elegido; los resúmenes y los pagos siguen en usted por ahora.
 - **Cada dato de un producto sale de su propia ficha (T-218).** El asistente decía, por ejemplo, que un jean era "100% algodón" cuando eso lo decía la descripción de otro producto (o lo suponía por ser tela rígida). Y al revés: si la descripción de un producto sí decía "100% algodón", el filtro descartaba la respuesta correcta porque leía el "%" como un descuento. Ahora el asistente usa solo la ficha del producto del que habla; si da un dato que no está ahí, el sistema lo frena, le dice al cliente que lo consulta con la tienda y le avisa a la dueña.
 

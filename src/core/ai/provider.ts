@@ -66,6 +66,8 @@ export interface AgentServiceSummary {
   modo?: ModoItem;
   /** T-104: código del producto ("102"); el cliente puede pedirlo así. */
   referencia?: string;
+  /** T-203: el color del producto, como lo escribió la dueña. */
+  color?: string;
   /** T-104: opciones del producto (tallas, colores…). La IA pregunta cuál y solo usa estas. */
   variantes?: { nombre: string; opciones: string[] };
   /** T-123: varios detalles (talla, color, estilo). Ver `Service.detalles`. */

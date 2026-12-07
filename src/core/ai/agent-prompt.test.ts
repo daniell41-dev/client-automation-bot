@@ -619,3 +619,12 @@ describe("T-216: cuándo pedirle ayuda a la tienda", () => {
     expect(prompt).toContain("no digas ni ofrezcas que lo pasaste");
   });
 });
+
+describe("T-203: el color va en la ficha que ve la IA", () => {
+  it("«Color: …» en la línea del producto, y nada si no tiene", () => {
+    const con = buildAgentSystemPrompt({ ...baseInput, services: [{ id: "b", name: "Bermuda", description: "", price: 1, color: "Azul hielo (celeste)" }] });
+    expect(con).toContain("Color: Azul hielo (celeste).");
+    const sin = buildAgentSystemPrompt({ ...baseInput, services: [{ id: "b", name: "Bermuda", description: "", price: 1 }] });
+    expect(sin).not.toContain("Color:");
+  });
+});

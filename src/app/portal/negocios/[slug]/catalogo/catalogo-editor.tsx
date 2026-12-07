@@ -674,6 +674,19 @@ export function CatalogoEditor({
                 )}
               </div>
               )}
+              {/* T-203: el color como lo dicen las clientas; el asistente lo usa para encontrar el producto. */}
+              <div>
+                <label className={labelCls}>{tt.colorOpcional}</label>
+                <input
+                  className={inputCls}
+                  value={selected.color ?? ""}
+                  maxLength={80}
+                  onChange={(e) => patchService(selected.id, { color: e.target.value.trim() === "" ? undefined : e.target.value })}
+                  placeholder={tt.colorEjemplo}
+                />
+                <p className="mt-1 text-xs text-ink-mid">{tt.colorAyuda}</p>
+                {fieldErrors.color && <p className="mt-1 text-xs text-warn-ink">{fieldErrors.color}</p>}
+              </div>
               {/* T-123: "Agregar detalles". Un mini formulario (qué detalle, sus
                   opciones y el +) y abajo la lista de lo agregado. Reemplaza los
                   dos campos de T-104/T-107, que solo permitían una lista: un jean

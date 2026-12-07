@@ -43,6 +43,8 @@ export const serviceSchema = z
       .optional(),
     // T-104: referencia del mayorista y opciones (tallas, colores…).
     referencia: z.string().trim().min(1).max(40, "La referencia es muy larga.").optional(),
+    // T-203: el color en palabras de las clientas.
+    color: z.string().trim().min(1).max(80, "El color es muy largo.").optional(),
     variantes: z
       .object({
         nombre: z.string().trim().min(1, "Escriba cómo se llaman las opciones (p. ej. Talla).").max(30),
