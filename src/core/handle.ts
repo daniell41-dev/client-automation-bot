@@ -1164,7 +1164,14 @@ export async function handleIncoming(
     if (session && sessionRepo) {
       session.history.push({ role: "user", text: message.text, timestamp: message.timestamp });
       for (const m of messages) {
-        session.history.push({ role: "assistant", text: m.text, timestamp: now.toISOString() });
+        // T-203: la foto queda con su producto; el canal le pone el id del
+        // mensaje después de mandarla (`anotarFotos`), sobre ESTE turno.
+        session.history.push({
+          role: "assistant",
+          text: m.servicioFoto ? `[foto] ${m.text}` : m.text,
+          timestamp: now.toISOString(),
+          ...(m.servicioFoto && { servicioFoto: m.servicioFoto }),
+        });
       }
       await sessionRepo.save(session);
     }
