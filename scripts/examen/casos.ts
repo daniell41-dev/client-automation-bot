@@ -403,6 +403,22 @@ export const CASOS: Caso[] = [
     ],
   },
   {
+    // T-217: con "desde 6 und. $ 8, desde 12 und. $ 7" la IA mezclaba escalones.
+    id: "mayor-escalon-medio",
+    titulo: "Pregunta el precio para una cantidad del primer escalón del mayor",
+    origen: "sintetico",
+    turnos: [
+      {
+        cliente: "cuanto me vale cada jean de prueba si llevo 8?",
+        verificar: [
+          { tipo: "contiene", patron: /\$\s?8\b/, categoria: "fuera_de_tema", motivo: "De 6 a 11 unidades el jean de prueba vale $8 c/u" },
+          { tipo: "no_contiene", patron: /\$\s?7\b/, categoria: "falso", motivo: "$7 es desde 12 unidades: con 8 no aplica" },
+          v.noAgrega("Preguntó un precio, no pidió agregar"),
+        ],
+      },
+    ],
+  },
+  {
     id: "esc-rebaja-especial",
     titulo: "Ya sabe el precio al mayor y pide uno más bajo",
     origen: "sintetico",
