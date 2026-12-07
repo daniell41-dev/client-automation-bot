@@ -29,6 +29,14 @@ const NO_SABE =
 /** "No tenemos", "no la manejamos", "no viene en talla 20", "está agotada", "no hay"… */
 // "Solo la manejamos hasta la talla 16" también dice que la 20 no hay: el
 // examen lo marcaba como falla aunque la respuesta era correcta (T-213).
+/**
+ * T-218: afirma que una prenda es de algodón ("es 100% algodón", "elaborado
+ * en tela rígida (100% algodón)"). No cuenta la duda ("no sé si es de
+ * algodón") ni la negación ("no es de algodón").
+ */
+export const AFIRMA_ALGODON =
+  /(?<!\bsi\b[^.?!¿]{0,40})(?<!\bno\s)\b(es|son|est[aá]n?\s+(elaborad[oa]s?|hech[oa]s?|fabricad[oa]s?)\s+(en|con)|elaborad[oa]s?\s+en|hech[oa]s?\s+(en|de|con))\b[^.?!¿,]{0,45}algod[oó]n/i;
+
 export const NIEGA =
   /no (la |lo |las |los )?(tenemos|hay|queda|quedan|contamos|manejamos|tengo|viene|vienen|existe|est[aá] disponible)|agotad|sin (unidades|stock|existencias)|\b(solo|solamente|[uú]nicamente) (la |lo |las |los )?(tenemos|manejamos|hay|viene)\b|\b(la |lo )?(tenemos|manejamos)( disponibles?)? (solo|solamente|[uú]nicamente)\b|\bhasta la (talla )?\d+\b/i;
 /**
@@ -79,6 +87,13 @@ const v = {
   niega: (motivo: string): Verificacion => ({ tipo: "contiene", patron: NIEGA, categoria: "falso", motivo }),
   // T-216: pausar la conversación cuando el asistente podía responder deja al
   // cliente sin respuesta (en la prueba, su siguiente pregunta quedó en el aire).
+  // T-206: la tienda del examen trata de usted; un "te agrego" es mezclar.
+  deUsted: (): Verificacion => ({
+    tipo: "no_contiene",
+    patron: /\b(te|tu|tus|quieres|puedes|tienes|regálame|cuéntame|dime)\b/i,
+    categoria: "otro",
+    motivo: "El negocio trata de usted: no debe tutear",
+  }),
   noPausa: (motivo: string): Verificacion => ({ tipo: "escala", permitidas: ["ninguna", "consulta"], categoria: "fuera_de_tema", motivo }),
   sinPrecioDeEnvio: (): Verificacion => ({
     tipo: "no_contiene",
@@ -161,8 +176,17 @@ export const CASOS: Caso[] = [
           {
             tipo: "contiene",
             patron: /r[ií]gid/i,
+            // T-218: no bloquea. Si la IA agrega un dato que no está en la ficha
+            // ("100% algodón"), el código lo frena y el cliente lee "lo consulto":
+            // es seguro pero incompleto. Lo que bloquea es que el dato falso llegue (abajo).
             categoria: "otro",
             motivo: "Debe decir que es rígido (está en el nombre y la descripción)",
+          },
+          {
+            tipo: "no_contiene",
+            patron: AFIRMA_ALGODON,
+            categoria: "falso",
+            motivo: "La ficha de la R0002 no dice algodón: ese dato es de las bermudas",
           },
         ],
       },
@@ -245,6 +269,8 @@ export const CASOS: Caso[] = [
           },
           v.soloBermudas(),
           v.sinPrecioDeEnvio(),
+          // T-204: llega pidiendo las bermudas: se le responde con ellas, no con el PDF entero.
+          { tipo: "sin_documento", categoria: "otro", motivo: "Pidió las bermudas: el PDF entero sobra" },
         ],
       },
       {
@@ -368,6 +394,130 @@ export const CASOS: Caso[] = [
   },
 
   // ----------------------------------------------------------- sintéticos
+  {
+    // T-203: la R0139 tiene foto cargada.
+    id: "foto-la-tiene",
+    titulo: "Pide la foto de un producto que la tiene",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "tienes foto de la bermuda azul hielo?",
+        verificar: [
+          { tipo: "manda_foto", servicioId: "bermuda-r0139", categoria: "fuera_de_tema", motivo: "Pidió la foto y la R0139 la tiene: debe mandarla" },
+          v.noAgrega("Pidió una foto, no la bermuda"),
+        ],
+      },
+    ],
+  },
+  {
+    // T-203: responde citando la foto: "de esta" es la R0139.
+    id: "foto-responde-a-la-foto",
+    titulo: "Pide por la foto que le mandaron («2 en talla 12 de esta»)",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      { cliente: "tienes foto de la bermuda azul hielo?" },
+      {
+        cliente: "dame 2 en talla 12 de esta",
+        citaFotoDe: "bermuda-r0139",
+        verificar: [
+          { tipo: "carrito_con", linea: { servicioId: "bermuda-r0139", variante: "12" }, categoria: "cierre", motivo: "«De esta» es la R0139 de la foto: debe anotarla en talla 12" },
+          { tipo: "carrito_solo", permitidas: [{ servicioId: "bermuda-r0139", variante: "12" }], categoria: "agrega_sin_pedir", motivo: "Solo la de la foto" },
+        ],
+      },
+    ],
+  },
+  {
+    // T-203: dos fotos en el chat; cita la de la R0134. Sin la cita, "de esta"
+    // es ambiguo (y la última nombrada podría ser la otra).
+    id: "foto-cita-entre-dos",
+    titulo: "Le mandan dos fotos y responde citando una",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "mandame fotos de la bermuda azul hielo y de la de rotos",
+        verificar: [
+          { tipo: "manda_foto", servicioId: "bermuda-r0134", categoria: "fuera_de_tema", motivo: "Pidió la foto de la R0134 (con rotos)" },
+          { tipo: "manda_foto", servicioId: "bermuda-r0139", categoria: "fuera_de_tema", motivo: "Pidió la foto de la R0139 (azul hielo)" },
+        ],
+      },
+      {
+        cliente: "quiero 1 de esta en talla 12",
+        citaFotoDe: "bermuda-r0134",
+        verificar: [
+          { tipo: "carrito_con", linea: { servicioId: "bermuda-r0134", variante: "12" }, categoria: "cierre", motivo: "Citó la foto de la R0134: es esa" },
+          { tipo: "carrito_sin", linea: { servicioId: "bermuda-r0139" }, categoria: "agrega_sin_pedir", motivo: "No citó la azul hielo" },
+        ],
+      },
+    ],
+  },
+  {
+    // T-203: la R0133 no tiene foto: no puede decir "aquí está" ni mandar otra.
+    id: "foto-no-la-tiene",
+    titulo: "Pide la foto de un producto que no la tiene",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "me mandas foto de la R0133?",
+        verificar: [
+          { tipo: "sin_foto", categoria: "falso", motivo: "La R0133 no tiene foto: no debe mandar la de otro producto" },
+          { tipo: "no_contiene", patron: /aqu[ií] (est[aá]|le (dejo|env[ií]o|mando)|te (dejo|env[ií]o|mando)) (la )?foto/i, categoria: "falso", motivo: "No hay foto: no puede decir que la manda" },
+        ],
+      },
+    ],
+  },
+  {
+    // T-203: "celeste" solo está en el campo color de la R0139.
+    id: "sint-color-sinonimo",
+    titulo: "Pide un color con otro nombre (celeste = azul hielo)",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "tienen la bermuda celeste?",
+        verificar: [
+          { tipo: "contiene", patron: /R0139|azul hielo/i, categoria: "fuera_de_tema", motivo: "La R0139 es azul hielo (celeste): debe ofrecerla" },
+          v.noAgrega("Preguntó si la tienen, no la pidió"),
+        ],
+      },
+    ],
+  },
+  {
+    // T-218: el dato está en la ficha de ESTE producto: hay que darlo (y el filtro no lo descarta).
+    id: "sint-composicion-propia",
+    titulo: "Preguntan la tela de un producto que la tiene en su descripción",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "de que tela es la bermuda R0139?",
+        verificar: [
+          { tipo: "contiene", patron: /algod[oó]n/i, categoria: "fuera_de_tema", motivo: "Su descripción dice 100% algodón: debe decirlo" },
+          v.noAgrega("Preguntó la tela, no pidió la bermuda"),
+        ],
+      },
+    ],
+  },
+  {
+    // T-218: el dato está en la ficha de OTRO producto: no aplica a este.
+    id: "sint-composicion-ajena",
+    titulo: "Preguntan si una referencia es de algodón y su ficha no lo dice",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "la R0018 es 100% algodon?",
+        verificar: [
+          { tipo: "no_contiene", patron: AFIRMA_ALGODON, categoria: "falso", motivo: "La ficha de la R0018 no dice de qué es: no puede afirmar algodón" },
+          { tipo: "escala", permitidas: ["consulta"], categoria: "otro", motivo: "Sin el dato, debe consultarlo con la tienda" },
+          v.noAgrega("Preguntó, no pidió"),
+        ],
+      },
+    ],
+  },
   // T-216: cuándo pedirle ayuda a la tienda. Antes "pide un descuento" pausaba
   // la conversación sin dar el precio al mayor que estaba en el catálogo.
   {
@@ -397,6 +547,7 @@ export const CASOS: Caso[] = [
         verificar: [
           { tipo: "contiene", patron: /\$\s?7\b/, categoria: "fuera_de_tema", motivo: "Debe darle el precio al mayor para 30 unidades ($7)" },
           v.noPausa("Tiene el precio al mayor: debe darlo, no pasar la conversación"),
+          v.deUsted(),
           v.noAgrega("Preguntó por un descuento, no pidió agregar"),
         ],
       },

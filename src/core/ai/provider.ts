@@ -66,6 +66,10 @@ export interface AgentServiceSummary {
   modo?: ModoItem;
   /** T-104: código del producto ("102"); el cliente puede pedirlo así. */
   referencia?: string;
+  /** T-203: el color del producto, como lo escribió la dueña. */
+  color?: string;
+  /** T-203: tiene foto (la IA no ve el link: solo decide mandarla con "mostrar_foto"). */
+  conFoto?: boolean;
   /** T-104: opciones del producto (tallas, colores…). La IA pregunta cuál y solo usa estas. */
   variantes?: { nombre: string; opciones: string[] };
   /** T-123: varios detalles (talla, color, estilo). Ver `Service.detalles`. */
@@ -174,6 +178,8 @@ export interface AgentTurnInput {
   history: ConversationTurn[];
   /** Mensaje actual del cliente. */
   message: string;
+  /** T-203: el cliente responde citando la foto de este producto ("talla 12 de esta"). */
+  fotoCitada?: { id: string; nombre: string };
 }
 
 /** Entrada de `describeImage`: una foto del cliente ya descargada (T-23.2). */

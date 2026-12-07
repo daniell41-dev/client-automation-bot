@@ -18,6 +18,7 @@ import type {
   OutgoingMessage,
   PersonaConfig,
   Service,
+  Trato,
 } from "@/core/types";
 import type { AgentLeadState, AgentTurnInput, ILLMProvider } from "@/core/ai/provider";
 import { RESPUESTA_SEGURA, revisarRespuestaIA } from "@/core/ai/filtro-respuesta";
@@ -45,7 +46,8 @@ import { DEFAULT_TIMEZONE } from "@/core/timezone";
 import { limpiarDatosCapturados } from "@/core/engine/session-lifecycle";
 import { describirOrigen, registrarOrigen } from "@/core/engine/origen";
 import { prometeCierre } from "@/core/ai/promete-cierre";
-import { quitarTratamientoAdivinado } from "@/core/ai/trato";
+import { quitarTratamientoAdivinado, segunTrato, tratoDe } from "@/core/ai/trato";
+import { productoCitado } from "@/core/engine/fotos-enviadas";
 import { buscarProductos, recortarDescripcion, UMBRAL_CATALOGO_GRANDE } from "@/core/catalogo/buscar";
 import { foldAccents } from "@/core/engine/text-normalize";
 import { listaDeProductos, MAX_EN_LISTA } from "@/core/catalogo/lista";
@@ -72,6 +74,7 @@ import {
   quitarDelCarrito,
 } from "@/core/engine/flows/pedido";
 import { formatoPrecio, otrosPreciosDe } from "@/core/moneda";
+import type { AgentAction } from "@/core/ai/agent-schema";
 import { opcionesAgotadas } from "@/core/catalogo/stock-opcion";
 import { datosCompletos, mensajeDeCierre, type DatosCierre } from "@/core/engine/cierre-tienda";
 import {
@@ -127,6 +130,8 @@ function buildAgentInput(
   history: ConversationTurn[],
   message: string,
   now: Date,
+  /** T-203: el producto de la foto que el cliente está citando. */
+  citado?: string,
 ): AgentTurnInput {
   // T-118: con un catálogo grande la IA ve solo lo que el buscador encontró
   // para este mensaje (más el carrito y lo recién mostrado), no los cientos.
@@ -137,7 +142,8 @@ function buildAgentInput(
           mensaje: message,
           anterioresCliente: history.filter((t) => t.role === "user").map((t) => t.text),
           anterioresAsistente: history.filter((t) => t.role === "assistant").map((t) => t.text),
-          enCarrito: lead.items?.map((i) => i.serviceId),
+          // T-203: el de la foto citada también, para que la IA lo tenga a la vista.
+          enCarrito: [...(lead.items?.map((i) => i.serviceId) ?? []), ...(citado ? [citado] : [])],
         })
       : null;
   return {
@@ -159,6 +165,8 @@ function buildAgentInput(
       categoria: s.categoria,
       modo: modoDelItem(s, config.catalogo),
       referencia: s.referencia,
+      color: s.color,
+      ...(s.foto && { conFoto: true }),
       variantes: s.variantes,
       // T-123: ya resueltos (incluye `variantes` viejas como un solo detalle).
       ...(detallesDe(s).length > 0 && { detalles: detallesDe(s) }),
@@ -174,6 +182,9 @@ function buildAgentInput(
       },
     }),
     horarios: config.horarios,
+    ...(citado && config.services.some((s) => s.id === citado)
+      ? { fotoCitada: { id: citado, nombre: nombreItem(config.services.find((s) => s.id === citado)!) } }
+      : {}),
     cierreTienda: !!config.pedidos?.mensajeCierre?.trim(),
     pedidos: config.pedidos?.enabled
       ? {
@@ -253,22 +264,31 @@ function resumenParaConfirmar(lead: Lead, config: BusinessConfig): string {
     .join("\n\n");
 }
 
+/** T-218: cuando la IA dio un dato que no está en la ficha del producto (y el código lo frenó). */
+export const RESPUESTA_DATO_NO_CARGADO = "Ese dato no lo tengo a la mano: se lo consulto a la tienda y le cuento 🙏";
+const respuestaDatoNoCargado = (trato: Trato) =>
+  segunTrato(trato, RESPUESTA_DATO_NO_CARGADO, "Ese dato no lo tengo a la mano: lo consulto con la tienda y te cuento 🙏");
+
 /** T-214: la respuesta cuando el código habla por la IA y el cliente ya mandó todos sus datos de cierre. */
 export const RESPUESTA_CIERRE_RECIBIDO = "¡Gracias! Ya le paso su pedido a la asesora para cotizar el envío y despacharlo 🙌";
+const respuestaCierreRecibido = (trato: Trato) =>
+  segunTrato(trato, RESPUESTA_CIERRE_RECIBIDO, "¡Gracias! Ya le paso tu pedido a la asesora para cotizar el envío y despacharlo 🙌");
 
 /** T-214: lo que se pregunta en una tienda con mensaje de cierre cuando el código tiene que hablar por la IA. */
 export const PREGUNTA_SEGUIR_CIERRE = "¿Desea agregar algo más a su pedido o le pido los datos para cerrarlo?";
+const preguntaSeguirCierre = (trato: Trato) =>
+  segunTrato(trato, PREGUNTA_SEGUIR_CIERRE, "¿Quieres agregar algo más a tu pedido o te pido los datos para cerrarlo?");
 
 /** T-48: lo próximo que falta para poder cerrar el pedido, en el orden del motor guiado. */
 export function preguntaQueFaltaPedido(lead: Lead, config: BusinessConfig): string {
   if (!(lead.items?.length ?? 0)) return "¿Qué le gustaría pedir y cuántas unidades?";
   const sinVariante = faltaVariante(lead.items ?? [], config.services);
-  if (sinVariante) return preguntaVariante(sinVariante.service);
+  if (sinVariante) return preguntaVariante(sinVariante.service, tratoDe(config));
   // T-214: con mensaje de cierre no se pregunta modalidad, dirección ni nombre:
   // esos datos los pide el mensaje de la dueña. En el examen, cuando el filtro
   // descartó una respuesta de la IA, al cliente le llegó "¿Prefieres recogerlo
   // en la bodega o que te lo enviemos?" en plena tienda con cierre propio.
-  if (config.pedidos?.mensajeCierre?.trim()) return PREGUNTA_SEGUIR_CIERRE;
+  if (config.pedidos?.mensajeCierre?.trim()) return preguntaSeguirCierre(tratoDe(config));
   if (config.pedidos?.enabled && !lead.entrega) return config.pedidos.pregunta;
   if (esDomicilio(lead.entrega) && !lead.direccion) return ASK_DIRECCION;
   return render(config.messages.askName, { nombre: "", servicio: "" });
@@ -279,9 +299,9 @@ export function preguntaQueFaltaPedido(lead: Lead, config: BusinessConfig): stri
  * Lo arma el motor con las opciones reales: la IA no puede ofrecer una talla
  * que el negocio no tiene.
  */
-function preguntaVariante(service: Service): string {
+function preguntaVariante(service: Service, trato: Trato = "usted"): string {
   // T-123: con varios detalles pregunta todos juntos (ver `detalles.ts`).
-  return preguntaDetalles(service, nombreItem(service));
+  return preguntaDetalles(service, nombreItem(service), trato);
 }
 
 /**
@@ -405,7 +425,9 @@ export async function runAgentTurn(
   let wasAwaitingApproval = !pidioReinicioExplicito && existing?.stage === "esperando_aprobacion";
   const offTopicCountBefore = lead.offTopicCount ?? 0;
 
-  const input = buildAgentInput(lead, config, persona, history, message.text, now);
+  // T-203: si el cliente responde citando una foto que le mandó el asistente, ese es el producto.
+  const citado = productoCitado(history, message.respondeA);
+  const input = buildAgentInput(lead, config, persona, history, message.text, now, citado);
   // T-118: lo que el buscador no encontró queda en el registro, para ver qué
   // se le escapa (sin el teléfono del cliente: solo el negocio y la búsqueda).
   if (input.catalogoParcial?.sinResultados) {
@@ -580,7 +602,8 @@ export async function runAgentTurn(
       case "anotar_cambio":
         break; // T-105: se aplica después, cuando el carrito ya tiene todo lo de este turno
       case "mostrar_productos":
-        break; // T-152: solo cambia el texto; se arma al final, con la respuesta ya decidida
+      case "mostrar_foto":
+        break; // T-152/T-203: se arman al final, con la respuesta ya decidida
       case "reiniciar":
         break; // ya se aplicó arriba, antes del resto de las acciones
       case "confirmar":
@@ -772,7 +795,15 @@ export async function runAgentTurn(
   const cantidadesDichas = [message.text, ...history.filter((t) => t.role === "user").slice(-4).map((t) => t.text)]
     .flatMap((t) => (t.match(/\b\d{1,4}\b/g) ?? []).map(Number))
     .concat(unidadesPedido(lead.items ?? []));
-  const revision = revisarRespuestaIA(aiResult.respuesta, config, "", cantidadesDichas);
+  // T-218: los porcentajes que escribió el cliente ("¿es 100% algodón?") se
+  // pueden repetir como dato de la prenda, nunca como descuento.
+  const porcentajesCliente = [message.text, ...history.filter((t) => t.role === "user").slice(-4).map((t) => t.text)]
+    .flatMap((t) => (t.match(/\d{1,3}\s?%/g) ?? []).map((p) => p.replace(/\D/g, "")));
+  const revision = revisarRespuestaIA(aiResult.respuesta, config, "", cantidadesDichas, porcentajesCliente);
+  // T-218: le atribuyó a un producto un dato de otro (o uno que no está en su
+  // ficha). El cliente preguntó algo y la respuesta honesta es "no lo sé, lo
+  // consulto": se le dice eso y la pregunta le llega a la dueña.
+  const consultaPorDatoAjeno = !revision.ok && revision.motivos.length === 1 && revision.motivos[0] === "dato_de_otro_producto";
   if (!revision.ok) {
     console.error(`[Agent] respuesta de la IA descartada (${revision.motivos.join(", ")}); se manda una segura`);
   }
@@ -787,7 +818,9 @@ export async function runAgentTurn(
     // T-214: si el cliente acaba de mandar todos sus datos de cierre, el
     // pedido pasa igual a la dueña: lo que tiene que leer es eso, no otra pregunta.
     respuestaFinal = cierreCompleto
-      ? RESPUESTA_CIERRE_RECIBIDO
+      ? respuestaCierreRecibido(tratoDe(config))
+      : consultaPorDatoAjeno
+      ? respuestaDatoNoCargado(tratoDe(config))
       : mostrarResumen
       ? resumenParaConfirmar(lead, config)
       : esPedido && !listoParaConfirmar
@@ -799,7 +832,7 @@ export async function runAgentTurn(
   } else if (opcionAgotada) {
     // T-201: la IA anotó una talla agotada; su texto seguramente dice que
     // quedó anotada. Se reemplaza por el dato real y las que sí hay.
-    respuestaFinal = respuestaOpcionAgotada(opcionAgotada.servicio, opcionAgotada.opcion, nombreItem(opcionAgotada.servicio));
+    respuestaFinal = respuestaOpcionAgotada(opcionAgotada.servicio, opcionAgotada.opcion, nombreItem(opcionAgotada.servicio), tratoDe(config));
   } else if (varianteRechazada) {
     // T-104: la IA anotó una talla que no existe; su texto seguramente la da
     // por buena. Se reemplaza por las opciones reales.
@@ -808,6 +841,7 @@ export async function runAgentTurn(
       varianteRechazada.servicio,
       varianteRechazada.texto,
       nombreItem(varianteRechazada.servicio),
+      tratoDe(config),
     );
   } else if (preguntarFaltante) {
     respuestaFinal = preguntaQueFaltaPedido(lead, config);
@@ -915,6 +949,7 @@ export async function runAgentTurn(
 
   // T-199: lo que la IA no supo responder se le avisa a la dueña (en `handle.ts`).
   const consultasTienda = acciones.flatMap((a) => (a.tipo === "consultar_tienda" ? [a.pregunta] : []));
+  if (consultaPorDatoAjeno && consultasTienda.length === 0) consultasTienda.push(message.text);
   // T-202: la pausa y el aviso los decide `handle.ts`, que sabe si hay a quién avisarle.
   const pasarAPersona = acciones.find((a) => a.tipo === "pasar_a_persona")?.motivo;
 
@@ -925,6 +960,11 @@ export async function runAgentTurn(
       text: quitarTratamientoAdivinado(respuestaFinal),
       ...(opciones ? { options: opciones } : {}),
     },
+    // T-203: las fotos que la IA decidió mostrar, debajo de su respuesta, con
+    // nombre y precio del catálogo en el pie (el precio no lo escribe la IA).
+    // Solo si su texto llegó tal cual: si el código lo reemplazó (talla
+    // agotada, dato frenado…), la foto podría no corresponder.
+    ...(respuestaFinal === aiResult.respuesta ? fotosAMostrar(acciones, config, message.from) : []),
   ];
   return {
     lead,
@@ -935,14 +975,40 @@ export async function runAgentTurn(
   };
 }
 
+/** T-203: hasta cuántas fotos se mandan en un turno: más sería inundar el chat. */
+export const MAX_FOTOS = 3;
+
+/**
+ * T-203: los mensajes con la foto de cada producto que la IA pidió mostrar
+ * (solo productos disponibles que tienen foto, sin repetir, máximo 3).
+ */
+export function fotosAMostrar(
+  acciones: AgentAction[],
+  config: BusinessConfig,
+  to: string,
+): OutgoingMessage[] {
+  const disponibles = availableServices(config.services);
+  const ids = [...new Set(acciones.flatMap((a) => (a.tipo === "mostrar_foto" ? a.servicioIds : [])))];
+  return ids
+    .map((id) => disponibles.find((s) => s.id === id))
+    .filter((s): s is Service => Boolean(s?.foto))
+    .slice(0, MAX_FOTOS)
+    .map((s) => ({
+      to,
+      text: `${nombreItem(s)} — ${formatoPrecio(s.price, config.currency, config.locale)}`,
+      imagenUrl: s.foto!,
+      servicioFoto: s.id,
+    }));
+}
+
 /** T-201: "La talla 6 del Jean de prueba está agotada. Tenemos: 8 y 10. ¿Cuál le sirve?" */
-export function respuestaOpcionAgotada(servicio: Service, opcion: string, nombreProducto: string): string {
+export function respuestaOpcionAgotada(servicio: Service, opcion: string, nombreProducto: string, trato: Trato = "usted"): string {
   const detalle = detallesDe(servicio)[0]?.nombre.toLowerCase() ?? "opción";
   const agotadas = opcionesAgotadas(servicio);
   const hay = (detallesDe(servicio)[0]?.opciones ?? []).filter((o) => !agotadas.includes(o));
   if (hay.length === 0) return `El ${nombreProducto} está agotado en todas las ${detalle}s por ahora.`;
   const lista = hay.length === 1 ? hay[0] : `${hay.slice(0, -1).join(", ")} y ${hay.at(-1)}`;
-  return `La ${detalle} ${opcion} del ${nombreProducto} está agotada. Tenemos: ${lista}. ¿Cuál le sirve?`;
+  return `La ${detalle} ${opcion} del ${nombreProducto} está agotada. Tenemos: ${lista}. ${segunTrato(trato, "¿Cuál le sirve?", "¿Cuál te sirve?")}`;
 }
 
 /** T-185: el último mensaje del asistente le pedía el nombre al cliente. */

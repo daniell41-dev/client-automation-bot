@@ -43,6 +43,10 @@ export const serviceSchema = z
       .optional(),
     // T-104: referencia del mayorista y opciones (tallas, colores…).
     referencia: z.string().trim().min(1).max(40, "La referencia es muy larga.").optional(),
+    // T-203: el color en palabras de las clientas.
+    color: z.string().trim().min(1).max(80, "El color es muy largo.").optional(),
+    // T-203: solo https: WhatsApp no descarga imágenes por http.
+    foto: z.string().url().max(500).startsWith("https://", "La foto tiene que ser un link https.").optional(),
     variantes: z
       .object({
         nombre: z.string().trim().min(1, "Escriba cómo se llaman las opciones (p. ej. Talla).").max(30),
@@ -253,6 +257,7 @@ export const personaSchema = z.object({
   name: z.string().min(1, "El nombre del asistente es obligatorio."),
   tone: z.string(),
   language: z.string(),
+  trato: z.enum(["usted", "tu"]).optional(),
 });
 
 /**

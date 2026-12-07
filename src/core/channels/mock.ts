@@ -14,8 +14,9 @@ export class MockChannel implements ChannelAdapter {
   /** Mensajes que se habrían enviado, en orden, para inspección. */
   readonly sent: OutgoingMessage[] = [];
 
-  async send(message: OutgoingMessage): Promise<void> {
+  async send(message: OutgoingMessage): Promise<string | undefined> {
     this.sent.push(message);
+    return `mock-${this.sent.length}`;
   }
 
   /** Vacía el registro (útil entre escenarios de test). */

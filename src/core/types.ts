@@ -44,7 +44,12 @@ export interface PersonaConfig {
   tone: string;
   /** Idioma / variedad (p. ej. "español colombiano informal"). */
   language: string;
+  /** T-206: cómo se le habla al cliente. Sin valor, "usted" (lo de siempre). */
+  trato?: Trato;
 }
+
+/** T-206: tú o usted, a elección de cada negocio (la tienda de jeans tutea: "Bella, regálame tus datos"). */
+export type Trato = "usted" | "tu";
 
 /** Umbrales de seguimiento soportados en el MVP. */
 export type FollowUpThreshold = "2h" | "20h" | "1d" | "3d";
@@ -156,6 +161,14 @@ export interface Service {
    * nombre: "mándeme la 102". El bot la reconoce y la muestra en el pedido.
    */
   referencia?: string;
+  /**
+   * T-203: el color como lo dicen las clientas ("Azul hielo (azul claro,
+   * celeste)"). El buscador y la IA lo leen: antes un color que no estaba
+   * escrito en el nombre o la descripción no se encontraba.
+   */
+  color?: string;
+  /** T-203: link público de la foto del producto (bucket `productos`, migración 0038). */
+  foto?: string;
   /** T-104: si el producto viene en opciones (tallas, colores…), cuáles hay. */
   variantes?: VariantesItem;
   /**
@@ -634,6 +647,12 @@ export interface IncomingMessage {
    */
   botonId?: string;
   /**
+   * T-203: id del mensaje que el cliente está citando (en WhatsApp,
+   * `context.id`). Si es una foto de producto que mandó el asistente, se
+   * busca en el historial de qué producto era ("talla 12 de esta").
+   */
+  respondeA?: string;
+  /**
    * T-120: de qué anuncio o publicación viene el cliente, si el canal lo
    * informa (en WhatsApp, el `referral` de un Click-to-WhatsApp). Solo viene
    * en el mensaje que abrió el chat desde el anuncio: por eso `Lead.origen`
@@ -693,6 +712,11 @@ export interface OutgoingMessage {
    * pie de foto. Un canal sin imágenes manda solo `text`.
    */
   imagenUrl?: string;
+  /**
+   * T-203: el producto de esta foto (id del catálogo). Sirve para saber de
+   * qué producto habla el cliente si responde citando la foto (parte 4).
+   */
+  servicioFoto?: string;
   /**
    * T-121: archivo a mandar como documento (el catálogo en PDF), con URL
    * pública y el nombre que ve el cliente. `text` va como pie. Un canal sin
@@ -795,6 +819,13 @@ export interface ConversationTurn {
   role: "user" | "assistant";
   text: string;
   timestamp: string;
+  /**
+   * T-203: este turno es una foto de producto que mandó el asistente: el id
+   * del mensaje en la plataforma (el `wamid` de WhatsApp) y el producto. Si
+   * el cliente responde citando la foto, así se sabe de qué producto habla.
+   */
+  fotoId?: string;
+  servicioFoto?: string;
 }
 
 /** Memoria de sesión de un contacto (historial de los últimos N mensajes). */

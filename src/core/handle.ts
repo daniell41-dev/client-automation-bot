@@ -52,13 +52,14 @@ import { avisoDuena, parametrosAviso, type AvisoDuena } from "@/core/engine/avis
 import { motivoCierreDuena, textoCierreDuena } from "@/core/engine/cierre-tienda";
 import { pideNoContactar } from "@/core/engine/seguimientos";
 import { reformulacionSegura } from "@/core/ai/filtro-respuesta";
-import { isResetRequest } from "@/core/engine/intake";
+import { availableServices, isResetRequest } from "@/core/engine/intake";
 import { buildCalendarEvent } from "@/core/engine/calendar-event";
 import { validarCita } from "@/core/engine/horarios";
 import { citaCumplida, cerrarCitaCumplida } from "@/core/engine/appointment-lifecycle";
 import { pedidoFinalizado, cerrarPedidoFinalizado } from "@/core/engine/pedido-lifecycle";
 import { inactivo, limpiarDatosCapturados, reseteablePorInactividad } from "@/core/engine/session-lifecycle";
 import { mensajeCatalogo, TEXTO_CATALOGO } from "@/core/engine/catalogo-pdf";
+import { buscarProductos } from "@/core/catalogo/buscar";
 import { describirOrigen, registrarOrigen } from "@/core/engine/origen";
 import { nombreItem, resumenCarrito, totalPedido } from "@/core/engine/flows/pedido";
 import { esClaveDeOpcion, lineasDeStock, nombresDeFaltantes } from "@/core/catalogo/stock-opcion";
@@ -94,7 +95,8 @@ export interface OwnerNotifier {
    * siempre trae los datos de la plantilla de Meta. Así ningún aviso nuevo se
    * pierde cuando la dueña no escribió en las últimas 24 horas.
    */
-  send(message: AvisoDuena): Promise<void>;
+  // T-203: el canal devuelve el id del mensaje; al aviso no le importa.
+  send(message: AvisoDuena): Promise<unknown>;
 }
 
 /**
@@ -1146,12 +1148,15 @@ export async function handleIncoming(
   // en los dos modos. Lo decide `mensajeCatalogo` (al saludar o si lo pidió).
   // T-182: el historial de ESTA conversación (se vacía al reiniciar) dice si el PDF ya salió.
   const catalogoYaEnviado = (session?.history ?? []).some((t) => t.role === "assistant" && t.text === TEXTO_CATALOGO);
+  // T-204: si lo que pidió está en el catálogo, se le responde con eso y no con el PDF entero.
+  const pideAlgoQueHay = buscarProductos(availableServices(config.services), { mensaje: message.text }).productos.length > 0;
   const catalogo = mensajeCatalogo(
     config,
     message.from,
     message.text,
     clienteNuevo || isResetRequest(message.text),
     catalogoYaEnviado && !isResetRequest(message.text),
+    pideAlgoQueHay,
   );
   if (catalogo) messages.push(catalogo);
 
@@ -1163,7 +1168,14 @@ export async function handleIncoming(
     if (session && sessionRepo) {
       session.history.push({ role: "user", text: message.text, timestamp: message.timestamp });
       for (const m of messages) {
-        session.history.push({ role: "assistant", text: m.text, timestamp: now.toISOString() });
+        // T-203: la foto queda con su producto; el canal le pone el id del
+        // mensaje después de mandarla (`anotarFotos`), sobre ESTE turno.
+        session.history.push({
+          role: "assistant",
+          text: m.servicioFoto ? `[foto] ${m.text}` : m.text,
+          timestamp: now.toISOString(),
+          ...(m.servicioFoto && { servicioFoto: m.servicioFoto }),
+        });
       }
       await sessionRepo.save(session);
     }

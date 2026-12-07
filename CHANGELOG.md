@@ -6,6 +6,21 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.27.0] — 2026-12-07
+
+### Asistente
+- **Si la clienta llega pidiendo algo concreto, recibe eso y no el catálogo entero (T-204).** Quien escribe desde un anuncio "me interesan las bermudas" ahora recibe las bermudas con su precio, en vez del PDF completo (24 MB). El PDF sigue saliendo al saludar si el mensaje es general, si pide algo que no hay, o cuando pide "el catálogo".
+- **El asistente entiende cuando le responden a una foto (T-203, parte 4).** Si la clienta responde citando una foto que le mandó el asistente ("quiero 1 de esta en talla 12"), el asistente sabe de qué producto habla. Antes, con dos fotos en el chat, no sabía cuál era o anotaba la equivocada.
+- **El asistente manda la foto del producto (T-203, parte 3).** Si el producto tiene foto en el Catálogo y el cliente pregunta por él o pide verlo, el asistente la manda debajo de su respuesta (hasta 3), con el nombre y el precio del catálogo. Si no tiene foto, lo dice en vez de mandar la de otro producto. La foto se sube a WhatsApp una sola vez, para no gastar tráfico en cada envío.
+
+### Portal de la dueña
+- **Foto por producto en el Catálogo (T-203, parte 2).** Cada producto tiene "Subir foto": el portal la reduce sola a tamaño de celular (~150 KB) y la guarda en el almacenamiento de archivos (no en la base de datos). **Requiere aplicar la migración `supabase/migrations/0038_productos_fotos.sql` en el SQL Editor de Supabase** antes de usarlo.
+
+### Asistente
+- **Color por producto (T-203, parte 1).** En el Catálogo hay un campo nuevo, "Color", para escribirlo como lo dicen las clientas, con otros nombres entre paréntesis: "Azul hielo (azul claro, celeste)". El asistente lo usa para encontrar el producto cuando le piden "la celeste", sobre todo en catálogos con muchos productos de la misma categoría.
+- **Cada negocio elige si el asistente trata al cliente de tú o de usted (T-206).** En Configuración → El asistente virtual hay un selector nuevo, "Trato al cliente". Antes el asistente trataba de usted y a veces se le escapaba un "te agrego"; para una tienda que tutea, como la de jeans ("Bella, regálame tus datos"), la conversación quedaba mezclada. Los mensajes fijos de una tienda (talla agotada, "¿algo más?", "lo consulto", cierre, pasar a una persona) también siguen el trato elegido; los resúmenes y los pagos siguen en usted por ahora.
+- **Cada dato de un producto sale de su propia ficha (T-218).** El asistente decía, por ejemplo, que un jean era "100% algodón" cuando eso lo decía la descripción de otro producto (o lo suponía por ser tela rígida). Y al revés: si la descripción de un producto sí decía "100% algodón", el filtro descartaba la respuesta correcta porque leía el "%" como un descuento. Ahora el asistente usa solo la ficha del producto del que habla; si da un dato que no está ahí, el sistema lo frena, le dice al cliente que lo consulta con la tienda y le avisa a la dueña.
+
 ## [1.26.4] — 2026-12-07
 
 ### Asistente

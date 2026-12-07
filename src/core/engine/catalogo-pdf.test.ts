@@ -61,3 +61,19 @@ describe("mensajeCatalogo (T-121)", () => {
     expect(mensajeCatalogo(config(true), "573001", "me lo mandas otra vez, el catálogo?", false, true)?.documento?.url).toBe(URL_PDF);
   });
 });
+
+describe("T-204: si pide algo que hay, se le responde con eso y no con el PDF entero", () => {
+  const conPdf = { ...esteticaBella, catalogoPdf: { url: "https://x/c.pdf", nombreArchivo: "Catálogo", enviarAlSaludar: true } } as BusinessConfig;
+
+  it("al saludar pidiendo algo que el buscador encontró, no va el PDF", () => {
+    expect(mensajeCatalogo(conPdf, "573001112233", "me interesan las bermudas", true, false, true)).toBeNull();
+  });
+
+  it("si además nombra el catálogo, el PDF va igual", () => {
+    expect(mensajeCatalogo(conPdf, "573001112233", "mándeme el catálogo de bermudas", true, false, true)?.text).toBe(TEXTO_CATALOGO);
+  });
+
+  it("un saludo suelto (o algo que no hay) sigue recibiendo el PDF al saludar", () => {
+    expect(mensajeCatalogo(conPdf, "573001112233", "hola", true, false, false)?.text).toBe(TEXTO_CATALOGO);
+  });
+});

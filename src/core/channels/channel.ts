@@ -12,6 +12,10 @@ import type { Channel, OutgoingMessage } from "@/core/types";
 export interface ChannelAdapter {
   /** Plataforma que implementa este adaptador. */
   readonly channel: Channel;
-  /** Entrega un mensaje saliente por la plataforma. */
-  send(message: OutgoingMessage): Promise<void>;
+  /**
+   * Entrega un mensaje saliente por la plataforma. T-203: devuelve el id del
+   * mensaje enviado si la plataforma lo da (sirve para reconocer cuando el
+   * cliente responde citando una foto); `undefined` si no.
+   */
+  send(message: OutgoingMessage): Promise<string | undefined>;
 }

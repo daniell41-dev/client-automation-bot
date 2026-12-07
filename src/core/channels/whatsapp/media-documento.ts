@@ -1,5 +1,6 @@
 /**
  * T-159: el catálogo en PDF se sube a Meta UNA vez y después se manda por id.
+ * T-203: lo mismo con las fotos de los productos, por la misma razón.
  *
  * Con `document.link`, Meta descarga el archivo del almacenamiento para
  * mandarlo, y nada garantiza que no lo vuelva a bajar en cada envío: con un
@@ -45,6 +46,8 @@ export interface ParametrosDocumento {
   fetchImpl: typeof fetch;
   url: string;
   nombreArchivo: string;
+  /** T-203: también las fotos de los productos ("image/jpeg"); sin valor, PDF. */
+  tipo?: string;
 }
 
 async function subir(p: ParametrosDocumento): Promise<string | null> {
@@ -53,7 +56,8 @@ async function subir(p: ParametrosDocumento): Promise<string | null> {
   const blob = await archivo.blob();
   const form = new FormData();
   form.append("messaging_product", "whatsapp");
-  form.append("type", "application/pdf");
+  // El tipo real del archivo (el QR puede ser PNG); si no viene, el que dijo quien llama.
+  form.append("type", blob.type || p.tipo || "application/pdf");
   form.append("file", blob, p.nombreArchivo);
   const res = await p.fetchImpl(`https://graph.facebook.com/${p.apiVersion ?? "v21.0"}/${p.phoneNumberId}/media`, {
     method: "POST",

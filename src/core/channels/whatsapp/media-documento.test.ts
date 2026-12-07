@@ -89,3 +89,16 @@ describe("WhatsAppChannel — documento por id de Meta (T-159)", () => {
     }
   });
 });
+
+describe("WhatsAppChannel — foto de producto por id de Meta (T-203)", () => {
+  const foto = "https://x.supabase.co/storage/v1/object/public/productos/n1/foto-1.jpg";
+  const jpg = () => ({ ok: true, blob: async () => new Blob(["jpg"], { type: "image/jpeg" }) }) as unknown as Response;
+
+  it("la sube una vez con su tipo real y la manda por id con el pie", async () => {
+    const fetchImpl = vi.fn().mockResolvedValueOnce(jpg()).mockResolvedValueOnce(json({ id: "FOTO-1" })).mockResolvedValueOnce(json({}));
+    await new WhatsAppChannel({ ...opts, fetchImpl }).send({ to: "573001112233", text: "Bermuda R0139 — $ 75.000", imagenUrl: foto });
+    const subida = (fetchImpl.mock.calls[1][1] as RequestInit).body as FormData;
+    expect(subida.get("type")).toBe("image/jpeg");
+    expect(cuerpo(fetchImpl.mock.calls[2]).image).toEqual({ id: "FOTO-1", caption: "Bermuda R0139 — $ 75.000" });
+  });
+});

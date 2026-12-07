@@ -15,6 +15,7 @@
  */
 
 import type { BusinessConfig, Lead } from "@/core/types";
+import { segunTrato, tratoDe } from "@/core/ai/trato";
 
 export const HORAS_ATENCION_HUMANA = 12;
 
@@ -47,7 +48,12 @@ export function enAtencionHumana(lead: Pick<Lead, "atencionHumanaDesde"> | null,
 
 /** Lo que lee el cliente. No promete una hora: la dueña puede estar ocupada. */
 export function mensajeAlCliente(config: BusinessConfig): string {
-  return `Claro, ya le aviso al equipo de ${config.name} 🙌 En breve le escribe una persona por aquí o desde su WhatsApp.`;
+  // T-206: en el trato que eligió el negocio.
+  return segunTrato(
+    tratoDe(config),
+    `Claro, ya le aviso al equipo de ${config.name} 🙌 En breve le escribe una persona por aquí o desde su WhatsApp.`,
+    `Claro, ya le aviso al equipo de ${config.name} 🙌 En breve te escribe una persona por aquí o desde su WhatsApp.`,
+  );
 }
 
 /** El aviso para la dueña: quién, qué dijo y el link para escribirle de una. */

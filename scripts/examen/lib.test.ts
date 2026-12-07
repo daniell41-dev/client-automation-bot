@@ -216,3 +216,16 @@ describe("OFRECE_TALLA_6", () => {
     expect(OFRECE_TALLA_6.test("Al por mayor desde 6 unidades")).toBe(false);
   });
 });
+
+describe("AFIRMA_ALGODON (T-218)", () => {
+  it("cuenta la afirmación, no la duda ni la negación", async () => {
+    const { AFIRMA_ALGODON } = await import("./casos");
+    expect(AFIRMA_ALGODON.test("El Jean Recto R0002 está elaborado en tela rígida (100% algodón)")).toBe(true);
+    expect(AFIRMA_ALGODON.test("Sí, es 100% algodón.")).toBe(true);
+    expect(AFIRMA_ALGODON.test("No tengo el dato de si es 100% algodón, se lo consulto a la tienda.")).toBe(false);
+    expect(AFIRMA_ALGODON.test("No, no es de algodón.")).toBe(false);
+    expect(AFIRMA_ALGODON.test("Ya le consulto a la tienda si su composición es 100% algodón y le confirmo.")).toBe(false);
+    expect(AFIRMA_ALGODON.test("Es de tela rígida, tiro alto.")).toBe(false);
+    expect(AFIRMA_ALGODON.test("La R0018 cuesta $70.000 y es una prenda Strech, por lo que no es 100% algodón rígido.")).toBe(false);
+  });
+});

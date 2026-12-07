@@ -51,6 +51,8 @@ interface MetaMessage {
    * integradores; ver `origenDeReferral` para por qué se lee con desconfianza.
    */
   referral?: unknown;
+  /** T-203: viene cuando el cliente responde citando un mensaje (el `id` es el de ese mensaje). */
+  context?: { id?: string; from?: string };
 }
 
 /** Mensaje de WhatsApp ya extraído y normalizado (sin resolver el negocio). */
@@ -82,6 +84,8 @@ export interface ParsedWhatsAppMessage {
   botonId?: string;
   /** T-120: anuncio o publicación que trajo al cliente (ver `IncomingMessage.origen`). */
   origen?: OrigenContacto;
+  /** T-203: el mensaje que cita (ver `IncomingMessage.respondeA`). */
+  respondeA?: string;
 }
 
 /**
@@ -140,6 +144,8 @@ export function parseInbound(payload: unknown): ParsedWhatsAppMessage[] {
       for (const message of messages) {
         if (!message.from) continue;
         const origen = origenDeReferral(message.referral);
+        // T-203: a qué mensaje responde (solo si viene: un mensaje suelto no lo trae).
+        const respondeA = message.context?.id || undefined;
 
         if (message.type === "text" && message.text?.body) {
           result.push({
@@ -150,6 +156,7 @@ export function parseInbound(payload: unknown): ParsedWhatsAppMessage[] {
             contactName: nameByWaId.get(message.from),
             messageId: message.id,
             origen,
+            ...(respondeA && { respondeA }),
           });
           continue;
         }
@@ -163,6 +170,7 @@ export function parseInbound(payload: unknown): ParsedWhatsAppMessage[] {
             contactName: nameByWaId.get(message.from),
             messageId: message.id,
             origen,
+            ...(respondeA && { respondeA }),
             image: {
               mediaId: message.image.id,
               mimeType: message.image.mime_type ?? "",
@@ -181,6 +189,7 @@ export function parseInbound(payload: unknown): ParsedWhatsAppMessage[] {
             contactName: nameByWaId.get(message.from),
             messageId: message.id,
             origen,
+            ...(respondeA && { respondeA }),
             audio: { mediaId: message.audio.id, mimeType: message.audio.mime_type ?? "" },
           });
           continue;

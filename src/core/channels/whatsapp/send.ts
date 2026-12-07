@@ -204,11 +204,26 @@ function usaBotones(message: OutgoingMessage): boolean {
   return (message.botones?.length ?? 0) > 0 && message.text.length <= MAX_CUERPO_INTERACTIVO;
 }
 
+/**
+ * T-203: el `wamid` que devuelve Meta al aceptar un envío
+ * (`{ messages: [{ id }] }`). Nunca lanza: sin id, solo se pierde poder
+ * reconocer una respuesta a ESE mensaje.
+ */
+async function idDelEnvio(res: Response): Promise<string | undefined> {
+  try {
+    const cuerpo = (await res.json()) as { messages?: { id?: unknown }[] };
+    const id = cuerpo.messages?.[0]?.id;
+    return typeof id === "string" && id ? id : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Construye la URL y el cuerpo de la petición de envío (texto, o interactivo si trae botones). */
 export function buildSendRequest(
   opts: WhatsAppChannelOptions,
   message: OutgoingMessage,
-  /** T-159: id de Meta del documento ya subido; sin él, va el link. */
+  /** T-159: id de Meta del documento (o, T-203, de la imagen) ya subido; sin él, va el link. */
   documentoId?: string,
 ): SendRequest {
   const version = opts.apiVersion ?? "v21.0";
@@ -255,7 +270,10 @@ export function buildSendRequest(
           recipient_type: "individual",
           to: message.to,
           type: "image",
-          image: { link: message.imagenUrl, caption: message.text.slice(0, MAX_CUERPO_INTERACTIVO) },
+          image: {
+            ...(documentoId ? { id: documentoId } : { link: message.imagenUrl }),
+            caption: message.text.slice(0, MAX_CUERPO_INTERACTIVO),
+          },
         }),
       },
     };
@@ -312,7 +330,7 @@ export class WhatsAppChannel implements ChannelAdapter {
     return message.plantilla === "aviso" ? this.opts.plantillaAviso : this.opts.plantilla;
   }
 
-  async send(message: OutgoingMessage): Promise<void> {
+  async send(message: OutgoingMessage): Promise<string | undefined> {
     // T-160: Meta rechaza un texto de más de 4.096 caracteres con un 400 y el
     // mensaje se pierde entero (pasó con una lista de 113 jeans). Mejor
     // mandarlo en varias partes; los botones y la plantilla van con la última.
@@ -345,29 +363,34 @@ export class WhatsAppChannel implements ChannelAdapter {
       await this.medir({ plantillas: 1 });
       return;
     }
+    // T-203: la foto de un producto también se sube una vez y va por id.
+    const archivo = message.documento
+      ? { url: message.documento.url, nombreArchivo: message.documento.nombreArchivo, tipo: "application/pdf" }
+      : message.imagenUrl
+        ? { url: message.imagenUrl, nombreArchivo: "foto.jpg", tipo: "image/jpeg" }
+        : null;
     const documentoId =
-      message.documento && this.opts.subirDocumentos
+      archivo && this.opts.subirDocumentos
         ? await idDeDocumento({
             phoneNumberId: this.opts.phoneNumberId,
             accessToken: this.opts.accessToken,
             apiVersion: this.opts.apiVersion,
             fetchImpl,
-            url: message.documento.url,
-            nombreArchivo: message.documento.nombreArchivo,
+            ...archivo,
           })
         : null;
     const { url, init } = buildSendRequest(this.opts, message, documentoId ?? undefined);
     let res = await fetchImpl(url, init);
-    if (!res.ok && documentoId && message.documento) {
+    if (!res.ok && documentoId && archivo) {
       // T-159: Meta rechazó el id (venció, o lo borraron): se olvida y se
       // manda con el link, como antes. El cliente no se queda sin catálogo.
-      olvidarDocumento(this.opts.phoneNumberId, message.documento.url);
+      olvidarDocumento(this.opts.phoneNumberId, archivo.url);
       const conLink = buildSendRequest(this.opts, message);
       res = await fetchImpl(conLink.url, conLink.init);
     }
     if (res.ok) {
       await this.medir({ enviados: 1 });
-      return;
+      return idDelEnvio(res);
     }
 
     const detail = await res.text().catch(() => "");

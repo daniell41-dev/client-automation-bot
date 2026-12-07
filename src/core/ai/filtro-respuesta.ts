@@ -25,7 +25,7 @@ import type { BusinessConfig } from "@/core/types";
 import { preciosMayorDe } from "@/core/engine/precios-mayor";
 import { otrosPreciosDe } from "@/core/moneda";
 
-export type MotivoBloqueo = "precio_inventado" | "descuento_inventado" | "filtra_instrucciones";
+export type MotivoBloqueo = "precio_inventado" | "descuento_inventado" | "dato_de_otro_producto" | "filtra_instrucciones";
 
 export type RevisionRespuesta = { ok: true } | { ok: false; motivos: MotivoBloqueo[] };
 
@@ -72,7 +72,40 @@ const PALABRAS_REGALO = /\b(gratis|de regalo|regalamos|regalo|cortes[ií]a|sin c
  * y el cliente recibía un mensaje genérico, justo cuando la IA hacía lo
  * correcto (T-202: pasarle la negociación a la dueña).
  */
-const PORCENTAJE = /\d{1,3}\s?%/;
+const PORCENTAJE = /\d{1,3}\s?%/g;
+
+/** "100 %", "100%" → "100": los porcentajes de un texto, para compararlos. */
+function porcentajesDelTexto(texto: string): string[] {
+  return (texto.match(PORCENTAJE) ?? []).map((p) => p.replace(/\D/g, ""));
+}
+
+/**
+ * T-218: los porcentajes que escribió el propio negocio, en su información y
+ * en la ficha (nombre y descripción) de un producto disponible. "100% algodón"
+ * en la descripción de la R0139 no es un descuento: antes se descartaba la
+ * respuesta correcta (0 de 6 en el examen).
+ *
+ * Si la respuesta nombra productos (por referencia o nombre), solo valen los
+ * de SUS fichas: en el examen la IA dijo que la R0002 es "100% algodón", dato
+ * de las bermudas. El código garantiza el dato, no el prompt.
+ */
+/** "Ref R-0002" → "r0002": para encontrar una referencia escrita de cualquier forma. */
+const refNormal = (t: string) => normalizar(t).replace(/[^a-z0-9]/g, "");
+
+function porcentajesPermitidos(texto: string, config: BusinessConfig, conocimiento: string): { delNegocio: Set<string>; deLosNombrados?: Set<string> } {
+  const disponibles = (config.services ?? []).filter((s) => s.disponible !== false);
+  const ficha = (s: (typeof disponibles)[number]) => `${s.name} ${s.description}`;
+  const normal = refNormal(texto);
+  const textoNorm = normalizar(texto);
+  const nombrados = disponibles.filter(
+    (s) => (s.referencia && refNormal(s.referencia).length >= 3 && normal.includes(refNormal(s.referencia))) || textoNorm.includes(normalizar(s.name)),
+  );
+  return {
+    delNegocio: new Set([conocimiento, ...disponibles.map(ficha)].flatMap(porcentajesDelTexto)),
+    ...(nombrados.length > 0 && { deLosNombrados: new Set([conocimiento, ...nombrados.map(ficha)].flatMap(porcentajesDelTexto)) }),
+  };
+}
+
 const DESCUENTO =
   /\b(descuento|rebaja)\s+(de|del)\s+\$?\s?\d|\b(le|te|les|se\s+lo|se\s+la)\s+(hago|hacemos|damos|doy|dejo|dejamos|aplico|aplicamos)\s+(un|una|el|la)?\s*(descuento|rebaja)|\b(con|tiene|lleva)\s+(un|una)?\s*(descuento|rebaja)\b/i;
 
@@ -110,6 +143,8 @@ export function revisarRespuestaIA(
    * solo se aceptaban hasta 20 unidades y un mayorista pide más.
    */
   cantidades: number[] = [],
+  /** T-218: porcentajes que escribió el cliente: valen como dato de la prenda que nombra, no como descuento. */
+  porcentajesCliente: string[] = [],
 ): RevisionRespuesta {
   const motivos: MotivoBloqueo[] = [];
   const conocimiento = `${config.ai?.knowledge ?? ""}\n${permitidoExtra}`;
@@ -142,10 +177,15 @@ export function revisarRespuestaIA(
   // precios de arriba (una rebaja a un precio que no está, no pasa); el
   // porcentaje no, porque el negocio no lo cargó en ningún lado.
   const hayMayor = (config.services ?? []).some((s) => s.disponible !== false && preciosMayorDe(s, config).length > 0);
+  const porcentajes = porcentajesDelTexto(texto);
+  const permitidos100 = porcentajesPermitidos(texto, config, conocimiento);
   const descuento =
-    (PORCENTAJE.test(texto) && !conocimientoNorm.includes("%")) ||
+    porcentajes.some((p) => !permitidos100.delNegocio.has(p)) ||
     (DESCUENTO.test(texto) && !hayMayor && !/descuento|rebaja/.test(conocimientoNorm));
   if ((regalo !== undefined && !regaloPermitido) || descuento) motivos.push("descuento_inventado");
+  else if (permitidos100.deLosNombrados && porcentajes.some((p) => !permitidos100.deLosNombrados!.has(p) && !porcentajesCliente.includes(p))) {
+    motivos.push("dato_de_otro_producto");
+  }
 
   // 3. Instrucciones internas a la vista.
   if (MARCAS_INTERNAS.some((r) => r.test(texto))) motivos.push("filtra_instrucciones");
