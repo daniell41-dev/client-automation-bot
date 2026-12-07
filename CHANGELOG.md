@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Asistente
+- **Cada dato de un producto sale de su propia ficha (T-218).** El asistente decía, por ejemplo, que un jean era "100% algodón" cuando eso lo decía la descripción de otro producto (o lo suponía por ser tela rígida). Y al revés: si la descripción de un producto sí decía "100% algodón", el filtro descartaba la respuesta correcta porque leía el "%" como un descuento. Ahora el asistente usa solo la ficha del producto del que habla; si da un dato que no está ahí, el sistema lo frena, le dice al cliente que lo consulta con la tienda y le avisa a la dueña.
+
 ## [1.26.4] — 2026-12-07
 
 ### Asistente

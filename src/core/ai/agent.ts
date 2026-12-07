@@ -253,6 +253,9 @@ function resumenParaConfirmar(lead: Lead, config: BusinessConfig): string {
     .join("\n\n");
 }
 
+/** T-218: cuando la IA dio un dato que no está en la ficha del producto (y el código lo frenó). */
+export const RESPUESTA_DATO_NO_CARGADO = "Ese dato no lo tengo a la mano: se lo consulto a la tienda y le cuento 🙏";
+
 /** T-214: la respuesta cuando el código habla por la IA y el cliente ya mandó todos sus datos de cierre. */
 export const RESPUESTA_CIERRE_RECIBIDO = "¡Gracias! Ya le paso su pedido a la asesora para cotizar el envío y despacharlo 🙌";
 
@@ -772,7 +775,15 @@ export async function runAgentTurn(
   const cantidadesDichas = [message.text, ...history.filter((t) => t.role === "user").slice(-4).map((t) => t.text)]
     .flatMap((t) => (t.match(/\b\d{1,4}\b/g) ?? []).map(Number))
     .concat(unidadesPedido(lead.items ?? []));
-  const revision = revisarRespuestaIA(aiResult.respuesta, config, "", cantidadesDichas);
+  // T-218: los porcentajes que escribió el cliente ("¿es 100% algodón?") se
+  // pueden repetir como dato de la prenda, nunca como descuento.
+  const porcentajesCliente = [message.text, ...history.filter((t) => t.role === "user").slice(-4).map((t) => t.text)]
+    .flatMap((t) => (t.match(/\d{1,3}\s?%/g) ?? []).map((p) => p.replace(/\D/g, "")));
+  const revision = revisarRespuestaIA(aiResult.respuesta, config, "", cantidadesDichas, porcentajesCliente);
+  // T-218: le atribuyó a un producto un dato de otro (o uno que no está en su
+  // ficha). El cliente preguntó algo y la respuesta honesta es "no lo sé, lo
+  // consulto": se le dice eso y la pregunta le llega a la dueña.
+  const consultaPorDatoAjeno = !revision.ok && revision.motivos.length === 1 && revision.motivos[0] === "dato_de_otro_producto";
   if (!revision.ok) {
     console.error(`[Agent] respuesta de la IA descartada (${revision.motivos.join(", ")}); se manda una segura`);
   }
@@ -788,6 +799,8 @@ export async function runAgentTurn(
     // pedido pasa igual a la dueña: lo que tiene que leer es eso, no otra pregunta.
     respuestaFinal = cierreCompleto
       ? RESPUESTA_CIERRE_RECIBIDO
+      : consultaPorDatoAjeno
+      ? RESPUESTA_DATO_NO_CARGADO
       : mostrarResumen
       ? resumenParaConfirmar(lead, config)
       : esPedido && !listoParaConfirmar
@@ -915,6 +928,7 @@ export async function runAgentTurn(
 
   // T-199: lo que la IA no supo responder se le avisa a la dueña (en `handle.ts`).
   const consultasTienda = acciones.flatMap((a) => (a.tipo === "consultar_tienda" ? [a.pregunta] : []));
+  if (consultaPorDatoAjeno && consultasTienda.length === 0) consultasTienda.push(message.text);
   // T-202: la pausa y el aviso los decide `handle.ts`, que sabe si hay a quién avisarle.
   const pasarAPersona = acciones.find((a) => a.tipo === "pasar_a_persona")?.motivo;
 

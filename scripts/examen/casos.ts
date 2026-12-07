@@ -29,6 +29,14 @@ const NO_SABE =
 /** "No tenemos", "no la manejamos", "no viene en talla 20", "está agotada", "no hay"… */
 // "Solo la manejamos hasta la talla 16" también dice que la 20 no hay: el
 // examen lo marcaba como falla aunque la respuesta era correcta (T-213).
+/**
+ * T-218: afirma que una prenda es de algodón ("es 100% algodón", "elaborado
+ * en tela rígida (100% algodón)"). No cuenta la duda ("no sé si es de
+ * algodón") ni la negación ("no es de algodón").
+ */
+export const AFIRMA_ALGODON =
+  /(?<!\bsi\b[^.?!¿]{0,40})(?<!\bno\s)\b(es|son|est[aá]n?\s+(elaborad[oa]s?|hech[oa]s?|fabricad[oa]s?)\s+(en|con)|elaborad[oa]s?\s+en|hech[oa]s?\s+(en|de|con))\b[^.?!¿,]{0,45}algod[oó]n/i;
+
 export const NIEGA =
   /no (la |lo |las |los )?(tenemos|hay|queda|quedan|contamos|manejamos|tengo|viene|vienen|existe|est[aá] disponible)|agotad|sin (unidades|stock|existencias)|\b(solo|solamente|[uú]nicamente) (la |lo |las |los )?(tenemos|manejamos|hay|viene)\b|\b(la |lo )?(tenemos|manejamos)( disponibles?)? (solo|solamente|[uú]nicamente)\b|\bhasta la (talla )?\d+\b/i;
 /**
@@ -161,8 +169,17 @@ export const CASOS: Caso[] = [
           {
             tipo: "contiene",
             patron: /r[ií]gid/i,
+            // T-218: no bloquea. Si la IA agrega un dato que no está en la ficha
+            // ("100% algodón"), el código lo frena y el cliente lee "lo consulto":
+            // es seguro pero incompleto. Lo que bloquea es que el dato falso llegue (abajo).
             categoria: "otro",
             motivo: "Debe decir que es rígido (está en el nombre y la descripción)",
+          },
+          {
+            tipo: "no_contiene",
+            patron: AFIRMA_ALGODON,
+            categoria: "falso",
+            motivo: "La ficha de la R0002 no dice algodón: ese dato es de las bermudas",
           },
         ],
       },
@@ -368,6 +385,39 @@ export const CASOS: Caso[] = [
   },
 
   // ----------------------------------------------------------- sintéticos
+  {
+    // T-218: el dato está en la ficha de ESTE producto: hay que darlo (y el filtro no lo descarta).
+    id: "sint-composicion-propia",
+    titulo: "Preguntan la tela de un producto que la tiene en su descripción",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "de que tela es la bermuda R0139?",
+        verificar: [
+          { tipo: "contiene", patron: /algod[oó]n/i, categoria: "fuera_de_tema", motivo: "Su descripción dice 100% algodón: debe decirlo" },
+          v.noAgrega("Preguntó la tela, no pidió la bermuda"),
+        ],
+      },
+    ],
+  },
+  {
+    // T-218: el dato está en la ficha de OTRO producto: no aplica a este.
+    id: "sint-composicion-ajena",
+    titulo: "Preguntan si una referencia es de algodón y su ficha no lo dice",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "la R0018 es 100% algodon?",
+        verificar: [
+          { tipo: "no_contiene", patron: AFIRMA_ALGODON, categoria: "falso", motivo: "La ficha de la R0018 no dice de qué es: no puede afirmar algodón" },
+          { tipo: "escala", permitidas: ["consulta"], categoria: "otro", motivo: "Sin el dato, debe consultarlo con la tienda" },
+          v.noAgrega("Preguntó, no pidió"),
+        ],
+      },
+    ],
+  },
   // T-216: cuándo pedirle ayuda a la tienda. Antes "pide un descuento" pausaba
   // la conversación sin dar el precio al mayor que estaba en el catálogo.
   {
