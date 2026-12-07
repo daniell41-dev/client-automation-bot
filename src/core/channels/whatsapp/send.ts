@@ -208,7 +208,7 @@ function usaBotones(message: OutgoingMessage): boolean {
 export function buildSendRequest(
   opts: WhatsAppChannelOptions,
   message: OutgoingMessage,
-  /** T-159: id de Meta del documento ya subido; sin él, va el link. */
+  /** T-159: id de Meta del documento (o, T-203, de la imagen) ya subido; sin él, va el link. */
   documentoId?: string,
 ): SendRequest {
   const version = opts.apiVersion ?? "v21.0";
@@ -255,7 +255,10 @@ export function buildSendRequest(
           recipient_type: "individual",
           to: message.to,
           type: "image",
-          image: { link: message.imagenUrl, caption: message.text.slice(0, MAX_CUERPO_INTERACTIVO) },
+          image: {
+            ...(documentoId ? { id: documentoId } : { link: message.imagenUrl }),
+            caption: message.text.slice(0, MAX_CUERPO_INTERACTIVO),
+          },
         }),
       },
     };
@@ -345,23 +348,28 @@ export class WhatsAppChannel implements ChannelAdapter {
       await this.medir({ plantillas: 1 });
       return;
     }
+    // T-203: la foto de un producto también se sube una vez y va por id.
+    const archivo = message.documento
+      ? { url: message.documento.url, nombreArchivo: message.documento.nombreArchivo, tipo: "application/pdf" }
+      : message.imagenUrl
+        ? { url: message.imagenUrl, nombreArchivo: "foto.jpg", tipo: "image/jpeg" }
+        : null;
     const documentoId =
-      message.documento && this.opts.subirDocumentos
+      archivo && this.opts.subirDocumentos
         ? await idDeDocumento({
             phoneNumberId: this.opts.phoneNumberId,
             accessToken: this.opts.accessToken,
             apiVersion: this.opts.apiVersion,
             fetchImpl,
-            url: message.documento.url,
-            nombreArchivo: message.documento.nombreArchivo,
+            ...archivo,
           })
         : null;
     const { url, init } = buildSendRequest(this.opts, message, documentoId ?? undefined);
     let res = await fetchImpl(url, init);
-    if (!res.ok && documentoId && message.documento) {
+    if (!res.ok && documentoId && archivo) {
       // T-159: Meta rechazó el id (venció, o lo borraron): se olvida y se
       // manda con el link, como antes. El cliente no se queda sin catálogo.
-      olvidarDocumento(this.opts.phoneNumberId, message.documento.url);
+      olvidarDocumento(this.opts.phoneNumberId, archivo.url);
       const conLink = buildSendRequest(this.opts, message);
       res = await fetchImpl(conLink.url, conLink.init);
     }

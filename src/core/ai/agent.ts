@@ -73,6 +73,7 @@ import {
   quitarDelCarrito,
 } from "@/core/engine/flows/pedido";
 import { formatoPrecio, otrosPreciosDe } from "@/core/moneda";
+import type { AgentAction } from "@/core/ai/agent-schema";
 import { opcionesAgotadas } from "@/core/catalogo/stock-opcion";
 import { datosCompletos, mensajeDeCierre, type DatosCierre } from "@/core/engine/cierre-tienda";
 import {
@@ -161,6 +162,7 @@ function buildAgentInput(
       modo: modoDelItem(s, config.catalogo),
       referencia: s.referencia,
       color: s.color,
+      ...(s.foto && { conFoto: true }),
       variantes: s.variantes,
       // T-123: ya resueltos (incluye `variantes` viejas como un solo detalle).
       ...(detallesDe(s).length > 0 && { detalles: detallesDe(s) }),
@@ -591,7 +593,8 @@ export async function runAgentTurn(
       case "anotar_cambio":
         break; // T-105: se aplica después, cuando el carrito ya tiene todo lo de este turno
       case "mostrar_productos":
-        break; // T-152: solo cambia el texto; se arma al final, con la respuesta ya decidida
+      case "mostrar_foto":
+        break; // T-152/T-203: se arman al final, con la respuesta ya decidida
       case "reiniciar":
         break; // ya se aplicó arriba, antes del resto de las acciones
       case "confirmar":
@@ -948,6 +951,11 @@ export async function runAgentTurn(
       text: quitarTratamientoAdivinado(respuestaFinal),
       ...(opciones ? { options: opciones } : {}),
     },
+    // T-203: las fotos que la IA decidió mostrar, debajo de su respuesta, con
+    // nombre y precio del catálogo en el pie (el precio no lo escribe la IA).
+    // Solo si su texto llegó tal cual: si el código lo reemplazó (talla
+    // agotada, dato frenado…), la foto podría no corresponder.
+    ...(respuestaFinal === aiResult.respuesta ? fotosAMostrar(acciones, config, message.from) : []),
   ];
   return {
     lead,
@@ -956,6 +964,32 @@ export async function runAgentTurn(
     ...(pasarAPersona !== undefined && { pasarAPersona }),
     ...(cierreCompleto && { cierreTienda: cierreCompleto }),
   };
+}
+
+/** T-203: hasta cuántas fotos se mandan en un turno: más sería inundar el chat. */
+export const MAX_FOTOS = 3;
+
+/**
+ * T-203: los mensajes con la foto de cada producto que la IA pidió mostrar
+ * (solo productos disponibles que tienen foto, sin repetir, máximo 3).
+ */
+export function fotosAMostrar(
+  acciones: AgentAction[],
+  config: BusinessConfig,
+  to: string,
+): OutgoingMessage[] {
+  const disponibles = availableServices(config.services);
+  const ids = [...new Set(acciones.flatMap((a) => (a.tipo === "mostrar_foto" ? a.servicioIds : [])))];
+  return ids
+    .map((id) => disponibles.find((s) => s.id === id))
+    .filter((s): s is Service => Boolean(s?.foto))
+    .slice(0, MAX_FOTOS)
+    .map((s) => ({
+      to,
+      text: `${nombreItem(s)} — ${formatoPrecio(s.price, config.currency, config.locale)}`,
+      imagenUrl: s.foto!,
+      servicioFoto: s.id,
+    }));
 }
 
 /** T-201: "La talla 6 del Jean de prueba está agotada. Tenemos: 8 y 10. ¿Cuál le sirve?" */

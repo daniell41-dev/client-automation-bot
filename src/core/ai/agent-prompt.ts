@@ -71,6 +71,7 @@ function buildCatalogBlock(input: AgentTurnInput): string {
       const ref = s.referencia ? ` Referencia: ${s.referencia}.` : "";
       // T-203: el color es parte de la ficha (T-218: lo que no dice, no lo sabe).
       const color = s.color ? ` Color: ${s.color}.` : "";
+      const foto = s.conFoto ? " [CON FOTO]" : "";
       // T-123: con varios detalles (talla Y color), "variante" lleva una
       // opción de cada uno; el motor arma la combinación y rechaza las que no existen.
       const detalles = s.detalles?.length ? s.detalles : s.variantes ? [s.variantes] : [];
@@ -98,7 +99,7 @@ function buildCatalogBlock(input: AgentTurnInput): string {
         : "";
       // T-200: sin descripción no se escribe ": ." (la IA lo leía como un dato vacío).
       const descripcion = s.description.trim() ? `: ${s.description.trim().replace(/\.+$/, "")}.` : ".";
-      return `- id="${s.id}" | ${s.name}${categoria}${descripcion} Precio: ${formatPrice(input, s.price)}.${otros}${mayor}${duracion}${ref}${color}${opciones}${agotadas}${camino}`;
+      return `- id="${s.id}" | ${s.name}${categoria}${descripcion} Precio: ${formatPrice(input, s.price)}.${otros}${mayor}${duracion}${ref}${color}${opciones}${foto}${agotadas}${camino}`;
     })
     .join("\n");
 }
@@ -121,6 +122,9 @@ function buildLeyendaCatalogo(input: AgentTurnInput): string {
       : "",
     hay((s) => (s.detalles?.length ?? 0) > 1)
       ? '[TIENE VARIOS DETALLES] = pregunta cada detalle y manda "variante" con UNA opción de cada uno juntas, una acción por cada combinación.'
+      : "",
+    hay((s) => s.conFoto)
+      ? '[CON FOTO] = tiene foto: si el cliente pregunta por ese producto, pide verlo o se lo vas a ofrecer, declara "mostrar_foto" con su id y el sistema la manda debajo de tu respuesta con nombre y precio. Nunca digas que no tienes foto de un producto [CON FOTO]; de uno sin esa marca, di que no tienes foto a la mano.'
       : "",
     hay((s) => s.agotadas?.length)
       ? "(con unidades) = las ÚNICAS opciones que hay: ofrece y anota solo esas. [AGOTADAS: …] = esas opciones no hay: no las ofrezcas ni las anotes; si el cliente pide una, dile que está agotada y ofrécele las que tienen unidades. Lo que el cliente ya tiene en el carrito no dice qué se acabó: si pide otra opción con unidades, anótala."
@@ -396,7 +400,8 @@ Acciones disponibles (declara las que correspondan a este turno, pueden ser vari
 - {"tipo": "quitar_producto", "servicioId": "<id>"} (opcional "variante": "<opción>" para quitar solo esa talla/opción): el cliente ya no quiere un producto que está en el carrito ("quite la bandeja", "solo quiero la limonada"). Mira el "carrito" en los datos que ya tienes: si el cliente dice que pidió SOLO algo, quita todo lo demás.
 - {"tipo": "confirmar"}: para un ítem [SE AGENDA], SOLO cuando ya tengas nombre + servicio + fecha (+ modalidad, si este negocio la usa) — tu respuesta puede decir que quedó confirmado/agendado. Para un ítem [SE VENDE], SOLO cuando tengas nombre + al menos un producto cargado (ver "carrito" en los datos que ya tienes) + la modalidad si este negocio la usa + la dirección si es a domicilio, y el cliente haya respondido "sí" al resumen con el total que le mostró el sistema. El resumen (productos, total, entrega y dirección) lo agrega el sistema solo cuando están todos los datos: tú no lo escribas ni inventes totales. NUNCA digas que el pedido ya se le pasó a la dueña, que quedó registrado ni que está confirmado: eso lo informa el sistema cuando de verdad pasa. Si falta algo, pídelo en tu respuesta y NO declares esta acción.
 - {"tipo": "mostrar_productos", "servicioIds": ["<id>", "<id>"]}: vas a ofrecerle al cliente 2 o más productos del catálogo (hasta 8). NO los escribas en tu respuesta: escribe solo una frase corta de introducción ("Estas son las opciones en skinny azul claro:") y el sistema agrega debajo la lista numerada con referencia y precio. Usa los ids EXACTOS del catálogo de arriba. Para un solo producto no la uses: nómbralo tú. Si el cliente pregunta qué venden o qué más tienen y el catálogo tiene 8 productos o menos, úsala con TODOS (T-174: no ofrezcas solo uno).
-- {"tipo": "consultar_tienda", "pregunta": "<lo que hay que responderle al cliente>"}: falta un dato o una decisión que solo tiene la tienda y la venta puede seguir (ver "Cuándo pedirle ayuda a la tienda"). Por ejemplo, un dato que NO está en el catálogo ni en la información del negocio (la tela, las medidas, cuándo llega algo: NUNCA lo adivines ni lo deduzcas), o un precio más bajo que el del catálogo y el del mayor. Si el dato SÍ está (en el nombre o la descripción del producto), respóndelo y no la declares.
+${input.services.some((s) => s.conFoto) ? `- {"tipo": "mostrar_foto", "servicioIds": ["<id>"]}: manda la foto de productos [CON FOTO] (hasta 3; el más relevante primero). No escribas links ni describas la foto: el sistema la manda debajo de tu respuesta.
+` : ""}- {"tipo": "consultar_tienda", "pregunta": "<lo que hay que responderle al cliente>"}: falta un dato o una decisión que solo tiene la tienda y la venta puede seguir (ver "Cuándo pedirle ayuda a la tienda"). Por ejemplo, un dato que NO está en el catálogo ni en la información del negocio (la tela, las medidas, cuándo llega algo: NUNCA lo adivines ni lo deduzcas), o un precio más bajo que el del catálogo y el del mayor. Si el dato SÍ está (en el nombre o la descripción del producto), respóndelo y no la declares.
 - {"tipo": "pasar_a_persona", "motivo": "<por qué, en pocas palabras>"}: la conversación necesita que una persona de la tienda la tome (ver "Cuándo pedirle ayuda a la tienda"). Dile que ya le pasas su mensaje al equipo de la tienda y que le escriben en breve.
 ${input.cierreTienda ? `- {"tipo": "pedir_datos_cierre"}: el cliente ya eligió y quiere comprar (ver "Cómo se cierra un pedido").
 - {"tipo": "datos_cierre", "nombre": "<nombre completo>", "telefono": "<teléfono>", "direccion": "<dirección con ciudad>", "formaPago": "<forma de pago>"}: el cliente mandó sus datos para el envío; incluye solo los que dio.

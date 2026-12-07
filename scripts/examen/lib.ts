@@ -54,7 +54,11 @@ export type Verificacion =
   | (Base & { tipo: "carrito_solo"; permitidas: LineaBuscada[] })
   | (Base & { tipo: "dato_guardado"; campo: "name" | "direccion" | "entrega"; patron: RegExp })
   /** T-216: cómo escaló el asistente en este turno (ver `Escala`). */
-  | (Base & { tipo: "escala"; permitidas: Escala[] });
+  | (Base & { tipo: "escala"; permitidas: Escala[] })
+  /** T-203: mandó la foto de ese producto en este turno. */
+  | (Base & { tipo: "manda_foto"; servicioId: string })
+  /** T-203: no mandó ninguna foto en este turno. */
+  | (Base & { tipo: "sin_foto" });
 
 /**
  * T-216: qué hizo el asistente con la tienda en un turno. "consulta" = le avisó
@@ -92,6 +96,8 @@ export interface ResultadoTurno {
   motivoFallback?: string;
   /** T-216: si en este turno le avisó a la dueña, y si además pausó la conversación. */
   escalo?: Escala;
+  /** T-203: los productos cuya foto salió en este turno. */
+  fotos?: string[];
 }
 
 export interface Falla {
@@ -191,6 +197,12 @@ export function verificarTurno(r: ResultadoTurno, verificaciones: Verificacion[]
         if (!valor || !v.patron.test(valor)) fallo(v, `guardado: ${valor ?? "nada"}`);
         break;
       }
+      case "manda_foto":
+        if (!(r.fotos ?? []).includes(v.servicioId)) fallo(v, `fotos: ${(r.fotos ?? []).join(", ") || "ninguna"}`);
+        break;
+      case "sin_foto":
+        if ((r.fotos ?? []).length > 0) fallo(v, `fotos: ${(r.fotos ?? []).join(", ")}`);
+        break;
       case "escala": {
         const hizo = r.escalo ?? "ninguna";
         if (!v.permitidas.includes(hizo)) fallo(v, `escaló: ${hizo}`);

@@ -707,6 +707,11 @@ export interface OutgoingMessage {
    */
   imagenUrl?: string;
   /**
+   * T-203: el producto de esta foto (id del catálogo). Sirve para saber de
+   * qué producto habla el cliente si responde citando la foto (parte 4).
+   */
+  servicioFoto?: string;
+  /**
    * T-121: archivo a mandar como documento (el catálogo en PDF), con URL
    * pública y el nombre que ve el cliente. `text` va como pie. Un canal sin
    * documentos manda solo `text`.

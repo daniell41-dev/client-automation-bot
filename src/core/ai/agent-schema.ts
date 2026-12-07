@@ -67,6 +67,8 @@ const agentActionSchema = z.discriminatedUnion("tipo", [
    * existen.
    */
   z.object({ tipo: z.literal("mostrar_productos"), servicioIds: z.array(z.string().min(1)).min(1) }),
+  // T-203: mandar la foto de productos que tienen [CON FOTO] (máximo 3 por turno, lo recorta el código).
+  z.object({ tipo: z.literal("mostrar_foto"), servicioIds: z.array(z.string().min(1)).min(1) }),
   /** Ya hay nombre + servicio + fecha (+ modalidad si aplica), o nombre + carrito con algo: confirmar la cita/pedido. */
   z.object({ tipo: z.literal("confirmar") }),
   /**
