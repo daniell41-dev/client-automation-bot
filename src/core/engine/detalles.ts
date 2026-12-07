@@ -9,7 +9,8 @@
  * resto del motor (líneas separadas, resumen, aviso, panel) no cambia.
  */
 
-import type { Service, VariantesItem } from "@/core/types";
+import { segunTrato } from "@/core/ai/trato";
+import type { Service, Trato, VariantesItem } from "@/core/types";
 
 const doblar = (t: string) =>
   t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -92,13 +93,21 @@ function nombresDetalles(detalles: VariantesItem[]): string {
  * La pregunta cuando a una línea del carrito le faltan los detalles. Con un
  * solo detalle se conserva el texto de T-104 tal cual.
  */
-export function preguntaDetalles(service: Service, nombreProducto: string): string {
+export function preguntaDetalles(service: Service, nombreProducto: string, trato: Trato = "usted"): string {
   const detalles = detallesDe(service);
   if (detalles.length === 1) {
     const d = detalles[0];
-    return `¿En qué ${d.nombre.toLowerCase()} quiere el ${nombreProducto}? Tenemos: ${d.opciones.join(", ")}. Si quiere varias, dígame cuántas de cada una 🙌`;
+    return segunTrato(
+      trato,
+      `¿En qué ${d.nombre.toLowerCase()} quiere el ${nombreProducto}? Tenemos: ${d.opciones.join(", ")}. Si quiere varias, dígame cuántas de cada una 🙌`,
+      `¿En qué ${d.nombre.toLowerCase()} quieres el ${nombreProducto}? Tenemos: ${d.opciones.join(", ")}. Si quieres varias, dime cuántas de cada una 🙌`,
+    );
   }
-  return `¿Qué ${nombresDetalles(detalles)} quiere el ${nombreProducto}? Tenemos ${listaOpciones(detalles)}. Si quiere varias combinaciones, dígame cuántas de cada una 🙌`;
+  return segunTrato(
+    trato,
+    `¿Qué ${nombresDetalles(detalles)} quiere el ${nombreProducto}? Tenemos ${listaOpciones(detalles)}. Si quiere varias combinaciones, dígame cuántas de cada una 🙌`,
+    `¿Qué ${nombresDetalles(detalles)} quieres el ${nombreProducto}? Tenemos ${listaOpciones(detalles)}. Si quieres varias combinaciones, dime cuántas de cada una 🙌`,
+  );
 }
 
 /**
@@ -106,17 +115,17 @@ export function preguntaDetalles(service: Service, nombreProducto: string): stri
  * parte (la talla pero no el color), se le pide SOLO lo que falta: volver a
  * preguntar todo haría parecer que el bot no lo escuchó.
  */
-export function respuestaDetalleInvalido(service: Service, texto: string, nombreProducto: string): string {
+export function respuestaDetalleInvalido(service: Service, texto: string, nombreProducto: string, trato: Trato = "usted"): string {
   const detalles = detallesDe(service);
   if (detalles.length === 1) {
-    return `No tenemos esa ${detalles[0].nombre.toLowerCase()} en el ${nombreProducto}. ${preguntaDetalles(service, nombreProducto)}`;
+    return `No tenemos esa ${detalles[0].nombre.toLowerCase()} en el ${nombreProducto}. ${preguntaDetalles(service, nombreProducto, trato)}`;
   }
   const { encontrados, faltan } = leerDetalles(service, texto);
   if (encontrados.length > 0) {
     const elegido = encontrados.map((e) => `${e.nombre} ${e.opcion}`).join(", ");
-    return `Para el ${nombreProducto} (${elegido}), ¿qué ${nombresDetalles(faltan)} quiere? Tenemos ${listaOpciones(faltan)}.`;
+    return `Para el ${nombreProducto} (${elegido}), ¿qué ${nombresDetalles(faltan)} ${segunTrato(trato, "quiere", "quieres")}? Tenemos ${listaOpciones(faltan)}.`;
   }
-  return `No tenemos esa opción en el ${nombreProducto}. ${preguntaDetalles(service, nombreProducto)}`;
+  return `No tenemos esa opción en el ${nombreProducto}. ${preguntaDetalles(service, nombreProducto, trato)}`;
 }
 
 /** Cómo se lee la combinación en el resumen: con un detalle "Talla 30"; con varios, ya viene armada. */

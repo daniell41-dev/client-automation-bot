@@ -253,6 +253,7 @@ export const personaSchema = z.object({
   name: z.string().min(1, "El nombre del asistente es obligatorio."),
   tone: z.string(),
   language: z.string(),
+  trato: z.enum(["usted", "tu"]).optional(),
 });
 
 /**

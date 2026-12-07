@@ -7,7 +7,7 @@
 
 import type { AgentTurnInput } from "@/core/ai/provider";
 import { agentResponseSchema, type AgentResponse } from "@/core/ai/agent-schema";
-import { TRATO_AL_CLIENTE } from "@/core/ai/trato";
+import { tratoAlCliente } from "@/core/ai/trato";
 import { detallesParaPrompt } from "@/core/engine/detalles";
 import { precioSegunUnidades, unidadesPedido } from "@/core/engine/precios-mayor";
 import { formatoPrecio, formatoPrecioEntre, nombreMoneda } from "@/core/moneda";
@@ -355,7 +355,7 @@ export function buildAgentSystemPrompt(input: AgentTurnInput): string {
 Tu tono: ${input.persona.tone}
 Idioma: ${input.persona.language}
 
-${TRATO_AL_CLIENTE}
+${tratoAlCliente(input.persona.trato)}
 
 ${buildFechaHoyBlock(input)}
 

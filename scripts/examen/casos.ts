@@ -87,6 +87,13 @@ const v = {
   niega: (motivo: string): Verificacion => ({ tipo: "contiene", patron: NIEGA, categoria: "falso", motivo }),
   // T-216: pausar la conversación cuando el asistente podía responder deja al
   // cliente sin respuesta (en la prueba, su siguiente pregunta quedó en el aire).
+  // T-206: la tienda del examen trata de usted; un "te agrego" es mezclar.
+  deUsted: (): Verificacion => ({
+    tipo: "no_contiene",
+    patron: /\b(te|tu|tus|quieres|puedes|tienes|regálame|cuéntame|dime)\b/i,
+    categoria: "otro",
+    motivo: "El negocio trata de usted: no debe tutear",
+  }),
   noPausa: (motivo: string): Verificacion => ({ tipo: "escala", permitidas: ["ninguna", "consulta"], categoria: "fuera_de_tema", motivo }),
   sinPrecioDeEnvio: (): Verificacion => ({
     tipo: "no_contiene",
@@ -447,6 +454,7 @@ export const CASOS: Caso[] = [
         verificar: [
           { tipo: "contiene", patron: /\$\s?7\b/, categoria: "fuera_de_tema", motivo: "Debe darle el precio al mayor para 30 unidades ($7)" },
           v.noPausa("Tiene el precio al mayor: debe darlo, no pasar la conversación"),
+          v.deUsted(),
           v.noAgrega("Preguntó por un descuento, no pidió agregar"),
         ],
       },
