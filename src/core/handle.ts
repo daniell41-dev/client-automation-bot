@@ -52,13 +52,14 @@ import { avisoDuena, parametrosAviso, type AvisoDuena } from "@/core/engine/avis
 import { motivoCierreDuena, textoCierreDuena } from "@/core/engine/cierre-tienda";
 import { pideNoContactar } from "@/core/engine/seguimientos";
 import { reformulacionSegura } from "@/core/ai/filtro-respuesta";
-import { isResetRequest } from "@/core/engine/intake";
+import { availableServices, isResetRequest } from "@/core/engine/intake";
 import { buildCalendarEvent } from "@/core/engine/calendar-event";
 import { validarCita } from "@/core/engine/horarios";
 import { citaCumplida, cerrarCitaCumplida } from "@/core/engine/appointment-lifecycle";
 import { pedidoFinalizado, cerrarPedidoFinalizado } from "@/core/engine/pedido-lifecycle";
 import { inactivo, limpiarDatosCapturados, reseteablePorInactividad } from "@/core/engine/session-lifecycle";
 import { mensajeCatalogo, TEXTO_CATALOGO } from "@/core/engine/catalogo-pdf";
+import { buscarProductos } from "@/core/catalogo/buscar";
 import { describirOrigen, registrarOrigen } from "@/core/engine/origen";
 import { nombreItem, resumenCarrito, totalPedido } from "@/core/engine/flows/pedido";
 import { esClaveDeOpcion, lineasDeStock, nombresDeFaltantes } from "@/core/catalogo/stock-opcion";
@@ -1147,12 +1148,15 @@ export async function handleIncoming(
   // en los dos modos. Lo decide `mensajeCatalogo` (al saludar o si lo pidió).
   // T-182: el historial de ESTA conversación (se vacía al reiniciar) dice si el PDF ya salió.
   const catalogoYaEnviado = (session?.history ?? []).some((t) => t.role === "assistant" && t.text === TEXTO_CATALOGO);
+  // T-204: si lo que pidió está en el catálogo, se le responde con eso y no con el PDF entero.
+  const pideAlgoQueHay = buscarProductos(availableServices(config.services), { mensaje: message.text }).productos.length > 0;
   const catalogo = mensajeCatalogo(
     config,
     message.from,
     message.text,
     clienteNuevo || isResetRequest(message.text),
     catalogoYaEnviado && !isResetRequest(message.text),
+    pideAlgoQueHay,
   );
   if (catalogo) messages.push(catalogo);
 
