@@ -170,7 +170,8 @@ describe("precios por cantidad (T-142)", () => {
     } as unknown as AgentTurnInput;
     const prompt = `${buildAgentSystemPrompt(input)}\n${buildAgentUserMessage(input)}`;
     // T-200: el precio va en la línea; "solo si lo pregunta" va una vez en la leyenda.
-    expect(prompt).toMatch(/Al mayor: desde 6 und\. .*30\.000, desde 12 und\. .*27\.000\./);
+    // T-217: como rangos cerrados, para que la IA no mezcle escalones.
+    expect(prompt).toMatch(/Al mayor: de 6 a 11 und\. .*30\.000 c\/u; 12 und\. o más .*27\.000 c\/u\./);
     expect(prompt).toContain("Al mayor = precio solo si el cliente pregunta por precio al mayor o por cantidad");
     expect(prompt).toMatch(/Total: .*180\.000/);
   });

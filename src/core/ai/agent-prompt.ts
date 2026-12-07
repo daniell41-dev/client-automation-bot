@@ -29,6 +29,23 @@ export function opcionesConUnidades(detalle: VariantesItem, agotadas: string[] =
     : `${detalle.nombre} (con unidades): ${hay.join(", ")}.`;
 }
 
+/**
+ * T-217: los escalones del mayor como rangos cerrados ("de 6 a 11 und. $ 8;
+ * 12 und. o más $ 7"). Con "desde 6 und. $ 8, desde 12 und. $ 7" la IA tenía
+ * que deducir qué escalón aplica, y en el examen respondió "desde 12 unidades
+ * a $ 8" (mezcló el número de un escalón con el precio del otro).
+ */
+export function escalonesMayor(input: AgentTurnInput, escalones: { desde: number; precio: number }[]): string {
+  const orden = [...escalones].sort((a, b) => a.desde - b.desde);
+  return orden
+    .map((e, i) => {
+      const siguiente = orden[i + 1];
+      const rango = siguiente ? `de ${e.desde} a ${siguiente.desde - 1} und.` : `${e.desde} und. o más`;
+      return `${rango} ${formatPrice(input, e.precio)} c/u`;
+    })
+    .join("; ");
+}
+
 /** Formatea un precio según la moneda/locale del negocio (igual criterio que el motor). */
 function formatPrice(input: AgentTurnInput, price: number): string {
   return formatoPrecio(price, input.currency, input.locale);
@@ -66,8 +83,7 @@ function buildCatalogBlock(input: AgentTurnInput): string {
       // unidades reales y frena el pedido si una talla ya no alcanza.
       const agotadas = s.agotadas?.length ? ` [AGOTADAS: ${s.agotadas.join(", ")}]` : "";
       // T-142: el mayor va marcado como reservado: el negocio solo lo da a quien lo pregunta.
-      const mayor = s.preciosMayor?.length
-        ? ` Al mayor: ${s.preciosMayor.map((e) => `desde ${e.desde} und. ${formatPrice(input, e.precio)}`).join(", ")}.`
+      const mayor = s.preciosMayor?.length ? ` Al mayor: ${escalonesMayor(input, s.preciosMayor)}.`
         : "";
       // T-163: los precios en otras monedas los puso la dueña; la IA los dice
       // tal cual y NUNCA calcula una conversión.
