@@ -92,7 +92,7 @@ muestra el asistente a ningún cliente nuevo.
 | **T-203** | Foto y color por producto; el asistente manda la foto de lo que ofrece | 2 | medio | T-198 |
 | **T-204** | Responder con la categoría pedida ("las bermudas") en vez del PDF entero | 2 | medio | T-198 |
 | **T-205** | Cierre con el mensaje de la tienda y paso a la dueña (sección 5) | 2 | medio | T-202 |
-| **T-206** | Trato configurable (tú o usted) con el estilo de la tienda | 2 | medio | T-200 |
+| **T-206** | Trato configurable (tú o usted): selector "Trato al cliente" en Configuración (`personas.whatsapp.trato`, Zod). La regla de la IA ya no depende del texto del tono ("salvo que el tono indique otra cosa" hacía que mezclara) y da ejemplos de cada forma. Los mensajes fijos del flujo de tienda (talla agotada, opción que no existe, "¿algo más?", "lo consulto", cierre, pasar a una persona) tienen versión tú; resúmenes y pagos siguen en usted (decisión del socio). IA real: usted 0/48 respuestas con tú; tú 0/45 con usted | 2 | medio | T-200 |
 | **T-207** | Con el costo medido, ajustar el tope de mensajes y el precio de cada plan | 3 | medio | T-194 |
 | **T-208** | Bajar el costo por respuesta: parte fija primero, menos razonamiento donde alcance, comparar modelos con el examen | 3 | medio | T-193, T-194 |
 | **T-209** | Respaldo sin datos inventados: la IA a veces tarda más de 8 s (límite actual de `runAgent`) y responde el motor de respaldo, cuya reformulación con IA inventó "tela stretch" en el examen. Subir el límite para modelos que razonan y que la reformulación no agregue datos | 1 | medio | — |

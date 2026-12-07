@@ -11,7 +11,7 @@
 import { useActionState, useState, useTransition } from "react";
 import type { FormEvent } from "react";
 import { Sparkles } from "lucide-react";
-import type { BotAIConfig, BusinessConfig, CuentaPago, PersonaConfig, TipoCuentaPago } from "@/core/types";
+import type { BotAIConfig, BusinessConfig, CuentaPago, PersonaConfig, TipoCuentaPago, Trato } from "@/core/types";
 import { cuentasDeConfig } from "@/core/engine/datos-pago";
 import { personaSchema } from "@/core/config-schema";
 import {
@@ -61,12 +61,13 @@ const inputCls =
 type Tono = "cercano" | "neutral" | "formal";
 
 const TONOS: Record<Tono, string> = {
+  // T-206: el tono ya no dice tú o usted: eso va en "Trato al cliente".
   cercano:
-    "Cálido y cercano. Usa emojis con moderación, trata al cliente de usted con calidez y responde con energía positiva.",
+    "Cálido y cercano. Usa emojis con moderación y responde con calidez y energía positiva.",
   neutral:
     "Claro y profesional. Directo al punto, sin emojis, amable pero conciso.",
   formal:
-    "Formal y respetuoso. Trata al cliente de usted, lenguaje cuidado y sin emojis.",
+    "Formal y respetuoso. Lenguaje cuidado y sin emojis.",
 };
 
 /** T-45: sugerencias para el campo "Banco o billetera"; igual se puede escribir cualquier otro. */
@@ -102,7 +103,7 @@ function tonoActual(tone: string): Tono {
   // reconoce antes que "formal". El viejo ("tutea al cliente") cae en el
   // `return "cercano"` del final: al guardar se reemplaza por el nuevo.
   if (/cálido y cercano/i.test(tone)) return "cercano";
-  if (/formal|usted/i.test(tone)) return "formal";
+  if (/formal/i.test(tone)) return "formal";
   if (/claro y profesional|neutral|conciso/i.test(tone)) return "neutral";
   return "cercano";
 }
@@ -359,6 +360,7 @@ export function ConfiguracionEditor({
   );
   const [botName, setBotName] = useState(persona.name);
   const [tono, setTono] = useState<Tono>(tonoActual(persona.tone));
+  const [trato, setTrato] = useState<Trato>(persona.trato ?? "usted");
   const [botNameError, setBotNameError] = useState<string>();
   // Copia completa de `initialAi` (T-17): reglas/botonesMenu/derivarHumano/
   // modo no se muestran acá, pero hay que preservarlos al guardar — este
@@ -370,7 +372,7 @@ export function ConfiguracionEditor({
     {},
   );
 
-  const nuevaPersona = { ...persona, name: botName, tone: TONOS[tono] };
+  const nuevaPersona = { ...persona, name: botName, tone: TONOS[tono], trato };
   const patch = {
     direccion: direccion || undefined,
     currency: moneda,
@@ -1203,6 +1205,19 @@ export function ConfiguracionEditor({
               className="max-w-sm"
             />
             <p className="mt-2 text-xs text-ink-soft">{TONOS[tono]}</p>
+          </div>
+          <div>
+            <label className={labelCls}>{tc.asistente.trato}</label>
+            <Segmented<Trato>
+              options={[
+                { value: "usted", label: tc.asistente.tratos.usted },
+                { value: "tu", label: tc.asistente.tratos.tu },
+              ]}
+              value={trato}
+              onChange={setTrato}
+              className="max-w-sm"
+            />
+            <p className="mt-2 text-xs text-ink-soft">{trato === "tu" ? tc.asistente.ayudaTratoTu : tc.asistente.ayudaTratoUsted}</p>
           </div>
 
           {/* Cerebro con IA + conocimiento del negocio (T-17) */}

@@ -1,3 +1,5 @@
+import type { BusinessConfig, Trato } from "@/core/types";
+
 /**
  * T-78: cómo se le habla al cliente final. Vive aparte porque la usan los
  * dos prompts que escriben mensajes para el cliente (`agent-prompt.ts` y
@@ -15,8 +17,28 @@
  * piden, ver T-79). El voseo no lo pide ningún negocio de Colombia, así que
  * ese queda prohibido siempre.
  */
-export const TRATO_AL_CLIENTE =
-  "Escríbele al cliente en español de Colombia y trátalo de usted, salvo que el tono del negocio indique otra cosa. Nunca uses voseo (vos, tenés, querés, confirmás). No adivines si es hombre o mujer: llámalo solo por su nombre, sin «don», «doña», «señor» ni «señora».";
+export function tratoAlCliente(trato: Trato = "usted"): string {
+  // T-206: el trato ya no sale del texto del tono ("salvo que el tono indique
+  // otra cosa"): con esa ambigüedad la IA mezclaba ("le agrego… ¿te sirve?").
+  // Lo elige la dueña en el portal y se dice con ejemplos de cada forma.
+  const forma =
+    trato === "tu"
+      ? "tutéalo (tú) en TODOS los mensajes: «te», «tu», «¿quieres…?», «regálame»; nunca «usted», «le», «su», «¿desea…?»"
+      : "trátalo de usted en TODOS los mensajes: «le», «su», «¿desea…?», «regáleme»; nunca «te», «tu», «¿quieres…?»";
+  return `Escríbele al cliente en español de Colombia y ${forma}. Nunca uses voseo (vos, tenés, querés, confirmás). No adivines si es hombre o mujer: llámalo solo por su nombre, sin «don», «doña», «señor» ni «señora».`;
+}
+
+export const TRATO_AL_CLIENTE = tratoAlCliente("usted");
+
+/** T-206: el trato del negocio (el de su asistente de WhatsApp). */
+export function tratoDe(config: Pick<BusinessConfig, "personas">): Trato {
+  return config.personas?.whatsapp?.trato ?? "usted";
+}
+
+/** T-206: el mismo mensaje fijo en usted o en tú. */
+export function segunTrato(trato: Trato, usted: string, tu: string): string {
+  return trato === "tu" ? tu : usted;
+}
 
 /**
  * T-115b: en una prueba real la IA escribió "¡Muchas gracias, don/doña

@@ -44,7 +44,12 @@ export interface PersonaConfig {
   tone: string;
   /** Idioma / variedad (p. ej. "español colombiano informal"). */
   language: string;
+  /** T-206: cómo se le habla al cliente. Sin valor, "usted" (lo de siempre). */
+  trato?: Trato;
 }
+
+/** T-206: tú o usted, a elección de cada negocio (la tienda de jeans tutea: "Bella, regálame tus datos"). */
+export type Trato = "usted" | "tu";
 
 /** Umbrales de seguimiento soportados en el MVP. */
 export type FollowUpThreshold = "2h" | "20h" | "1d" | "3d";

@@ -261,6 +261,13 @@
           "neutral": "Neutral",
           "formal": "Formal"
         },
+        "trato": "Trato al cliente",
+        "tratos": {
+          "usted": "De usted",
+          "tu": "De tú"
+        },
+        "ayudaTratoUsted": "El asistente le habla al cliente de usted: «¿Le gustaría…?», «regáleme sus datos».",
+        "ayudaTratoTu": "El asistente tutea al cliente: «¿Te gustaría…?», «regálame tus datos». Úselo si así le escribe su tienda.",
         "cerebroIa": "Cerebro con IA",
         "iaInterruptor": "IA activada",
         "informacion": "Información del negocio",
