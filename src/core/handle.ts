@@ -94,7 +94,8 @@ export interface OwnerNotifier {
    * siempre trae los datos de la plantilla de Meta. Así ningún aviso nuevo se
    * pierde cuando la dueña no escribió en las últimas 24 horas.
    */
-  send(message: AvisoDuena): Promise<void>;
+  // T-203: el canal devuelve el id del mensaje; al aviso no le importa.
+  send(message: AvisoDuena): Promise<unknown>;
 }
 
 /**

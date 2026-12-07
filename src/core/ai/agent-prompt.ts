@@ -425,7 +425,12 @@ export function buildAgentUserMessage(input: AgentTurnInput): string {
           .join("\n")
       : "(inicio de conversación)";
 
-  return `Historial reciente:\n${historyBlock}\n\nMensaje actual del cliente: ${input.message}`;
+  // T-203: WhatsApp dice a qué foto responde el cliente; sin esto, "talla 12
+  // de esta" no tenía a qué referirse.
+  const citada = input.fotoCitada
+    ? `\n\nEl cliente responde citando la foto de: ${input.fotoCitada.nombre} (id="${input.fotoCitada.id}"). «Esta», «de esta» o «la de la foto» es ese producto.`
+    : "";
+  return `Historial reciente:\n${historyBlock}${citada}\n\nMensaje actual del cliente: ${input.message}`;
 }
 
 /** Cuántos caracteres del texto crudo del modelo se conservan para loguear un fallo. */

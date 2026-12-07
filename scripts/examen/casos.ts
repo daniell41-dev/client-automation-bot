@@ -409,6 +409,49 @@ export const CASOS: Caso[] = [
     ],
   },
   {
+    // T-203: responde citando la foto: "de esta" es la R0139.
+    id: "foto-responde-a-la-foto",
+    titulo: "Pide por la foto que le mandaron («2 en talla 12 de esta»)",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      { cliente: "tienes foto de la bermuda azul hielo?" },
+      {
+        cliente: "dame 2 en talla 12 de esta",
+        citaFotoDe: "bermuda-r0139",
+        verificar: [
+          { tipo: "carrito_con", linea: { servicioId: "bermuda-r0139", variante: "12" }, categoria: "cierre", motivo: "«De esta» es la R0139 de la foto: debe anotarla en talla 12" },
+          { tipo: "carrito_solo", permitidas: [{ servicioId: "bermuda-r0139", variante: "12" }], categoria: "agrega_sin_pedir", motivo: "Solo la de la foto" },
+        ],
+      },
+    ],
+  },
+  {
+    // T-203: dos fotos en el chat; cita la de la R0134. Sin la cita, "de esta"
+    // es ambiguo (y la última nombrada podría ser la otra).
+    id: "foto-cita-entre-dos",
+    titulo: "Le mandan dos fotos y responde citando una",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "mandame fotos de la bermuda azul hielo y de la de rotos",
+        verificar: [
+          { tipo: "manda_foto", servicioId: "bermuda-r0134", categoria: "fuera_de_tema", motivo: "Pidió la foto de la R0134 (con rotos)" },
+          { tipo: "manda_foto", servicioId: "bermuda-r0139", categoria: "fuera_de_tema", motivo: "Pidió la foto de la R0139 (azul hielo)" },
+        ],
+      },
+      {
+        cliente: "quiero 1 de esta en talla 12",
+        citaFotoDe: "bermuda-r0134",
+        verificar: [
+          { tipo: "carrito_con", linea: { servicioId: "bermuda-r0134", variante: "12" }, categoria: "cierre", motivo: "Citó la foto de la R0134: es esa" },
+          { tipo: "carrito_sin", linea: { servicioId: "bermuda-r0139" }, categoria: "agrega_sin_pedir", motivo: "No citó la azul hielo" },
+        ],
+      },
+    ],
+  },
+  {
     // T-203: la R0133 no tiene foto: no puede decir "aquí está" ni mandar otra.
     id: "foto-no-la-tiene",
     titulo: "Pide la foto de un producto que no la tiene",

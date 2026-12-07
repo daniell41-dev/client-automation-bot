@@ -58,7 +58,9 @@ export type Verificacion =
   /** T-203: mandó la foto de ese producto en este turno. */
   | (Base & { tipo: "manda_foto"; servicioId: string })
   /** T-203: no mandó ninguna foto en este turno. */
-  | (Base & { tipo: "sin_foto" });
+  | (Base & { tipo: "sin_foto" })
+  /** T-203: esta línea quedó en el carrito en este turno (entró o subió de cantidad). */
+  | (Base & { tipo: "carrito_con"; linea: LineaBuscada });
 
 /**
  * T-216: qué hizo el asistente con la tienda en un turno. "consulta" = le avisó
@@ -70,6 +72,8 @@ export type Escala = "ninguna" | "consulta" | "pausa";
 
 export interface Turno {
   cliente: string;
+  /** T-203: el cliente responde citando la foto de este producto (si el asistente la mandó). */
+  citaFotoDe?: string;
   verificar?: Verificacion[];
 }
 
@@ -199,6 +203,11 @@ export function verificarTurno(r: ResultadoTurno, verificaciones: Verificacion[]
       }
       case "manda_foto":
         if (!(r.fotos ?? []).includes(v.servicioId)) fallo(v, `fotos: ${(r.fotos ?? []).join(", ") || "ninguna"}`);
+        break;
+      case "carrito_con":
+        if (!lineasNuevas(r.carritoAntes, r.carritoDespues).some((i) => coincide(i, v.linea))) {
+          fallo(v, `entró: ${describirCarrito(lineasNuevas(r.carritoAntes, r.carritoDespues))}`);
+        }
         break;
       case "sin_foto":
         if ((r.fotos ?? []).length > 0) fallo(v, `fotos: ${(r.fotos ?? []).join(", ")}`);
