@@ -85,7 +85,8 @@ export interface ResultadoBusqueda {
 function camposDe(s: Service) {
   const opciones = (s.detalles ?? (s.variantes ? [s.variantes] : [])).flatMap((d) => d.opciones);
   return {
-    fuerte: new Set(terminos(`${s.name} ${s.categoria ?? ""}`)),
+    // T-203: el color pesa como el nombre ("azul clarita" encuentra "Azul hielo (azul claro)").
+    fuerte: new Set(terminos(`${s.name} ${s.categoria ?? ""} ${s.color ?? ""}`)),
     debil: new Set(terminos(s.description)),
     opciones: new Set(opciones.map((o) => singular(normalizar(o)))),
     ref: s.referencia ? refNormal(s.referencia) : "",

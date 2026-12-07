@@ -172,3 +172,14 @@ describe("T-118 en el agente", () => {
     expect(r!.lead.items).toEqual([{ serviceId: "ref-b249", cantidad: 2, variante: "8" }]);
   });
 });
+
+describe("T-203: el color del producto", () => {
+  it("encuentra por un nombre del color que solo está en el campo color", () => {
+    const conColor = [
+      ...catalogo,
+      { id: "b-hielo", name: "Bermuda Baggy Ref R0139", description: "", price: 75000, categoria: "Bermuda", color: "Azul hielo (azul claro, celeste)" },
+    ] as Service[];
+    const r = buscarProductos(conColor, { mensaje: "tienen la bermuda celeste?" });
+    expect(r.productos[0].id).toBe("b-hielo");
+  });
+});

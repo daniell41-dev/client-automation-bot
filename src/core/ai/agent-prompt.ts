@@ -69,6 +69,8 @@ function buildCatalogBlock(input: AgentTurnInput): string {
       // T-104: la referencia permite reconocer "mándeme la 102"; las opciones
       // son las ÚNICAS que la IA puede anotar (el motor descarta otras).
       const ref = s.referencia ? ` Referencia: ${s.referencia}.` : "";
+      // T-203: el color es parte de la ficha (T-218: lo que no dice, no lo sabe).
+      const color = s.color ? ` Color: ${s.color}.` : "";
       // T-123: con varios detalles (talla Y color), "variante" lleva una
       // opción de cada uno; el motor arma la combinación y rechaza las que no existen.
       const detalles = s.detalles?.length ? s.detalles : s.variantes ? [s.variantes] : [];
@@ -96,7 +98,7 @@ function buildCatalogBlock(input: AgentTurnInput): string {
         : "";
       // T-200: sin descripción no se escribe ": ." (la IA lo leía como un dato vacío).
       const descripcion = s.description.trim() ? `: ${s.description.trim().replace(/\.+$/, "")}.` : ".";
-      return `- id="${s.id}" | ${s.name}${categoria}${descripcion} Precio: ${formatPrice(input, s.price)}.${otros}${mayor}${duracion}${ref}${opciones}${agotadas}${camino}`;
+      return `- id="${s.id}" | ${s.name}${categoria}${descripcion} Precio: ${formatPrice(input, s.price)}.${otros}${mayor}${duracion}${ref}${color}${opciones}${agotadas}${camino}`;
     })
     .join("\n");
 }

@@ -161,6 +161,12 @@ export interface Service {
    * nombre: "mándeme la 102". El bot la reconoce y la muestra en el pedido.
    */
   referencia?: string;
+  /**
+   * T-203: el color como lo dicen las clientas ("Azul hielo (azul claro,
+   * celeste)"). El buscador y la IA lo leen: antes un color que no estaba
+   * escrito en el nombre o la descripción no se encontraba.
+   */
+  color?: string;
   /** T-104: si el producto viene en opciones (tallas, colores…), cuáles hay. */
   variantes?: VariantesItem;
   /**

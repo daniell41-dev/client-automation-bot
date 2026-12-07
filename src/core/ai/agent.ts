@@ -160,6 +160,7 @@ function buildAgentInput(
       categoria: s.categoria,
       modo: modoDelItem(s, config.catalogo),
       referencia: s.referencia,
+      color: s.color,
       variantes: s.variantes,
       // T-123: ya resueltos (incluye `variantes` viejas como un solo detalle).
       ...(detallesDe(s).length > 0 && { detalles: detallesDe(s) }),
