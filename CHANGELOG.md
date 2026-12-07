@@ -6,6 +6,8 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.26.4] — 2026-12-07
+
 ### Asistente
 - **El precio al mayor sale bien y ya no se descarta (T-217).** El filtro de seguridad descartaba respuestas correctas como "por ser al mayor le hacemos un descuento: $46.000 c/u" o un total de más de 20 unidades, y el cliente recibía "¿Qué le gustaría pedir?". Además, la IA a veces mezclaba los escalones ("desde 12 unidades a $8"). Ahora ve los escalones como rangos ("de 6 a 11 und.", "12 und. o más"), y el filtro acepta el precio al mayor y los totales por la cantidad que dijo el cliente. Sigue bloqueando precios que no están en el catálogo y porcentajes que el negocio no cargó.
 - **El asistente pide ayuda a la tienda según lo que necesita la conversación, no según el tema (T-216).** Antes, cualquier pedido de descuento pausaba la conversación y pasaba a la dueña, sin dar el precio al mayor que estaba en el catálogo; el cliente quedaba sin respuesta. Ahora el asistente responde primero con los datos que tiene (el precio al mayor), consulta a la tienda lo que solo ella decide (una rebaja mayor) sin dejar de atender, y pausa la conversación solo cuando hace falta una persona (un reclamo, el cliente pide hablar con alguien). Lo que le dice al cliente coincide con lo que hizo. El aviso de consulta a la dueña ahora dice "necesita una respuesta de la tienda". El examen mide si escaló y cómo.
