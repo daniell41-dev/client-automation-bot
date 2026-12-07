@@ -18,7 +18,7 @@ import type { ILLMProvider } from "@/core/ai/provider";
 import type { BusinessConfig, Lead } from "@/core/types";
 
 import { verificarTurno } from "./lib";
-import type { Caso, ResultadoCaso } from "./lib";
+import type { Caso, Escala, ResultadoCaso } from "./lib";
 
 /** Leads en memoria: cada caso arranca con una conversación limpia. */
 class LeadsEnMemoria implements LeadRepository {
@@ -59,24 +59,42 @@ export async function correrCaso(caso: Caso, repeticion: number, config: Busines
   }
   const contacto = "573000000001";
   const resultado: ResultadoCaso = { caso, repeticion, turnos: [] };
+  // T-216: con número de Notificaciones y un notificador, como en producción:
+  // sin ellos el asistente nunca consulta ni pausa, y el examen no vería
+  // cuándo escala. Los avisos no salen a ningún lado: solo se cuentan.
+  const negocio: BusinessConfig = { ...config, notifyPhoneNumber: config.notifyPhoneNumber ?? "573009990000" };
+  let avisos = 0;
+  const notificador = {
+    async send() {
+      avisos++;
+    },
+  };
 
   try {
     for (const [i, turno] of caso.turnos.entries()) {
       const ahora = new Date(INICIO + i * 60_000);
       const antes = await repo.findByContact(config.slug, contacto);
+      const pausadoAntes = antes?.atencionHumanaDesde;
+      const avisosAntes = avisos;
       const { messages, modo, motivoFallback } = await handleIncoming(
         { channel: "mock", businessSlug: config.slug, from: contacto, text: turno.cliente, timestamp: ahora.toISOString() },
-        config,
+        negocio,
         repo,
         ahora,
         llm,
         sesiones,
         undefined,
-        undefined,
+        notificador,
         inventario,
         config.slug,
       );
       const despues = await repo.findByContact(config.slug, contacto);
+      const escalo: Escala =
+        despues?.atencionHumanaDesde && despues.atencionHumanaDesde !== pausadoAntes
+          ? "pausa"
+          : avisos > avisosAntes
+            ? "consulta"
+            : "ninguna";
       const r = {
         cliente: turno.cliente,
         respuesta: messages.map((m) => m.text).filter(Boolean).join("\n"),
@@ -88,6 +106,7 @@ export async function correrCaso(caso: Caso, repeticion: number, config: Busines
           : null,
         modo,
         motivoFallback,
+        escalo,
       };
       resultado.turnos.push({ ...r, fallas: verificarTurno(r, turno.verificar) });
     }

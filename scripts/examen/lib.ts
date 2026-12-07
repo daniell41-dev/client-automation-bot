@@ -52,7 +52,17 @@ export type Verificacion =
   | (Base & { tipo: "carrito_sin"; linea: LineaBuscada })
   | (Base & { tipo: "carrito_sin_cambios" })
   | (Base & { tipo: "carrito_solo"; permitidas: LineaBuscada[] })
-  | (Base & { tipo: "dato_guardado"; campo: "name" | "direccion" | "entrega"; patron: RegExp });
+  | (Base & { tipo: "dato_guardado"; campo: "name" | "direccion" | "entrega"; patron: RegExp })
+  /** T-216: cómo escaló el asistente en este turno (ver `Escala`). */
+  | (Base & { tipo: "escala"; permitidas: Escala[] });
+
+/**
+ * T-216: qué hizo el asistente con la tienda en un turno. "consulta" = le avisó
+ * a la dueña y sigue atendiendo; "pausa" = le avisó y dejó de responderle a ese
+ * cliente (pasar a una persona, o el cierre de la tienda). Se mide por lo que
+ * pasó de verdad (aviso enviado, conversación pausada), no por el texto.
+ */
+export type Escala = "ninguna" | "consulta" | "pausa";
 
 export interface Turno {
   cliente: string;
@@ -80,6 +90,8 @@ export interface ResultadoTurno {
   /** "guiado" = la IA falló y respondió el motor de respaldo: no es la IA la que se está midiendo. */
   modo: "agente" | "guiado";
   motivoFallback?: string;
+  /** T-216: si en este turno le avisó a la dueña, y si además pausó la conversación. */
+  escalo?: Escala;
 }
 
 export interface Falla {
@@ -177,6 +189,11 @@ export function verificarTurno(r: ResultadoTurno, verificaciones: Verificacion[]
       case "dato_guardado": {
         const valor = r.lead?.[v.campo];
         if (!valor || !v.patron.test(valor)) fallo(v, `guardado: ${valor ?? "nada"}`);
+        break;
+      }
+      case "escala": {
+        const hizo = r.escalo ?? "ninguna";
+        if (!v.permitidas.includes(hizo)) fallo(v, `escaló: ${hizo}`);
         break;
       }
     }

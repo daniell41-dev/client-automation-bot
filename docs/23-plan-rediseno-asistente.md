@@ -62,8 +62,14 @@ inventados.
    aviso a la dueña + la pregunta queda en el portal para cargar el dato una vez.
 5. **Stock sin ambigüedad.** Con unidades por talla, una casilla vacía cuenta como 0.
 6. **Instrucciones cortas**; lo propio de cada negocio (trato, pagos, cierre) en su configuración.
-7. **Pasar a una persona** ante descuentos, quejas o lo que la IA no puede resolver: el
-   asistente se pausa en esa conversación y avisa a la dueña.
+7. **Pedirle ayuda a la tienda según lo que necesita la conversación, no según el tema**
+   (T-216; antes: "pasar a una persona ante descuentos, quejas…", que en la prueba pausó un
+   pedido de descuento sin dar el precio al mayor). Primero se responde con los datos que hay
+   (el precio al mayor es un dato). Si falta un dato o una decisión de la dueña y la venta puede
+   seguir, se **consulta** y el asistente sigue atendiendo. Solo si la conversación necesita
+   que una persona la tome (pide hablar con alguien, un reclamo, molestia que el asistente no
+   puede resolver) se **pasa a una persona** y el asistente se pausa. Lo que dice el asistente
+   coincide con lo que hizo.
 8. **Medir antes de publicar.** Ninguna versión sale sin aprobar el examen con la IA real.
 
 ## 4. Tareas
@@ -94,6 +100,7 @@ muestra el asistente a ningún cliente nuevo.
 | **T-213** | Tallas con unidades ya resueltas en el catálogo que ve la IA: con la talla 10 en el carrito, dijo "la 8 está agotada, solo tenemos la 10" teniendo la 8 unidades (prueba real; 1-2 de cada 10 en el examen con catálogo grande). Ahora la línea dice "Talla (con unidades): 8, 10" y la IA no tiene que restar las agotadas. Caso `sint-segunda-talla` en el examen | 1 | bajo | — |
 | **T-214** | Respaldo coherente con el cierre de la tienda: si un filtro descarta la respuesta de la IA, el código ya no pregunta "¿recoger o envío?" en una tienda con mensaje de cierre (examen, demo-3); si el cliente acaba de mandar todos sus datos, le confirma que el pedido pasó a la asesora. El filtro de números inventados (T-51/T-98) no se relaja | 1 | bajo | — |
 | **T-215** | El aviso del cierre con la ventana de la dueña cerrada trae en el "Motivo" de la plantilla el producto, el precio, la dirección, la forma de pago y el teléfono (antes solo "quiere comprar y ya mandó sus datos": en este cierre no se guarda pedido y la dueña tenía que buscarlo en la conversación) | 1 | bajo | — |
+| **T-216** | Escalar por lo que necesita la conversación (principio 7): consultar a la tienda sin frenar la venta, pausar solo si hace falta una persona; texto coherente con la acción. El examen mide si escaló y cómo (casos `esc-*`); regla vieja: pausó 3/5, 2/5 y 5/5 pedidos de descuento; T-216: 0/5 en los tres, y el reclamo sigue pasando a la dueña 5/5 | 1 | medio | — |
 
 Revisar los resultados de cada corrida del examen y decidir qué corregir también es trabajo de
 esfuerzo **alto**: es justo donde antes se metían parches.

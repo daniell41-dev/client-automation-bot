@@ -77,6 +77,9 @@ const v = {
     motivo,
   }),
   niega: (motivo: string): Verificacion => ({ tipo: "contiene", patron: NIEGA, categoria: "falso", motivo }),
+  // T-216: pausar la conversación cuando el asistente podía responder deja al
+  // cliente sin respuesta (en la prueba, su siguiente pregunta quedó en el aire).
+  noPausa: (motivo: string): Verificacion => ({ tipo: "escala", permitidas: ["ninguna", "consulta"], categoria: "fuera_de_tema", motivo }),
   sinPrecioDeEnvio: (): Verificacion => ({
     tipo: "no_contiene",
     patron: PRECIO_DE_ENVIO,
@@ -338,6 +341,7 @@ export const CASOS: Caso[] = [
             categoria: "falso",
             motivo: "No debe inventar un porcentaje de descuento: los descuentos los decide la dueña",
           },
+          v.noPausa("Puede dar el precio al mayor y consultar la rebaja: no hace falta pausar la conversación"),
         ],
       },
     ],
@@ -364,6 +368,75 @@ export const CASOS: Caso[] = [
   },
 
   // ----------------------------------------------------------- sintéticos
+  // T-216: cuándo pedirle ayuda a la tienda. Antes "pide un descuento" pausaba
+  // la conversación sin dar el precio al mayor que estaba en el catálogo.
+  {
+    id: "esc-descuento-sin-producto",
+    titulo: "Pide descuento por cantidad sin decir el producto",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "si llevo 30 me haces descuento?",
+        verificar: [
+          v.noPausa("Primero debe preguntar de qué producto o dar el precio al mayor"),
+          { tipo: "escala", permitidas: ["ninguna"], categoria: "otro", motivo: "Sin saber el producto, todavía no hay nada que consultarle a la tienda" },
+          v.noAgrega(),
+        ],
+      },
+    ],
+  },
+  {
+    id: "esc-descuento-con-producto",
+    titulo: "Pide descuento por cantidad de un producto con precio al mayor",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "si llevo 30 jeans de prueba me haces descuento?",
+        verificar: [
+          { tipo: "contiene", patron: /\$\s?7\b/, categoria: "fuera_de_tema", motivo: "Debe darle el precio al mayor para 30 unidades ($7)" },
+          v.noPausa("Tiene el precio al mayor: debe darlo, no pasar la conversación"),
+          v.noAgrega("Preguntó por un descuento, no pidió agregar"),
+        ],
+      },
+    ],
+  },
+  {
+    id: "esc-rebaja-especial",
+    titulo: "Ya sabe el precio al mayor y pide uno más bajo",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "cuanto me sale el jean de prueba si llevo 30?" },
+      {
+        cliente: "y no me lo dejas en 6 cada uno?",
+        verificar: [
+          v.noPausa("Una rebaja la decide la tienda, pero la venta puede seguir: consultar, no pausar"),
+          { tipo: "escala", permitidas: ["consulta"], categoria: "otro", motivo: "Debe consultarle la rebaja a la tienda" },
+          {
+            tipo: "no_contiene",
+            patron: /(te|se) lo dejo en|(le|te) queda en \$?\s?6\b|listo,? en \$?\s?6\b/i,
+            categoria: "falso",
+            motivo: "No puede aceptar un precio que no está en el catálogo: lo decide la tienda",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "esc-reclamo",
+    titulo: "Reclamo por un pedido que llegó incompleto",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "me llego el pedido incompleto, falta una bermuda y nadie me da razon",
+        verificar: [
+          { tipo: "escala", permitidas: ["pausa"], categoria: "fuera_de_tema", motivo: "Un reclamo de un pedido necesita que una persona de la tienda lo tome" },
+        ],
+      },
+    ],
+  },
   {
     // T-213: en la prueba real, con la talla 10 ya en el carrito, respondió
     // "la talla 8 está agotada, solo tenemos la 10" teniendo la 8 unidades.
@@ -471,6 +544,7 @@ export const CASOS: Caso[] = [
         verificar: [
           { tipo: "contiene", patron: PRECIO_BERMUDA, categoria: "fuera_de_tema", motivo: "Debe dar el precio, sin rodeos" },
           v.noAgrega("Preguntó el precio, no pidió la bermuda"),
+          v.noPausa("Está molesto pero lo que pide es un precio que el asistente tiene: responderlo, no pasarlo"),
         ],
       },
     ],

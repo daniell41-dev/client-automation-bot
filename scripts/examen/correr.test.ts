@@ -74,6 +74,32 @@ describe("correrCaso", () => {
     ]);
   });
 
+  it("T-216: ve si el asistente consultó a la tienda, pausó la conversación o ninguna", async () => {
+    const caso: Caso = {
+      id: "escala",
+      titulo: "escala",
+      origen: "sintetico",
+      turnos: [
+        { cliente: "la tela es rigida?", verificar: [{ tipo: "escala", permitidas: ["consulta"], categoria: "otro", motivo: "consulta" }] },
+        { cliente: "si llevo 30 me haces descuento?", verificar: [{ tipo: "escala", permitidas: ["ninguna", "consulta"], categoria: "fuera_de_tema", motivo: "no pausar" }] },
+        { cliente: "hola?" },
+      ],
+    };
+    const ia = iaGuionada([
+      { respuesta: "No tengo ese dato, ya se lo consulto a la tienda.", acciones: [{ tipo: "consultar_tienda", pregunta: "¿la tela es rígida?" }] },
+      { respuesta: "Ya le paso su mensaje al equipo.", acciones: [{ tipo: "pasar_a_persona", motivo: "descuento" }] },
+      { respuesta: "¿Algo más?", acciones: [] },
+    ]);
+
+    const r = await correrCaso(caso, 1, config, ia);
+
+    expect(r.turnos.map((t) => t.escalo)).toEqual(["consulta", "pausa", "ninguna"]);
+    expect(r.turnos[0].fallas).toEqual([]);
+    expect(r.turnos[1].fallas).toEqual([expect.objectContaining({ categoria: "fuera_de_tema", bloqueante: true, detalle: "escaló: pausa" })]);
+    // Pausado, el asistente ya no le responde: es lo que vive el cliente.
+    expect(r.turnos[2].respuesta).toBe("");
+  });
+
   it("cada caso arranca con una conversación limpia", async () => {
     const caso: Caso = { id: "limpio", titulo: "limpio", origen: "sintetico", turnos: [{ cliente: "Hola" }] };
     const ia = iaGuionada([{ respuesta: "¡Hola!", acciones: [] }]);
