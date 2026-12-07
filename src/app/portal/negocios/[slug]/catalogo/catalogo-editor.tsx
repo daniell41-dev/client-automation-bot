@@ -18,6 +18,7 @@ import type { CatalogoConfig, Service } from "@/core/types";
 import { productosSchema } from "@/core/config-schema";
 import { guardarConfigParcial, type ActionState } from "@/app/portal/actions";
 import { DeshacerEliminacion, EliminarVarios } from "./eliminar-varios";
+import { FotoProducto } from "./foto-producto";
 import { Card, EmptyState, SearchInput, Toggle } from "@/components/ui";
 import { PhonePreview } from "@/components/phone-preview";
 import { catalogCopy, catalogItemLabel, rubroVisual } from "@/components/rubro-visual";
@@ -687,6 +688,14 @@ export function CatalogoEditor({
                 <p className="mt-1 text-xs text-ink-mid">{tt.colorAyuda}</p>
                 {fieldErrors.color && <p className="mt-1 text-xs text-warn-ink">{fieldErrors.color}</p>}
               </div>
+              {/* T-203: la foto que el asistente manda cuando habla de este producto. */}
+              <FotoProducto
+                slug={slug}
+                foto={selected.foto}
+                nombre={selected.name}
+                onCambio={(foto) => patchService(selected.id, { foto })}
+              />
+              {fieldErrors.foto && <p className="-mt-2 text-xs text-warn-ink">{fieldErrors.foto}</p>}
               {/* T-123: "Agregar detalles". Un mini formulario (qué detalle, sus
                   opciones y el +) y abajo la lista de lo agregado. Reemplaza los
                   dos campos de T-104/T-107, que solo permitían una lista: un jean

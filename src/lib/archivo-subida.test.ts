@@ -48,3 +48,13 @@ describe("totalDeContentRange", () => {
     expect(totalDeContentRange(null)).toBeNull();
   });
 });
+
+describe("rutaFotoValida (T-203)", () => {
+  it("solo una foto de ESTE negocio con el nombre que firma el servidor", async () => {
+    const { rutaFotoValida } = await import("@/lib/archivo-subida");
+    expect(rutaFotoValida("neg-1/foto-1732800000000.jpg", "neg-1")).toBe(true);
+    expect(rutaFotoValida("neg-2/foto-1732800000000.jpg", "neg-1")).toBe(false);
+    expect(rutaFotoValida("neg-1/../neg-2/foto-1.jpg", "neg-1")).toBe(false);
+    expect(rutaFotoValida("neg-1/catalogo-1.pdf", "neg-1")).toBe(false);
+  });
+});
