@@ -58,7 +58,7 @@ export const SERVICIOS: Service[] = [
   // T-203: la R0139 trae su color como lo dicen las clientas ("celeste" no está en el nombre ni la descripción).
   { ...bermuda("R0139", "Azul Hielo", "Bermuda baggy en tono azul hielo (claro), lavado nevado, 100% algodón.", {
     "6": 4, "8": 6, "10": 5, "12": 3, "14": 2, "16": 1,
-  }), color: "Azul hielo (azul claro, celeste)" },
+  }), color: "Azul hielo (azul claro, celeste)", foto: "https://example.com/examen/r0139.jpg" },
   {
     id: "jean-prueba",
     name: "Jean de prueba",

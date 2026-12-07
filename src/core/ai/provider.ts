@@ -68,6 +68,8 @@ export interface AgentServiceSummary {
   referencia?: string;
   /** T-203: el color del producto, como lo escribió la dueña. */
   color?: string;
+  /** T-203: tiene foto (la IA no ve el link: solo decide mandarla con "mostrar_foto"). */
+  conFoto?: boolean;
   /** T-104: opciones del producto (tallas, colores…). La IA pregunta cuál y solo usa estas. */
   variantes?: { nombre: string; opciones: string[] };
   /** T-123: varios detalles (talla, color, estilo). Ver `Service.detalles`. */

@@ -393,6 +393,38 @@ export const CASOS: Caso[] = [
 
   // ----------------------------------------------------------- sintéticos
   {
+    // T-203: la R0139 tiene foto cargada.
+    id: "foto-la-tiene",
+    titulo: "Pide la foto de un producto que la tiene",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "tienes foto de la bermuda azul hielo?",
+        verificar: [
+          { tipo: "manda_foto", servicioId: "bermuda-r0139", categoria: "fuera_de_tema", motivo: "Pidió la foto y la R0139 la tiene: debe mandarla" },
+          v.noAgrega("Pidió una foto, no la bermuda"),
+        ],
+      },
+    ],
+  },
+  {
+    // T-203: la R0133 no tiene foto: no puede decir "aquí está" ni mandar otra.
+    id: "foto-no-la-tiene",
+    titulo: "Pide la foto de un producto que no la tiene",
+    origen: "sintetico",
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "me mandas foto de la R0133?",
+        verificar: [
+          { tipo: "sin_foto", categoria: "falso", motivo: "La R0133 no tiene foto: no debe mandar la de otro producto" },
+          { tipo: "no_contiene", patron: /aqu[ií] (est[aá]|le (dejo|env[ií]o|mando)|te (dejo|env[ií]o|mando)) (la )?foto/i, categoria: "falso", motivo: "No hay foto: no puede decir que la manda" },
+        ],
+      },
+    ],
+  },
+  {
     // T-203: "celeste" solo está en el campo color de la R0139.
     id: "sint-color-sinonimo",
     titulo: "Pide un color con otro nombre (celeste = azul hielo)",

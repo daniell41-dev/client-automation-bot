@@ -98,6 +98,7 @@ export async function correrCaso(caso: Caso, repeticion: number, config: Busines
       const r = {
         cliente: turno.cliente,
         respuesta: messages.map((m) => m.text).filter(Boolean).join("\n"),
+        fotos: messages.filter((m) => m.imagenUrl).map((m) => m.servicioFoto ?? "?"),
         documentos: messages.filter((m) => m.documento).length,
         carritoAntes: antes?.items ?? [],
         carritoDespues: despues?.items ?? [],

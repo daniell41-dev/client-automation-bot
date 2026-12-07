@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Asistente
+- **El asistente manda la foto del producto (T-203, parte 3).** Si el producto tiene foto en el Catálogo y el cliente pregunta por él o pide verlo, el asistente la manda debajo de su respuesta (hasta 3), con el nombre y el precio del catálogo. Si no tiene foto, lo dice en vez de mandar la de otro producto. La foto se sube a WhatsApp una sola vez, para no gastar tráfico en cada envío.
+
 ### Portal de la dueña
 - **Foto por producto en el Catálogo (T-203, parte 2).** Cada producto tiene "Subir foto": el portal la reduce sola a tamaño de celular (~150 KB) y la guarda en el almacenamiento de archivos (no en la base de datos). **Requiere aplicar la migración `supabase/migrations/0038_productos_fotos.sql` en el SQL Editor de Supabase** antes de usarlo.
 
