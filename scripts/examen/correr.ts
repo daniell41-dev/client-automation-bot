@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { filasDeStock } from "@/core/catalogo/stock-opcion";
+import { anotarFotos } from "@/core/engine/fotos-enviadas";
 import { handleIncoming } from "@/core/handle";
 import { JsonInventoryRepository } from "@/core/storage/adapters/inventory-json";
 import { SessionMemoryRepository } from "@/core/storage/adapters/session-memory";
@@ -64,6 +65,9 @@ export async function correrCaso(caso: Caso, repeticion: number, config: Busines
   // cuándo escala. Los avisos no salen a ningún lado: solo se cuentan.
   const negocio: BusinessConfig = { ...config, notifyPhoneNumber: config.notifyPhoneNumber ?? "573009990000" };
   let avisos = 0;
+  // T-203: como en el webhook, cada foto enviada queda anotada en la conversación con un id.
+  const idDeFoto = new Map<string, string>();
+  let fotosEnviadas = 0;
   const notificador = {
     async send() {
       avisos++;
@@ -77,7 +81,14 @@ export async function correrCaso(caso: Caso, repeticion: number, config: Busines
       const pausadoAntes = antes?.atencionHumanaDesde;
       const avisosAntes = avisos;
       const { messages, modo, motivoFallback } = await handleIncoming(
-        { channel: "mock", businessSlug: config.slug, from: contacto, text: turno.cliente, timestamp: ahora.toISOString() },
+        {
+          channel: "mock",
+          businessSlug: config.slug,
+          from: contacto,
+          text: turno.cliente,
+          timestamp: ahora.toISOString(),
+          ...(turno.citaFotoDe && idDeFoto.has(turno.citaFotoDe) && { respondeA: idDeFoto.get(turno.citaFotoDe) }),
+        },
         negocio,
         repo,
         ahora,
@@ -89,6 +100,15 @@ export async function correrCaso(caso: Caso, repeticion: number, config: Busines
         config.slug,
       );
       const despues = await repo.findByContact(config.slug, contacto);
+      const fotosDelTurno = messages.filter((m) => m.imagenUrl && m.servicioFoto);
+      if (fotosDelTurno.length > 0) {
+        const turnos = fotosDelTurno.map((m) => {
+          const fotoId = `wamid.examen-${++fotosEnviadas}`;
+          idDeFoto.set(m.servicioFoto!, fotoId);
+          return { role: "assistant" as const, text: `[foto] ${m.text}`, timestamp: ahora.toISOString(), fotoId, servicioFoto: m.servicioFoto };
+        });
+        await anotarFotos(sesiones, { businessSlug: config.slug, from: contacto, channel: "mock" }, turnos);
+      }
       const escalo: Escala =
         despues?.atencionHumanaDesde && despues.atencionHumanaDesde !== pausadoAntes
           ? "pausa"

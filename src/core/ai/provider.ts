@@ -178,6 +178,8 @@ export interface AgentTurnInput {
   history: ConversationTurn[];
   /** Mensaje actual del cliente. */
   message: string;
+  /** T-203: el cliente responde citando la foto de este producto ("talla 12 de esta"). */
+  fotoCitada?: { id: string; nombre: string };
 }
 
 /** Entrada de `describeImage`: una foto del cliente ya descargada (T-23.2). */

@@ -204,6 +204,21 @@ function usaBotones(message: OutgoingMessage): boolean {
   return (message.botones?.length ?? 0) > 0 && message.text.length <= MAX_CUERPO_INTERACTIVO;
 }
 
+/**
+ * T-203: el `wamid` que devuelve Meta al aceptar un envío
+ * (`{ messages: [{ id }] }`). Nunca lanza: sin id, solo se pierde poder
+ * reconocer una respuesta a ESE mensaje.
+ */
+async function idDelEnvio(res: Response): Promise<string | undefined> {
+  try {
+    const cuerpo = (await res.json()) as { messages?: { id?: unknown }[] };
+    const id = cuerpo.messages?.[0]?.id;
+    return typeof id === "string" && id ? id : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Construye la URL y el cuerpo de la petición de envío (texto, o interactivo si trae botones). */
 export function buildSendRequest(
   opts: WhatsAppChannelOptions,
@@ -315,7 +330,7 @@ export class WhatsAppChannel implements ChannelAdapter {
     return message.plantilla === "aviso" ? this.opts.plantillaAviso : this.opts.plantilla;
   }
 
-  async send(message: OutgoingMessage): Promise<void> {
+  async send(message: OutgoingMessage): Promise<string | undefined> {
     // T-160: Meta rechaza un texto de más de 4.096 caracteres con un 400 y el
     // mensaje se pierde entero (pasó con una lista de 113 jeans). Mejor
     // mandarlo en varias partes; los botones y la plantilla van con la última.
@@ -375,7 +390,7 @@ export class WhatsAppChannel implements ChannelAdapter {
     }
     if (res.ok) {
       await this.medir({ enviados: 1 });
-      return;
+      return idDelEnvio(res);
     }
 
     const detail = await res.text().catch(() => "");

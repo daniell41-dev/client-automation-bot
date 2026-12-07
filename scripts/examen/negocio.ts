@@ -52,9 +52,9 @@ export const SERVICIOS: Service[] = [
   bermuda("R0133", "Azul Oscuro", "Bermuda baggy biker en índigo oscuro, 100% algodón, tiro alto.", {
     "6": 3, "8": 5, "10": 4, "12": 6, "14": 0, "16": 2,
   }),
-  bermuda("R0134", "con Rotos", "Bermuda baggy con rotos frontales, tono medio, 100% algodón.", {
+{ ...  bermuda("R0134", "con Rotos", "Bermuda baggy con rotos frontales, tono medio, 100% algodón.", {
     "6": 2, "8": 2, "10": 3, "12": 4, "14": 1, "16": 0,
-  }),
+  }), foto: "https://example.com/examen/r0134.jpg" },
   // T-203: la R0139 trae su color como lo dicen las clientas ("celeste" no está en el nombre ni la descripción).
   { ...bermuda("R0139", "Azul Hielo", "Bermuda baggy en tono azul hielo (claro), lavado nevado, 100% algodón.", {
     "6": 4, "8": 6, "10": 5, "12": 3, "14": 2, "16": 1,

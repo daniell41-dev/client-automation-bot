@@ -47,6 +47,7 @@ import { limpiarDatosCapturados } from "@/core/engine/session-lifecycle";
 import { describirOrigen, registrarOrigen } from "@/core/engine/origen";
 import { prometeCierre } from "@/core/ai/promete-cierre";
 import { quitarTratamientoAdivinado, segunTrato, tratoDe } from "@/core/ai/trato";
+import { productoCitado } from "@/core/engine/fotos-enviadas";
 import { buscarProductos, recortarDescripcion, UMBRAL_CATALOGO_GRANDE } from "@/core/catalogo/buscar";
 import { foldAccents } from "@/core/engine/text-normalize";
 import { listaDeProductos, MAX_EN_LISTA } from "@/core/catalogo/lista";
@@ -129,6 +130,8 @@ function buildAgentInput(
   history: ConversationTurn[],
   message: string,
   now: Date,
+  /** T-203: el producto de la foto que el cliente está citando. */
+  citado?: string,
 ): AgentTurnInput {
   // T-118: con un catálogo grande la IA ve solo lo que el buscador encontró
   // para este mensaje (más el carrito y lo recién mostrado), no los cientos.
@@ -139,7 +142,8 @@ function buildAgentInput(
           mensaje: message,
           anterioresCliente: history.filter((t) => t.role === "user").map((t) => t.text),
           anterioresAsistente: history.filter((t) => t.role === "assistant").map((t) => t.text),
-          enCarrito: lead.items?.map((i) => i.serviceId),
+          // T-203: el de la foto citada también, para que la IA lo tenga a la vista.
+          enCarrito: [...(lead.items?.map((i) => i.serviceId) ?? []), ...(citado ? [citado] : [])],
         })
       : null;
   return {
@@ -178,6 +182,9 @@ function buildAgentInput(
       },
     }),
     horarios: config.horarios,
+    ...(citado && config.services.some((s) => s.id === citado)
+      ? { fotoCitada: { id: citado, nombre: nombreItem(config.services.find((s) => s.id === citado)!) } }
+      : {}),
     cierreTienda: !!config.pedidos?.mensajeCierre?.trim(),
     pedidos: config.pedidos?.enabled
       ? {
@@ -418,7 +425,9 @@ export async function runAgentTurn(
   let wasAwaitingApproval = !pidioReinicioExplicito && existing?.stage === "esperando_aprobacion";
   const offTopicCountBefore = lead.offTopicCount ?? 0;
 
-  const input = buildAgentInput(lead, config, persona, history, message.text, now);
+  // T-203: si el cliente responde citando una foto que le mandó el asistente, ese es el producto.
+  const citado = productoCitado(history, message.respondeA);
+  const input = buildAgentInput(lead, config, persona, history, message.text, now, citado);
   // T-118: lo que el buscador no encontró queda en el registro, para ver qué
   // se le escapa (sin el teléfono del cliente: solo el negocio y la búsqueda).
   if (input.catalogoParcial?.sinResultados) {

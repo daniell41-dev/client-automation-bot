@@ -647,6 +647,12 @@ export interface IncomingMessage {
    */
   botonId?: string;
   /**
+   * T-203: id del mensaje que el cliente está citando (en WhatsApp,
+   * `context.id`). Si es una foto de producto que mandó el asistente, se
+   * busca en el historial de qué producto era ("talla 12 de esta").
+   */
+  respondeA?: string;
+  /**
    * T-120: de qué anuncio o publicación viene el cliente, si el canal lo
    * informa (en WhatsApp, el `referral` de un Click-to-WhatsApp). Solo viene
    * en el mensaje que abrió el chat desde el anuncio: por eso `Lead.origen`
@@ -813,6 +819,13 @@ export interface ConversationTurn {
   role: "user" | "assistant";
   text: string;
   timestamp: string;
+  /**
+   * T-203: este turno es una foto de producto que mandó el asistente: el id
+   * del mensaje en la plataforma (el `wamid` de WhatsApp) y el producto. Si
+   * el cliente responde citando la foto, así se sabe de qué producto habla.
+   */
+  fotoId?: string;
+  servicioFoto?: string;
 }
 
 /** Memoria de sesión de un contacto (historial de los últimos N mensajes). */

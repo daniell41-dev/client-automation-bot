@@ -7,6 +7,7 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 ## [Sin publicar]
 
 ### Asistente
+- **El asistente entiende cuando le responden a una foto (T-203, parte 4).** Si la clienta responde citando una foto que le mandó el asistente ("quiero 1 de esta en talla 12"), el asistente sabe de qué producto habla. Antes, con dos fotos en el chat, no sabía cuál era o anotaba la equivocada.
 - **El asistente manda la foto del producto (T-203, parte 3).** Si el producto tiene foto en el Catálogo y el cliente pregunta por él o pide verlo, el asistente la manda debajo de su respuesta (hasta 3), con el nombre y el precio del catálogo. Si no tiene foto, lo dice en vez de mandar la de otro producto. La foto se sube a WhatsApp una sola vez, para no gastar tráfico en cada envío.
 
 ### Portal de la dueña

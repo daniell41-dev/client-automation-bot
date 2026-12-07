@@ -38,7 +38,8 @@ import { ventanaAbierta } from "@/core/storage/ventana-duena-repository";
 import { createLLMProvider } from "@/core/ai/factory";
 import { consultarTopeIa } from "@/core/ia/tope";
 import { handleIncoming, handleOwnerApproval } from "@/core/handle";
-import type { IncomingMessage } from "@/core/types";
+import type { ConversationTurn, IncomingMessage } from "@/core/types";
+import { anotarFotos } from "@/core/engine/fotos-enviadas";
 import { esLaDuena } from "@/core/engine/telefono-duena";
 import { LimitadorMensajes, MENSAJE_LIMITE } from "@/core/engine/limite-mensajes";
 
@@ -307,6 +308,7 @@ export async function processWebhookPayload(payload: unknown): Promise<void> {
           : undefined,
         audio: parsed.audio,
         origen: parsed.origen,
+        respondeA: parsed.respondeA,
       };
 
       // T-23.5: mismo token/versión de Graph API que usa `channel` para
@@ -351,8 +353,17 @@ export async function processWebhookPayload(payload: unknown): Promise<void> {
       );
 
       if (channel) {
+        // T-203: el id de cada foto de producto queda en la conversación, para
+        // entender después "talla 12 de esta" si el cliente responde citándola.
+        const fotos: ConversationTurn[] = [];
         for (const reply of replies) {
-          await channel.send(reply);
+          const id = await channel.send(reply);
+          if (reply.servicioFoto && id) {
+            fotos.push({ role: "assistant", text: `[foto] ${reply.text}`, timestamp: new Date().toISOString(), fotoId: id, servicioFoto: reply.servicioFoto });
+          }
+        }
+        if (fotos.length > 0 && sessionRepo) {
+          await anotarFotos(sessionRepo, message, fotos).catch((err: unknown) => console.error("[WhatsApp] no se pudo anotar las fotos enviadas:", err));
         }
       }
     }
