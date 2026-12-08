@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Asistente
+- **Lo que se guarda en el portal le llega al asistente de inmediato (T-220).** Antes un cambio (catálogo, precios, horarios, una respuesta en Preguntas) podía tardar hasta 5 minutos en llegarle: el portal y el asistente tenían cada uno su propia copia en memoria de la configuración y el portal solo borraba la suya. Ahora comparten la misma.
+
 ## [1.28.0] — 2026-12-08
 
 ### Back office

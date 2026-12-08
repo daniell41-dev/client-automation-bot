@@ -27,7 +27,21 @@ interface Entry<T> {
   expiresAt: number;
 }
 
-const store = new Map<string, Entry<unknown>>();
+/**
+ * T-220: el Map vive en `globalThis`, no en una variable del módulo. Next arma
+ * por separado el código de las rutas (el webhook de WhatsApp) y el de las
+ * páginas y Server Actions (el portal): cada uno trae su propia copia de este
+ * archivo y, con una variable de módulo, su propio Map. El portal vaciaba el
+ * suyo al guardar y el webhook seguía con la config vieja hasta que vencía el
+ * TTL (medido en la v1.28.0: una respuesta guardada en Preguntas no la veía el
+ * asistente hasta 5 minutos después). Con una clave global (`Symbol.for`
+ * devuelve el mismo símbolo en todo el proceso) las dos copias comparten el
+ * mismo Map, y vaciarlo desde el portal sí le llega al webhook.
+ */
+const CLAVE = Symbol.for("aurela.business-cache");
+type ConCache = typeof globalThis & { [CLAVE]?: Map<string, Entry<unknown>> };
+const global = globalThis as ConCache;
+const store: Map<string, Entry<unknown>> = (global[CLAVE] ??= new Map());
 
 /**
  * Devuelve el valor cacheado bajo `key` si no expiró; si no, corre `fn()`,

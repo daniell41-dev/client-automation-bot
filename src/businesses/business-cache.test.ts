@@ -67,3 +67,25 @@ describe("cached", () => {
 afterEach(() => {
   invalidateBusinessCache();
 });
+
+describe("T-220: el portal y el webhook comparten el caché", () => {
+  it("invalidar desde una copia del módulo vacía el caché de la otra", async () => {
+    // Next arma el webhook y el portal por separado: cada uno carga su propia
+    // copia de este archivo. Se simula con dos imports después de resetModules.
+    vi.resetModules();
+    const webhook = await import("./business-cache");
+    vi.resetModules();
+    const portal = await import("./business-cache");
+    expect(webhook).not.toBe(portal);
+
+    let lecturas = 0;
+    const leer = async () => ++lecturas;
+    await webhook.cached("negocio:prueba", leer);
+    await webhook.cached("negocio:prueba", leer);
+    expect(lecturas).toBe(1);
+
+    portal.invalidateBusinessCache();
+    await webhook.cached("negocio:prueba", leer);
+    expect(lecturas).toBe(2);
+  });
+});
