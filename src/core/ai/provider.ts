@@ -181,6 +181,11 @@ export interface AgentTurnInput {
    * parte repetida del principio del prompt que Google cobra más barata.
    */
   tieneFotos?: boolean;
+  /**
+   * T-221: el negocio está cerrado y no toma pedidos fuera de horario; dice
+   * cuándo abre ("mañana a las 11:00 a. m."). Sin esto, está abierto.
+   */
+  cerradoHasta?: string;
   lead: AgentLeadState;
   /**
    * T-121: el negocio tiene catálogo en PDF. El sistema lo manda solo cuando

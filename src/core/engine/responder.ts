@@ -49,6 +49,7 @@ import {
 import { detalleEnFrase, detallesDe, preguntaDetalles, respuestaDetalleInvalido } from "@/core/engine/detalles";
 import { opcionesAgotadas, respuestaOpcionAgotada } from "@/core/catalogo/stock-opcion";
 import { segunTrato, tratoDe } from "@/core/ai/trato";
+import { cerradoParaPedidos, mensajeCerrado } from "@/core/engine/fuera-de-horario";
 import { formatoPrecio } from "@/core/moneda";
 
 export interface RespondResult {
@@ -316,6 +317,9 @@ export function respond(
   };
 
   const trato = tratoDe(config);
+  // T-221: cerrado (y el negocio no toma pedidos fuera de horario): se puede
+  // preguntar, pero no empezar ni confirmar un pedido.
+  const abreA = cerradoParaPedidos(config, now);
 
   /**
    * T-219: el motor sin IA no pedía la talla. Atiende toda la conversación
@@ -542,6 +546,10 @@ export function respond(
     }
 
     const nuevoItem = matchService(message.text, config.services);
+    if (nuevoItem && modoDelItem(nuevoItem, config.catalogo) === "pedido" && abreA) {
+      reply(mensajeCerrado(abreA, trato));
+      return { lead, messages };
+    }
     if (nuevoItem && modoDelItem(nuevoItem, config.catalogo) === "pedido") {
       lead.serviceId = nuevoItem.id;
       lead.stage = "esperando_cantidad";
@@ -610,6 +618,11 @@ export function respond(
     }
 
     if (isAffirmative(message.text)) {
+      if (esPedido && abreA) {
+        // El carrito se conserva: cuando abra, el "sí" lo confirma.
+        reply(mensajeCerrado(abreA, trato));
+        return { lead, messages };
+      }
       if (esPedido) {
         // T-21/PR5: NO pasa a "pagado" todavía — queda en revisión hasta que
         // la dueña acepte o rechace por WhatsApp (ver `handle.ts`, que es
@@ -672,6 +685,10 @@ export function respond(
   // con ellas.
   if (lead.stage === "datos_completos") {
     const nuevoServicio = matchService(message.text, config.services);
+    if (nuevoServicio && abreA && modoDelItem(nuevoServicio, config.catalogo) === "pedido") {
+      reply(mensajeCerrado(abreA, trato));
+      return { lead, messages };
+    }
     if (nuevoServicio) {
       // Reserva/pedido nuevo sobre uno ya confirmado: se conserva el nombre,
       // se limpia lo que era del anterior (no aplica a este ítem) y se pide
@@ -713,6 +730,12 @@ export function respond(
 
   // 2) Selección de servicio (desde inicio, menú o info).
   const service = matchService(message.text, config.services);
+  if (service && abreA && modoDelItem(service, config.catalogo) === "pedido") {
+    // Se le dice el precio (preguntar se puede) y que a esta hora no se toma el pedido.
+    lead.stage = "menu_enviado";
+    reply(joinParts(render(config.messages.serviceInfo, serviceVars(service, config)), mensajeCerrado(abreA, trato)));
+    return { lead, messages };
+  }
   if (service) {
     lead.serviceId = service.id;
     if (lead.state === "nuevo") lead.state = "interesado";

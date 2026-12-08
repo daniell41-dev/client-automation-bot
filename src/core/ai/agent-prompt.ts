@@ -7,6 +7,7 @@
 
 import type { AgentTurnInput } from "@/core/ai/provider";
 import { agentResponseSchema, type AgentResponse } from "@/core/ai/agent-schema";
+import { conPunto } from "@/core/engine/fuera-de-horario";
 import { tratoAlCliente } from "@/core/ai/trato";
 import { detallesParaPrompt } from "@/core/engine/detalles";
 import { precioSegunUnidades, unidadesPedido } from "@/core/engine/precios-mayor";
@@ -403,7 +404,11 @@ Tu tono: ${input.persona.tone}
 Idioma: ${input.persona.language}
 
 ${tratoAlCliente(input.persona.trato)}${buildHorariosBlock(input)}${buildPedidosBlock(input)}${buildKnowledgeBlock(input)}${buildReglasBlock(input)}${buildCatalogoPdfBlock(input)}`;
-  const deEsteMensaje = `${buildFechaHoyBlock(input)}
+  const deEsteMensaje = `${buildFechaHoyBlock(input)}${
+    input.cerradoHasta
+      ? `\n\nAHORA EL NEGOCIO ESTÁ CERRADO: abre ${conPunto(input.cerradoHasta)} Puedes responder preguntas (qué hay, precios, cómo funciona), pero NO tomes pedidos: no declares guardar_cantidad, confirmar, pedir_datos_cierre ni datos_cierre. Si el cliente quiere pedir, dile que en este momento está cerrado y que abre ${conPunto(input.cerradoHasta)}`
+      : ""
+  }
 
 ${buildCatalogHeader(input)}
 ${buildLeyendaCatalogo(input)}
