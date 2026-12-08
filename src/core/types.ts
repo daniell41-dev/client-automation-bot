@@ -29,6 +29,7 @@ export type ConversationStage =
   | "esperando_entrega" // se le preguntó la modalidad (retirar / comer en el local)
   | "esperando_direccion" // T-36: eligió domicilio, se le pidió la dirección
   | "esperando_cantidad" // T-21: se le preguntó cuánto quiere de UN producto del carrito
+  | "esperando_detalle" // T-219: a una línea del carrito le falta la talla (u otro detalle); se le preguntó cuál
   | "carrito_abierto" // T-21: tiene ≥1 producto cargado, se le preguntó si quiere algo más
   | "esperando_aprobacion" // T-21/PR5: el cliente confirmó el pedido, se le avisó a la dueña por WhatsApp y se espera su sí/no
   | "datos_completos"; // ya tenemos lo necesario (cita agendada, o pedido aceptado por la dueña)

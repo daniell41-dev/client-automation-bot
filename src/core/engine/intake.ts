@@ -240,6 +240,12 @@ export function matchService(
   for (const service of offered) {
     const nombre = normalize(service.name);
     let puntaje = nombre && n.includes(nombre) ? 1000 + nombre.length : 0;
+    // T-219: en ropa al por mayor se pide por referencia ("2 de la R0134").
+    // Va como palabra completa: "R013" no debe calzar dentro de "R0134".
+    const ref = service.referencia ? normalize(service.referencia) : "";
+    if (ref && new RegExp(`(^|[^a-z0-9])${ref.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(n)) {
+      puntaje += 500 + ref.length;
+    }
     for (const keyword of service.keywords ?? []) {
       const kw = normalize(keyword);
       if (kw && n.includes(kw)) puntaje += 10 + kw.length;

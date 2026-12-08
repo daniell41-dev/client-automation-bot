@@ -35,6 +35,8 @@ export interface LecturaDetalles {
   encontrados: { nombre: string; opcion: string }[];
   /** Detalles que faltan o cuya opción no existe en el catálogo. */
   faltan: VariantesItem[];
+  /** T-219: el cliente nombró dos o más opciones del mismo detalle ("la 8 y la 12"). */
+  varias?: true;
 }
 
 /**
@@ -78,6 +80,40 @@ export function leerDetalles(service: Service, texto: string): LecturaDetalles {
   };
 }
 
+/**
+ * T-219: los detalles dichos DENTRO de una frase ("la 16", "2 de la talla 16
+ * porfa"), para el motor sin IA. `leerDetalles` con un solo detalle exige que
+ * el texto sea la opción y nada más (así lo usa la IA, que manda "16"); el
+ * cliente escribe frases. Primero se intenta esa lectura exacta; si no, se
+ * busca cada opción como palabra completa.
+ *
+ * `cantidad`: el número que ya se tomó como cantidad se quita una vez, para
+ * que en "2 de la 16" el 2 no cuente como talla. Si en la frase calzan dos
+ * opciones distintas del mismo detalle, no se elige ninguna: es mejor volver
+ * a preguntar que anotar la talla equivocada.
+ */
+export function detalleEnFrase(service: Service, texto: string, cantidad?: number): LecturaDetalles {
+  const exacta = leerDetalles(service, texto);
+  if (exacta.variante) return exacta;
+  const detalles = detallesDe(service);
+  if (detalles.length === 0) return exacta;
+
+  let t = doblar(texto);
+  if (cantidad !== undefined) t = t.replace(new RegExp(`(^|[^a-z0-9])${cantidad}([^a-z0-9]|$)`), "$1$2");
+  const encontrados: LecturaDetalles["encontrados"] = [];
+  const faltan: VariantesItem[] = [];
+  let varias = false;
+  for (const d of detalles) {
+    const calzan = d.opciones.filter((o) => new RegExp(`(^|[^a-z0-9])${escapar(doblar(o))}([^a-z0-9]|$)`).test(t));
+    if (calzan.length === 1) encontrados.push({ nombre: d.nombre, opcion: calzan[0] });
+    else faltan.push(d);
+    if (calzan.length > 1) varias = true;
+  }
+  if (faltan.length > 0) return { encontrados, faltan, ...(varias && { varias: true as const }) };
+  const variante = detalles.length === 1 ? encontrados[0].opcion : encontrados.map((e) => `${e.nombre} ${e.opcion}`).join(", ");
+  return { variante, encontrados, faltan };
+}
+
 /** "Talla: 30, 32 · Color: Blanco, Azul" — las opciones reales, armadas por el motor. */
 function listaOpciones(detalles: VariantesItem[]): string {
   return detalles.map((d) => `${d.nombre}: ${d.opciones.join(", ")}`).join(" · ");
@@ -93,21 +129,35 @@ function nombresDetalles(detalles: VariantesItem[]): string {
  * La pregunta cuando a una línea del carrito le faltan los detalles. Con un
  * solo detalle se conserva el texto de T-104 tal cual.
  */
-export function preguntaDetalles(service: Service, nombreProducto: string, trato: Trato = "usted"): string {
+export function preguntaDetalles(
+  service: Service,
+  nombreProducto: string,
+  trato: Trato = "usted",
+  agotadas: string[] = [],
+  ofrecerVarias = true,
+): string {
   const detalles = detallesDe(service);
+  // T-219: el motor sin IA anota una opción por mensaje; no se le promete al
+  // cliente que puede pedir varias de una vez si después no se le entiende.
+  const varias = (usted: string, tu: string) => (ofrecerVarias ? segunTrato(trato, usted, tu) : "");
   if (detalles.length === 1) {
     const d = detalles[0];
+    // T-219: se ofrecen solo las que tienen unidades. Las agotadas llegan de
+    // afuera (`opcionesAgotadas`) porque `stock-opcion.ts` ya importa este
+    // archivo y no se quiere un import circular.
+    const hay = d.opciones.filter((o) => !agotadas.includes(o));
+    const lista = (hay.length > 0 ? hay : d.opciones).join(", ");
     return segunTrato(
       trato,
-      `¿En qué ${d.nombre.toLowerCase()} quiere el ${nombreProducto}? Tenemos: ${d.opciones.join(", ")}. Si quiere varias, dígame cuántas de cada una 🙌`,
-      `¿En qué ${d.nombre.toLowerCase()} quieres el ${nombreProducto}? Tenemos: ${d.opciones.join(", ")}. Si quieres varias, dime cuántas de cada una 🙌`,
-    );
+      `¿En qué ${d.nombre.toLowerCase()} quiere el ${nombreProducto}? Tenemos: ${lista}.`,
+      `¿En qué ${d.nombre.toLowerCase()} quieres el ${nombreProducto}? Tenemos: ${lista}.`,
+    ) + varias(" Si quiere varias, dígame cuántas de cada una 🙌", " Si quieres varias, dime cuántas de cada una 🙌");
   }
   return segunTrato(
     trato,
-    `¿Qué ${nombresDetalles(detalles)} quiere el ${nombreProducto}? Tenemos ${listaOpciones(detalles)}. Si quiere varias combinaciones, dígame cuántas de cada una 🙌`,
-    `¿Qué ${nombresDetalles(detalles)} quieres el ${nombreProducto}? Tenemos ${listaOpciones(detalles)}. Si quieres varias combinaciones, dime cuántas de cada una 🙌`,
-  );
+    `¿Qué ${nombresDetalles(detalles)} quiere el ${nombreProducto}? Tenemos ${listaOpciones(detalles)}.`,
+    `¿Qué ${nombresDetalles(detalles)} quieres el ${nombreProducto}? Tenemos ${listaOpciones(detalles)}.`,
+  ) + varias(" Si quiere varias combinaciones, dígame cuántas de cada una 🙌", " Si quieres varias combinaciones, dime cuántas de cada una 🙌");
 }
 
 /**
@@ -115,17 +165,24 @@ export function preguntaDetalles(service: Service, nombreProducto: string, trato
  * parte (la talla pero no el color), se le pide SOLO lo que falta: volver a
  * preguntar todo haría parecer que el bot no lo escuchó.
  */
-export function respuestaDetalleInvalido(service: Service, texto: string, nombreProducto: string, trato: Trato = "usted"): string {
+export function respuestaDetalleInvalido(
+  service: Service,
+  texto: string,
+  nombreProducto: string,
+  trato: Trato = "usted",
+  agotadas: string[] = [],
+  ofrecerVarias = true,
+): string {
   const detalles = detallesDe(service);
   if (detalles.length === 1) {
-    return `No tenemos esa ${detalles[0].nombre.toLowerCase()} en el ${nombreProducto}. ${preguntaDetalles(service, nombreProducto, trato)}`;
+    return `No tenemos esa ${detalles[0].nombre.toLowerCase()} en el ${nombreProducto}. ${preguntaDetalles(service, nombreProducto, trato, agotadas, ofrecerVarias)}`;
   }
   const { encontrados, faltan } = leerDetalles(service, texto);
   if (encontrados.length > 0) {
     const elegido = encontrados.map((e) => `${e.nombre} ${e.opcion}`).join(", ");
     return `Para el ${nombreProducto} (${elegido}), ¿qué ${nombresDetalles(faltan)} ${segunTrato(trato, "quiere", "quieres")}? Tenemos ${listaOpciones(faltan)}.`;
   }
-  return `No tenemos esa opción en el ${nombreProducto}. ${preguntaDetalles(service, nombreProducto, trato)}`;
+  return `No tenemos esa opción en el ${nombreProducto}. ${preguntaDetalles(service, nombreProducto, trato, agotadas, ofrecerVarias)}`;
 }
 
 /** Cómo se lee la combinación en el resumen: con un detalle "Talla 30"; con varios, ya viene armada. */
