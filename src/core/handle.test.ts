@@ -512,8 +512,10 @@ describe("handleIncoming — valida y descuenta stock al pedir aprobación (T-21
     await inventory.setStock("tienda-1", "harina::8", 5);
     const notifier = fakeNotifier();
     const paso = (t: string) => handleIncoming(msg(t), conTallas, repo, new Date(), undefined, undefined, undefined, notifier, inventory, "tienda-1");
-    for (const t of ["harina", "Laura", "2", "no, eso es todo"]) await paso(t);
-    // La talla la anota la IA en una conversación real; aquí se pone directo.
+    // T-219: el motor sin IA ya pide la talla y no anota una agotada; aquí se
+    // fuerza la 6 para probar la defensa del final (el inventario al confirmar),
+    // que es la que vale si la talla se vende mientras el cliente decide.
+    for (const t of ["harina", "Laura", "2", "8", "no, eso es todo"]) await paso(t);
     repo.leads[0].items = [{ serviceId: "harina", cantidad: 2, variante: "6" }];
 
     const { messages } = await paso("sí");

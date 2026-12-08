@@ -75,7 +75,7 @@ import {
 } from "@/core/engine/flows/pedido";
 import { formatoPrecio, otrosPreciosDe } from "@/core/moneda";
 import type { AgentAction } from "@/core/ai/agent-schema";
-import { opcionesAgotadas } from "@/core/catalogo/stock-opcion";
+import { opcionesAgotadas, respuestaOpcionAgotada } from "@/core/catalogo/stock-opcion";
 import { datosCompletos, mensajeDeCierre, type DatosCierre } from "@/core/engine/cierre-tienda";
 import {
   configDePago,
@@ -303,7 +303,8 @@ export function preguntaQueFaltaPedido(lead: Lead, config: BusinessConfig): stri
  */
 function preguntaVariante(service: Service, trato: Trato = "usted"): string {
   // T-123: con varios detalles pregunta todos juntos (ver `detalles.ts`).
-  return preguntaDetalles(service, nombreItem(service), trato);
+  // T-219: solo las tallas con unidades, igual que el motor sin IA.
+  return preguntaDetalles(service, nombreItem(service), trato, opcionesAgotadas(service));
 }
 
 /**
@@ -844,6 +845,7 @@ export async function runAgentTurn(
       varianteRechazada.texto,
       nombreItem(varianteRechazada.servicio),
       tratoDe(config),
+      opcionesAgotadas(varianteRechazada.servicio),
     );
   } else if (preguntarFaltante) {
     respuestaFinal = preguntaQueFaltaPedido(lead, config);
@@ -1003,15 +1005,9 @@ export function fotosAMostrar(
     }));
 }
 
-/** T-201: "La talla 6 del Jean de prueba está agotada. Tenemos: 8 y 10. ¿Cuál le sirve?" */
-export function respuestaOpcionAgotada(servicio: Service, opcion: string, nombreProducto: string, trato: Trato = "usted"): string {
-  const detalle = detallesDe(servicio)[0]?.nombre.toLowerCase() ?? "opción";
-  const agotadas = opcionesAgotadas(servicio);
-  const hay = (detallesDe(servicio)[0]?.opciones ?? []).filter((o) => !agotadas.includes(o));
-  if (hay.length === 0) return `El ${nombreProducto} está agotado en todas las ${detalle}s por ahora.`;
-  const lista = hay.length === 1 ? hay[0] : `${hay.slice(0, -1).join(", ")} y ${hay.at(-1)}`;
-  return `La ${detalle} ${opcion} del ${nombreProducto} está agotada. Tenemos: ${lista}. ${segunTrato(trato, "¿Cuál le sirve?", "¿Cuál te sirve?")}`;
-}
+// T-219: vive en `stock-opcion.ts` porque el motor sin IA también la usa; se
+// re-exporta para no cambiar a quien ya la importaba desde aquí.
+export { respuestaOpcionAgotada } from "@/core/catalogo/stock-opcion";
 
 /** T-185: el último mensaje del asistente le pedía el nombre al cliente. */
 const PIDE_NOMBRE = /\b(su nombre|tu nombre|a nombre de quien|como (le|te|lo|la) llamo|con quien tengo el gusto)\b/;

@@ -85,6 +85,7 @@ const ETAPAS_PENDIENTES = new Set<Lead["stage"]>([
   "esperando_entrega",
   "esperando_direccion",
   "esperando_cantidad",
+  "esperando_detalle",
   "carrito_abierto",
 ]);
 
