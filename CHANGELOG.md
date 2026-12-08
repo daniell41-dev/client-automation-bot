@@ -7,6 +7,7 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 ## [Sin publicar]
 
 ### Asistente
+- **Cada respuesta cuesta un poco menos (T-208).** El asistente recibe solo las instrucciones que aplican a cada negocio (una tienda sin agenda no recibe las de fechas; una con mensaje de cierre no recibe las de modalidad y resumen): unos 6% menos de tokens por respuesta, con el examen aprobando 33 de 34.
 - **El asistente ofrece solo lo que queda (T-198).** Antes veía las unidades por talla que la dueña escribió en el Catálogo, no las que quedan después de las ventas: una talla agotada por pedidos se seguía ofreciendo y solo se frenaba al confirmar. Ahora ve lo que queda de verdad en cada mensaje.
 
 ### Portal de la dueña
