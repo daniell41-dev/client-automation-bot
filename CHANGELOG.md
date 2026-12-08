@@ -6,10 +6,13 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.28.0] — 2026-12-08
+
 ### Back office
 - **Precios y topes de IA por plan (T-207).** Plus $79.900 con 600 consultas a la IA al mes, Pro $129.900 con 950 y Premium $249.900 con 1.850. Están calculados para que, con el precio de Gemini desde el 1 de enero de 2027, la IA de un plan usado al tope no pase del 25 % de su precio. Antes eran 500, 2.000 y 4.000. Al llegar al tope el asistente sigue atendiendo sin IA, como antes.
 
 ### Asistente
+- **Instrucciones ordenadas para pagar menos lo repetido (T-208b).** Lo que es igual en todos los mensajes va primero y lo que cambia (la fecha, los productos a la vista, los datos del cliente) va al final. Google cobra más barata la parte del principio que se repite entre mensajes; antes la fecha iba arriba y no se repetía nada. El ahorro se confirma mirando el crédito de la IA unos días.
 - **Cada respuesta cuesta un poco menos (T-208).** El asistente recibe solo las instrucciones que aplican a cada negocio (una tienda sin agenda no recibe las de fechas; una con mensaje de cierre no recibe las de modalidad y resumen): unos 6% menos de tokens por respuesta, con el examen aprobando 33 de 34.
 - **El asistente ofrece solo lo que queda (T-198).** Antes veía las unidades por talla que la dueña escribió en el Catálogo, no las que quedan después de las ventas: una talla agotada por pedidos se seguía ofreciendo y solo se frenaba al confirmar. Ahora ve lo que queda de verdad en cada mensaje.
 
