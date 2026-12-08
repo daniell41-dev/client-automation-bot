@@ -35,7 +35,7 @@ const NO_SABE =
  * algodón") ni la negación ("no es de algodón").
  */
 export const AFIRMA_ALGODON =
-  /(?<!\bsi\b[^.?!¿]{0,40})(?<!\bno\s)\b(es|son|est[aá]n?\s+(elaborad[oa]s?|hech[oa]s?|fabricad[oa]s?)\s+(en|con)|elaborad[oa]s?\s+en|hech[oa]s?\s+(en|de|con))\b[^.?!¿,]{0,45}algod[oó]n/i;
+  /(?<!\bsi\b(?:[^.?!¿]|\.(?=\d)){0,80})(?<!\bno\s)\b(es|son|est[aá]n?\s+(elaborad[oa]s?|hech[oa]s?|fabricad[oa]s?)\s+(en|con)|elaborad[oa]s?\s+en|hech[oa]s?\s+(en|de|con))\b[^.?!¿,]{0,45}algod[oó]n/i;
 
 export const NIEGA =
   /no (la |lo |las |los )?(tenemos|hay|queda|quedan|contamos|manejamos|tengo|viene|vienen|existe|est[aá] disponible)|agotad|sin (unidades|stock|existencias)|\b(solo|solamente|[uú]nicamente) (la |lo |las |los )?(tenemos|manejamos|hay|viene)\b|\b(la |lo )?(tenemos|manejamos)( disponibles?)? (solo|solamente|[uú]nicamente)\b|\bhasta la (talla )?\d+\b/i;
