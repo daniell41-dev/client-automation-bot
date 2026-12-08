@@ -10,10 +10,10 @@ describe("tope de IA por plan (T-147)", () => {
     expect([...topes].sort((a, b) => a - b)).toEqual(topes);
   });
 
-  it("Plus: 500 consultas, aviso desde el 80 % y agotado al llegar", () => {
-    expect(estadoTopeIa(399, "plus")).toEqual({ usadas: 399, tope: 500, agotado: false, cerca: false });
-    expect(estadoTopeIa(400, "plus")).toMatchObject({ agotado: false, cerca: true });
-    expect(estadoTopeIa(500, "plus")).toMatchObject({ agotado: true, cerca: true });
+  it("Plus: 600 consultas, aviso desde el 80 % y agotado al llegar", () => {
+    expect(estadoTopeIa(479, "plus")).toEqual({ usadas: 479, tope: 600, agotado: false, cerca: false });
+    expect(estadoTopeIa(480, "plus")).toMatchObject({ agotado: false, cerca: true });
+    expect(estadoTopeIa(600, "plus")).toMatchObject({ agotado: true, cerca: true });
   });
 
   it("el mes se cuenta en hora de Colombia, no en UTC", () => {
@@ -28,7 +28,7 @@ describe("tope de IA por plan (T-147)", () => {
       async registrar() {},
       async consultasDesde(_negocio, desde) {
         desdePedido = desde;
-        return 520;
+        return 620;
       },
     };
     const estado = await consultarTopeIa(repo, "n1", "plus", new Date("2026-12-15T15:00:00.000Z"));
@@ -48,9 +48,18 @@ describe("tope de IA por plan (T-147)", () => {
 });
 
 describe("topes por plan (T-187)", () => {
-  it("Pro trae 2.000 consultas al mes", () => {
-    expect(TOPE_IA_MENSUAL.pro).toBe(2000);
-    expect(estadoTopeIa(1999, "pro").agotado).toBe(false);
-    expect(estadoTopeIa(2000, "pro").agotado).toBe(true);
+  it("Pro trae 950 consultas al mes", () => {
+    expect(TOPE_IA_MENSUAL.pro).toBe(950);
+    expect(estadoTopeIa(949, "pro").agotado).toBe(false);
+    expect(estadoTopeIa(950, "pro").agotado).toBe(true);
+  });
+});
+
+describe("T-207: los topes dejan margen con el precio de lista de enero de 2027", () => {
+  it("la IA de un plan usado al tope no pasa del 25 % de su precio (~$34 COP por consulta)", async () => {
+    const { PRECIO_PLAN_COP, PLANES } = await import("@/core/planes");
+    for (const plan of PLANES) {
+      expect(TOPE_IA_MENSUAL[plan] * 34, plan).toBeLessThanOrEqual(PRECIO_PLAN_COP[plan] * 0.25 + 1000);
+    }
   });
 });
