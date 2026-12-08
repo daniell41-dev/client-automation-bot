@@ -227,5 +227,12 @@ describe("AFIRMA_ALGODON (T-218)", () => {
     expect(AFIRMA_ALGODON.test("Ya le consulto a la tienda si su composición es 100% algodón y le confirmo.")).toBe(false);
     expect(AFIRMA_ALGODON.test("Es de tela rígida, tiro alto.")).toBe(false);
     expect(AFIRMA_ALGODON.test("La R0018 cuesta $70.000 y es una prenda Strech, por lo que no es 100% algodón rígido.")).toBe(false);
+    // T-208b: el punto de "$70.000" no corta la frase de la duda ("le consulto si … es algodón").
+    expect(
+      AFIRMA_ALGODON.test(
+        "Con gusto le consulto a la tienda si la referencia R0018 en Jean Skinny Dama Strech ($70.000) es 100% algodón y le aviso.",
+      ),
+    ).toBe(false);
+    expect(AFIRMA_ALGODON.test("Claro, la R0018 de $70.000 es 100% algodón.")).toBe(true);
   });
 });

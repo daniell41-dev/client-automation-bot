@@ -651,3 +651,35 @@ describe("T-208: solo las acciones que aplican a este negocio", () => {
     expect(agenda).toContain('"tipo": "confirmar"');
   });
 });
+
+describe("buildAgentSystemPrompt — lo fijo primero (T-208b)", () => {
+  // Google cobra más barata la parte del principio que se repite idéntica
+  // entre llamadas: lo que cambia en cada mensaje tiene que ir al final.
+  function prefijoComun(a: string, b: string): number {
+    let i = 0;
+    while (i < a.length && a[i] === b[i]) i++;
+    return i;
+  }
+
+  it("dos mensajes distintos, otro día y otro cliente comparten todo hasta la parte del negocio", () => {
+    const a = buildAgentSystemPrompt(baseInput);
+    const b = buildAgentSystemPrompt({
+      ...baseInput,
+      message: "cuánto vale la limpieza",
+      nowISO: "2026-09-13T20:00:00.000Z",
+      services: [baseInput.services[0]],
+      lead: { yaConfirmado: false, offTopicCount: 0, name: "Ana" },
+    });
+    const comun = prefijoComun(a, b);
+    // Todo lo del negocio (incluido "Eres Isabella…") queda dentro del prefijo común.
+    expect(a.slice(0, comun)).toContain("Eres Isabella");
+    expect(a.slice(0, comun)).toContain("Acciones disponibles");
+    expect(a.indexOf("Hoy es")).toBeGreaterThan(a.indexOf("Eres Isabella"));
+  });
+
+  it("mostrar_foto depende de que el negocio tenga fotos, no de lo que se ve en este turno", () => {
+    const sinFotoALaVista = buildAgentSystemPrompt({ ...baseInput, tieneFotos: true });
+    expect(sinFotoALaVista).toContain('"mostrar_foto"');
+    expect(buildAgentSystemPrompt({ ...baseInput, tieneFotos: false })).not.toContain('"mostrar_foto"');
+  });
+});
