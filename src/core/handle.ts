@@ -843,6 +843,12 @@ export async function handleIncoming(
   let usedAgent = false;
   let session: SessionMemory | undefined;
   let motivoFallback: string | undefined;
+  // T-198: la IA ve las unidades que quedan después de las ventas, no las que
+  // escribió la dueña. T-219: el motor sin IA también, para no ofrecer ni
+  // anotar una talla que ya se vendió. Se lee una sola vez por mensaje.
+  let configConStock: BusinessConfig | undefined;
+  const conStock = async () =>
+    (configConStock ??= inventory ? await conStockReal(config, inventory, negocioParaStock ?? config.slug) : config);
 
   if (modoAgente) {
     if (llm && sessionRepo && persona) {
@@ -850,9 +856,7 @@ export async function handleIncoming(
       // no, la IA seguía viendo el nombre y el pedido viejos en la
       // conversación aunque los datos guardados ya estuvieran en blanco.
       session = await getOrCreateSession(sessionRepo, message, reiniciarHilo || isResetRequest(message.text));
-      // T-198: la IA ve las unidades que quedan después de las ventas, no las que escribió la dueña.
-      const configParaIA = inventory ? await conStockReal(config, inventory, negocioParaStock ?? config.slug) : config;
-      result = await runAgentTurn(existing, message, configParaIA, llm, persona, session.history, now);
+      result = await runAgentTurn(existing, message, await conStock(), llm, persona, session.history, now);
       usedAgent = result !== null;
       if (!usedAgent) {
         motivoFallback = "la IA no devolvió un turno válido para este mensaje (ver logs)";
@@ -863,7 +867,7 @@ export async function handleIncoming(
   }
 
   if (!result) {
-    result = respond(existing, message, config, now);
+    result = respond(existing, message, await conStock(), now);
   }
 
   // T-205: el cliente mandó sus datos para cerrar (cierre a la manera de la
@@ -947,7 +951,7 @@ export async function handleIncoming(
           history: [],
         });
         if (interpreted) {
-          result = respond(existing, { ...message, text: interpreted }, config, now);
+          result = respond(existing, { ...message, text: interpreted }, await conStock(), now);
         }
       } catch (err) {
         console.error("[AI] interpret falló, sigue con el fallback:", err);

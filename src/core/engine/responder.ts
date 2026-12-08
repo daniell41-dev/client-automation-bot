@@ -39,10 +39,16 @@ import { modoDelItem } from "@/core/engine/modo-item";
 import {
   agregarAlCarrito,
   esDomicilio,
+  faltaVariante,
   lineasEntrega,
+  nombreItem,
   pareceDireccion,
+  quitarDelCarrito,
   resumenCarrito,
 } from "@/core/engine/flows/pedido";
+import { detalleEnFrase, detallesDe, preguntaDetalles, respuestaDetalleInvalido } from "@/core/engine/detalles";
+import { opcionesAgotadas, respuestaOpcionAgotada } from "@/core/catalogo/stock-opcion";
+import { segunTrato, tratoDe } from "@/core/ai/trato";
 import { formatoPrecio } from "@/core/moneda";
 
 export interface RespondResult {
@@ -309,7 +315,70 @@ export function respond(
     };
   };
 
+  const trato = tratoDe(config);
+
+  /**
+   * T-219: el motor sin IA no pedía la talla. Atiende toda la conversación
+   * cuando el negocio llega al tope de IA del mes (o la IA falla), y la dueña
+   * de una tienda de ropa recibía pedidos sin talla. Ahora, antes de seguir,
+   * se pregunta el detalle que le falte a cualquier línea del carrito,
+   * ofreciendo solo las opciones con unidades. `null` si no falta ninguno.
+   */
+  const pedirDetalle = (): { text: string; options?: string[] } | null => {
+    const falta = faltaVariante(lead.items ?? [], config.services);
+    if (!falta) return null;
+    const { service } = falta;
+    const agotadas = opcionesAgotadas(service);
+    const detalles = detallesDe(service);
+    if (detalles.length === 1 && detalles[0].opciones.every((o) => agotadas.includes(o))) {
+      // Todas agotadas: no hay qué preguntar. Se saca del carrito y se sigue
+      // con lo demás, en vez de dejar al cliente atascado eligiendo talla.
+      lead.items = quitarDelCarrito(lead.items, service.id);
+      const aviso = respuestaOpcionAgotada(service, "", nombreItem(service), trato);
+      if ((lead.items?.length ?? 0) > 0) {
+        const next = askAlgoMasText();
+        return { text: joinParts(aviso, next.text), options: next.options };
+      }
+      lead.stage = "menu_enviado";
+      return {
+        text: joinParts(aviso, segunTrato(trato, "¿Le muestro otro producto?", "¿Te muestro otro producto?")),
+        options: menuOptions(config),
+      };
+    }
+    lead.stage = "esperando_detalle";
+    lead.serviceId = service.id;
+    return { text: preguntaDetalles(service, nombreItem(service), trato, agotadas, false) };
+  };
+
+  /**
+   * T-219: anota la talla en la línea que la esperaba. Una talla agotada no se
+   * anota: se le dice cuáles hay (el mismo texto que usa la IA) y se sigue
+   * esperando. Antes el inventario lo frenaba recién al confirmar y el cliente
+   * no se enteraba a tiempo.
+   */
+  const anotarDetalle = (service: Service, variante: string): { text: string; options?: string[] } => {
+    if (opcionesAgotadas(service).includes(variante)) {
+      lead.stage = "esperando_detalle";
+      lead.serviceId = service.id;
+      return { text: respuestaOpcionAgotada(service, variante, nombreItem(service), trato) };
+    }
+    const actuales = lead.items ?? [];
+    const pendiente = actuales.find((i) => i.serviceId === service.id && i.variante === undefined);
+    // Se suma (no se reemplaza): si ya pidió 2 en talla 12 y ahora "1 más" en
+    // la 12, son 3; reemplazar dejaría 1.
+    lead.items = agregarAlCarrito(
+      actuales.filter((i) => i !== pendiente),
+      service.id,
+      pendiente?.cantidad ?? 1,
+      variante,
+    );
+    return pedirDetalle() ?? askAlgoMasText();
+  };
+
   const siguientePasoPedido = (): { text: string; options?: string[] } => {
+    // T-219: nunca se cierra un pedido con una línea sin talla.
+    const detalle = pedirDetalle();
+    if (detalle) return detalle;
     if (config.pedidos?.enabled && !lead.entrega) {
       lead.stage = "esperando_entrega";
       return { text: config.pedidos.pregunta, options: config.pedidos.opciones };
@@ -407,7 +476,54 @@ export function respond(
     }
     lead.items = agregarAlCarrito(lead.items, lead.serviceId, cantidad);
     if (lead.state === "nuevo") lead.state = "interesado";
-    const next = askAlgoMasText();
+    // T-219: "2 de la 16" trae la talla en la misma frase; si no, se pregunta.
+    const elegido = config.services.find((s) => s.id === lead.serviceId);
+    const dicho = elegido && detallesDe(elegido).length > 0 ? detalleEnFrase(elegido, message.text, cantidad).variante : undefined;
+    const next = elegido && dicho ? anotarDetalle(elegido, dicho) : pedirDetalle() ?? askAlgoMasText();
+    reply(next.text, next.options);
+    return { lead, messages };
+  }
+
+  // 1a-bis') T-219: a una línea del carrito le falta la talla (u otro detalle).
+  if (lead.stage === "esperando_detalle") {
+    const falta = faltaVariante(lead.items ?? [], config.services);
+    if (!falta) {
+      // Ya no falta nada (la dueña quitó los detalles del producto entre
+      // medio, por ejemplo): se sigue con el carrito.
+      const next = askAlgoMasText();
+      reply(next.text, next.options);
+      return { lead, messages };
+    }
+    const { service } = falta;
+    const agotadas = opcionesAgotadas(service);
+    const pregunta = preguntaDetalles(service, nombreItem(service), trato, agotadas, false);
+    const interrupted = interruption(pregunta);
+    if (interrupted) {
+      reply(interrupted.text, interrupted.options);
+      return { lead, messages };
+    }
+    const lectura = detalleEnFrase(service, message.text);
+    if (lectura.varias) {
+      // "1 de la 8 y 1 de la 12": el motor anota una a la vez. Se le dice así
+      // en vez de "No tenemos esa talla", que sería falso.
+      const linea = (lead.items ?? []).find((i) => i.serviceId === service.id && i.variante === undefined);
+      reply(
+        joinParts(
+          segunTrato(
+            trato,
+            `Anotemos una a la vez 🙏 ¿En cuál quiere las ${linea?.cantidad ?? 1} unidades? Después me dice si quiere agregar otra.`,
+            `Anotemos una a la vez 🙏 ¿En cuál quieres las ${linea?.cantidad ?? 1} unidades? Después me dices si quieres agregar otra.`,
+          ),
+          pregunta,
+        ),
+      );
+      return { lead, messages };
+    }
+    if (!lectura.variante) {
+      reply(respuestaDetalleInvalido(service, message.text, nombreItem(service), trato, agotadas, false));
+      return { lead, messages };
+    }
+    const next = anotarDetalle(service, lectura.variante);
     reply(next.text, next.options);
     return { lead, messages };
   }
