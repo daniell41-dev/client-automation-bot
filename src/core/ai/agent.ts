@@ -76,6 +76,7 @@ import {
 import { formatoPrecio, otrosPreciosDe } from "@/core/moneda";
 import type { AgentAction } from "@/core/ai/agent-schema";
 import { opcionesAgotadas, respuestaOpcionAgotada } from "@/core/catalogo/stock-opcion";
+import { cerradoParaPedidos, mensajeCerrado } from "@/core/engine/fuera-de-horario";
 import { datosCompletos, mensajeDeCierre, type DatosCierre } from "@/core/engine/cierre-tienda";
 import {
   configDePago,
@@ -188,6 +189,7 @@ function buildAgentInput(
     cierreTienda: !!config.pedidos?.mensajeCierre?.trim(),
     tieneAgenda: disponibles.some((s) => modoDelItem(s, config.catalogo) !== "pedido"),
     tieneFotos: disponibles.some((s) => !!s.foto),
+    ...(cerradoParaPedidos(config, now) && { cerradoHasta: cerradoParaPedidos(config, now)! }),
     pedidos: config.pedidos?.enabled
       ? {
           pregunta: config.pedidos.pregunta,
@@ -472,9 +474,22 @@ export async function runAgentTurn(
   // domicilio, y en la prueba real se perdían las dos (y con ellas el
   // resumen con el total, que solo aparece con el pedido completo).
   const ORDEN_ACCIONES: Partial<Record<string, number>> = { guardar_modalidad: -1 };
-  const acciones = [...aiResult.acciones].sort(
+  const ordenadas = [...aiResult.acciones].sort(
     (a, b) => (ORDEN_ACCIONES[a.tipo] ?? 0) - (ORDEN_ACCIONES[b.tipo] ?? 0),
   );
+  // T-221: cerrado (y el negocio no toma pedidos fuera de horario). Las
+  // instrucciones ya se lo dicen a la IA, pero no se confía en eso: lo que
+  // anota o confirma un pedido se descarta, y el cliente lee a qué hora abre.
+  // "confirmar" solo cuenta si es de un pedido: una cita para otro día se agenda igual.
+  const abreA = cerradoParaPedidos(config, now);
+  const esPedidoEnCurso = (lead.items?.length ?? 0) > 0 || ordenadas.some((a) => a.tipo === "guardar_cantidad");
+  const esDePedido = (a: (typeof ordenadas)[number]) =>
+    a.tipo === "guardar_cantidad" ||
+    a.tipo === "pedir_datos_cierre" ||
+    a.tipo === "datos_cierre" ||
+    (a.tipo === "confirmar" && esPedidoEnCurso);
+  const pedidoFrenado = abreA !== null && ordenadas.some(esDePedido);
+  const acciones = pedidoFrenado ? ordenadas.filter((a) => !esDePedido(a)) : ordenadas;
 
   let sawOffTopic = false;
   // T-104: producto al que la IA le quiso anotar una opción que no existe.
@@ -702,7 +717,7 @@ export async function runAgentTurn(
     if (elegida) lead.monedaPago = elegida;
   }
 
-  const declaroConfirmar = aiResult.acciones.some((a) => a.tipo === "confirmar");
+  const declaroConfirmar = acciones.some((a) => a.tipo === "confirmar");
   // T-205: con mensaje de cierre, un pedido no se cierra con resumen y
   // "¿confirma?": se cierra con los datos del cliente y el aviso a la dueña.
   const cierreTienda = esPedido && !!config.pedidos?.mensajeCierre?.trim();
@@ -928,6 +943,8 @@ export async function runAgentTurn(
       lead.offTopicCount = 0;
     }
   }
+
+  if (pedidoFrenado && abreA) respuestaFinal = mensajeCerrado(abreA, tratoDe(config));
 
   // T-54: una línea por turno con lo que la IA declaró y lo que quedó
   // guardado. Sin esto, cuando el bot "no muestra el resumen" en una prueba

@@ -161,3 +161,42 @@ export function validarCita(
     alternativa,
   };
 }
+
+/** 660 → "11:00 a. m."; 1290 → "9:30 p. m." — como se dice la hora en un chat. */
+function horaParaCliente(min: number): string {
+  const h24 = Math.floor(min / 60);
+  const m = (min % 60).toString().padStart(2, "0");
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${m} ${h24 < 12 ? "a. m." : "p. m."}`;
+}
+
+/**
+ * T-221: ¿el negocio atiende AHORA? Si no, cuándo abre ("hoy a las 11:00 a. m.",
+ * "mañana a las…", "el lunes a las…"). Sin horarios cargados, o sin ningún día
+ * abierto (config incompleta), se toma como abierto: es preferible atender a
+ * dejar al negocio sin ventas por un horario mal cargado.
+ */
+export function estadoAtencion(
+  horarios: DiaAtencion[] | undefined,
+  nowISO: string,
+  timezone: string,
+): { abierto: true } | { abierto: false; abre: string } {
+  const dias = (horarios ?? []).filter((d) => d.abierto && d.tramos.length > 0);
+  if (dias.length === 0) return { abierto: true };
+  const { dow, minutos } = horaLocal(nowISO, timezone);
+  const hoy = dias.find((d) => d.dow === dow);
+  if (hoy?.tramos.some((t) => minutos >= parseHora(t.desde) && minutos < parseHora(t.hasta))) {
+    return { abierto: true };
+  }
+  // El próximo tramo: primero lo que queda de hoy, después los días siguientes.
+  for (let suma = 0; suma <= 7; suma++) {
+    const d = dias.find((x) => x.dow === (dow + suma) % 7);
+    if (!d) continue;
+    const inicios = d.tramos.map((t) => parseHora(t.desde)).sort((a, b) => a - b);
+    const inicio = suma === 0 ? inicios.find((i) => i > minutos) : inicios[0];
+    if (inicio === undefined) continue;
+    const cuando = suma === 0 ? "hoy" : suma === 1 ? "mañana" : `el ${NOMBRES_DIA[d.dow]}`;
+    return { abierto: false, abre: `${cuando} a las ${horaParaCliente(inicio)}` };
+  }
+  return { abierto: true };
+}

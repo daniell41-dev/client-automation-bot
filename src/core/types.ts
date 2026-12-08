@@ -287,6 +287,13 @@ export interface PedidosConfig {
    * WhatsApp y se pausa con ese cliente. `{producto}` se cambia por lo elegido.
    */
   mensajeCierre?: string;
+  /**
+   * T-221: fuera del horario de atención no se toman pedidos: el asistente
+   * responde preguntas y dice a qué hora abre. Un restaurante cerrado no puede
+   * recibir un pedido y un pago a las 11 de la noche; una tienda que envía al
+   * día siguiente sí quiere los pedidos de la noche, por eso es un interruptor.
+   */
+  soloEnHorario?: boolean;
 }
 
 /** T-45: tipo de cuenta, para que el cliente sepa cómo transferir. */

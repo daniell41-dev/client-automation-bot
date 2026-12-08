@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Asistente
+- **Cerrado, no se toman pedidos (T-221).** Interruptor nuevo en Citas y reservas → Horarios de atención: "No tomar pedidos fuera de este horario". Encendido, si un cliente quiere pedir con el negocio cerrado, el asistente le responde sus preguntas (qué hay, precios) y le dice a qué hora abre ("Abrimos mañana a las 11:00 a. m."), sin anotar el pedido ni pedir el pago. Viene encendido en los restaurantes nuevos; en los que ya existen hay que encenderlo. Apagado (lo normal en una tienda que envía al día siguiente), todo sigue igual.
+
 ## [1.29.0] — 2026-12-08
 
 ### Asistente
