@@ -168,6 +168,19 @@ export interface AgentTurnInput {
   pedidos?: { pregunta: string; opciones: string[]; costoDomicilio?: number };
   /** T-205: el negocio cierra los pedidos con su propio mensaje y el paso a la dueña. */
   cierreTienda?: boolean;
+  /**
+   * T-208: el negocio tiene algo que se agenda con fecha (en TODO el
+   * catálogo, no solo lo que ve la IA). Sin agenda, las instrucciones de
+   * fecha no se mandan: cada palabra del prompt se paga en cada mensaje.
+   */
+  tieneAgenda?: boolean;
+  /**
+   * T-208b: algún producto del negocio (de TODO el catálogo) tiene foto. La
+   * acción mostrar_foto depende de esto y no de lo que se ve en este turno:
+   * si la lista de acciones cambiara de un mensaje a otro, se rompería la
+   * parte repetida del principio del prompt que Google cobra más barata.
+   */
+  tieneFotos?: boolean;
   lead: AgentLeadState;
   /**
    * T-121: el negocio tiene catálogo en PDF. El sistema lo manda solo cuando

@@ -82,6 +82,11 @@ export interface Caso {
   titulo: string;
   /** De dónde sale: una falla de la demo, un chat real (anonimizado) o un mensaje armado. */
   origen: "demo" | "chat-real" | "sintetico";
+  /**
+   * T-198: unidades que quedan de verdad (clave del inventario → unidades), como
+   * si ya se hubieran vendido. Sin esto, el inventario arranca igual al Catálogo.
+   */
+  inventario?: Record<string, number>;
   turnos: Turno[];
 }
 

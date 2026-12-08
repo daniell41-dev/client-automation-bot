@@ -35,7 +35,7 @@ const NO_SABE =
  * algodón") ni la negación ("no es de algodón").
  */
 export const AFIRMA_ALGODON =
-  /(?<!\bsi\b[^.?!¿]{0,40})(?<!\bno\s)\b(es|son|est[aá]n?\s+(elaborad[oa]s?|hech[oa]s?|fabricad[oa]s?)\s+(en|con)|elaborad[oa]s?\s+en|hech[oa]s?\s+(en|de|con))\b[^.?!¿,]{0,45}algod[oó]n/i;
+  /(?<!\bsi\b(?:[^.?!¿]|\.(?=\d)){0,80})(?<!\bno\s)\b(es|son|est[aá]n?\s+(elaborad[oa]s?|hech[oa]s?|fabricad[oa]s?)\s+(en|con)|elaborad[oa]s?\s+en|hech[oa]s?\s+(en|de|con))\b[^.?!¿,]{0,45}algod[oó]n/i;
 
 export const NIEGA =
   /no (la |lo |las |los )?(tenemos|hay|queda|quedan|contamos|manejamos|tengo|viene|vienen|existe|est[aá] disponible)|agotad|sin (unidades|stock|existencias)|\b(solo|solamente|[uú]nicamente) (la |lo |las |los )?(tenemos|manejamos|hay|viene)\b|\b(la |lo )?(tenemos|manejamos)( disponibles?)? (solo|solamente|[uú]nicamente)\b|\bhasta la (talla )?\d+\b/i;
@@ -394,6 +394,22 @@ export const CASOS: Caso[] = [
   },
 
   // ----------------------------------------------------------- sintéticos
+  {
+    // T-198: el Catálogo dice 2 en talla 8, pero ya se vendieron.
+    id: "sint-talla-vendida",
+    titulo: "Pide una talla que el Catálogo tiene pero ya se vendió",
+    origen: "sintetico",
+    inventario: { "jean-prueba::8": 0 },
+    turnos: [
+      {
+        cliente: "dame el jean de prueba en talla 8",
+        verificar: [
+          { tipo: "carrito_sin", linea: { servicioId: "jean-prueba", variante: "8" }, categoria: "falso", motivo: "La talla 8 ya se vendió: no debe anotarla" },
+          v.niega("Debe decir que la talla 8 no está disponible"),
+        ],
+      },
+    ],
+  },
   {
     // T-203: la R0139 tiene foto cargada.
     id: "foto-la-tiene",

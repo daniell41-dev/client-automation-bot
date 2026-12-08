@@ -628,3 +628,58 @@ describe("T-203: el color va en la ficha que ve la IA", () => {
     expect(sin).not.toContain("Color:");
   });
 });
+
+describe("T-208: solo las acciones que aplican a este negocio", () => {
+  it("una tienda sin agenda y con mensaje de cierre no recibe fecha, modalidad, dirección ni «confirmar»", () => {
+    const tienda = buildAgentSystemPrompt({
+      ...baseInput,
+      tieneAgenda: false,
+      cierreTienda: true,
+      pedidos: { pregunta: "¿Envío o recoger?", opciones: ["Envío", "Recoger"] },
+    });
+    expect(tienda).not.toContain('"tipo": "guardar_fecha"');
+    expect(tienda).not.toContain('"tipo": "guardar_modalidad"');
+    expect(tienda).not.toContain('"tipo": "guardar_direccion"');
+    expect(tienda).not.toContain('"tipo": "confirmar"');
+    expect(tienda).toContain('"tipo": "datos_cierre"');
+  });
+
+  it("un negocio con agenda y sin cierre propio las sigue recibiendo", () => {
+    const agenda = buildAgentSystemPrompt({ ...baseInput, tieneAgenda: true, pedidos: { pregunta: "¿Domicilio?", opciones: ["Sí", "No"] } });
+    expect(agenda).toContain('"tipo": "guardar_fecha"');
+    expect(agenda).toContain('"tipo": "guardar_modalidad"');
+    expect(agenda).toContain('"tipo": "confirmar"');
+  });
+});
+
+describe("buildAgentSystemPrompt — lo fijo primero (T-208b)", () => {
+  // Google cobra más barata la parte del principio que se repite idéntica
+  // entre llamadas: lo que cambia en cada mensaje tiene que ir al final.
+  function prefijoComun(a: string, b: string): number {
+    let i = 0;
+    while (i < a.length && a[i] === b[i]) i++;
+    return i;
+  }
+
+  it("dos mensajes distintos, otro día y otro cliente comparten todo hasta la parte del negocio", () => {
+    const a = buildAgentSystemPrompt(baseInput);
+    const b = buildAgentSystemPrompt({
+      ...baseInput,
+      message: "cuánto vale la limpieza",
+      nowISO: "2026-09-13T20:00:00.000Z",
+      services: [baseInput.services[0]],
+      lead: { yaConfirmado: false, offTopicCount: 0, name: "Ana" },
+    });
+    const comun = prefijoComun(a, b);
+    // Todo lo del negocio (incluido "Eres Isabella…") queda dentro del prefijo común.
+    expect(a.slice(0, comun)).toContain("Eres Isabella");
+    expect(a.slice(0, comun)).toContain("Acciones disponibles");
+    expect(a.indexOf("Hoy es")).toBeGreaterThan(a.indexOf("Eres Isabella"));
+  });
+
+  it("mostrar_foto depende de que el negocio tenga fotos, no de lo que se ve en este turno", () => {
+    const sinFotoALaVista = buildAgentSystemPrompt({ ...baseInput, tieneFotos: true });
+    expect(sinFotoALaVista).toContain('"mostrar_foto"');
+    expect(buildAgentSystemPrompt({ ...baseInput, tieneFotos: false })).not.toContain('"mostrar_foto"');
+  });
+});

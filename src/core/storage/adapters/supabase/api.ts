@@ -294,6 +294,8 @@ export interface SupabaseDb {
   updateDuenaEscribio(negocioId: string, cuandoISO: string): Promise<void>;
   /** T-59: última vez que escribió la dueña, o `null`. */
   selectDuenaEscribio(negocioId: string): Promise<string | null>;
+  /** T-199b: una pregunta que el asistente no supo responder (migración 0039). */
+  insertPregunta(row: { negocio_id: string; contacto: string; cliente: string | null; pregunta: string }): Promise<void>;
   /** T-39: vía `reclamar_aviso_resumen` (migración 0020). */
   claimAvisoResumen(negocioId: string, minutos: number): Promise<boolean>;
   updateComprobanteEstado(id: string, estado: string): Promise<void>;
@@ -680,6 +682,11 @@ class RealSupabaseDb implements SupabaseDb {
       .maybeSingle();
     if (error) throw error;
     return (data as { duena_escribio_at: string | null } | null)?.duena_escribio_at ?? null;
+  }
+
+  async insertPregunta(row: { negocio_id: string; contacto: string; cliente: string | null; pregunta: string }): Promise<void> {
+    const { error } = await this.client.from("preguntas_sin_respuesta").insert(row);
+    if (error) throw error;
   }
 
   async updatePedidoCodigoRetiro(id: string, codigo: string): Promise<void> {

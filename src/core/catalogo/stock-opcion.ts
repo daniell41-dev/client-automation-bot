@@ -24,7 +24,8 @@
  *   talla sin número vale 0. Para no controlar por talla se borran todas.
  */
 
-import type { CartItem, Service } from "@/core/types";
+import type { BusinessConfig, CartItem, Service } from "@/core/types";
+import type { InventoryRepository } from "@/core/storage/inventory-repository";
 import { detallesDe } from "@/core/engine/detalles";
 
 const SEPARADOR = "::";
@@ -162,4 +163,48 @@ export function cambiarStockDeOpcion(service: Service, opcion: string, unidades:
 export function filasQueCambiaron(antes: Service[], despues: Service[]): { clave: string; stock: number }[] {
   const previas = new Map(antes.flatMap(filasDeStock).map((f) => [f.clave, f.stock]));
   return despues.flatMap(filasDeStock).filter((f) => previas.get(f.clave) !== f.stock);
+}
+
+/** T-198: de a cuántas claves se pide el inventario (una consulta con cientos de claves no cabe en la URL). */
+const CLAVES_POR_CONSULTA = 150;
+
+/**
+ * T-198: el catálogo con las unidades que QUEDAN por talla (lo que descuentan
+ * las ventas, tabla `inventario`) en vez de las que escribió la dueña. Antes
+ * la IA veía el número del Catálogo: una talla agotada por pedidos se seguía
+ * ofreciendo y solo la frenaba el inventario al confirmar, cuando el cliente
+ * ya la había elegido. Es solo para lo que ve la IA: no se guarda.
+ *
+ * Si el inventario falla, devuelve el catálogo como estaba: mejor responder
+ * con el número de la dueña que no responder.
+ */
+export async function conStockReal(
+  config: BusinessConfig,
+  inventario: Pick<InventoryRepository, "getStock">,
+  negocio: string,
+): Promise<BusinessConfig> {
+  const conTallas = config.services
+    .map((s) => ({ s, mapa: stockPorOpcionDe(s) }))
+    .filter((x): x is { s: Service; mapa: Record<string, number> } => Boolean(x.mapa));
+  if (conTallas.length === 0) return config;
+  const claves = conTallas.flatMap(({ s, mapa }) => Object.keys(mapa).map((o) => claveStock(s.id, o)));
+  let reales: Record<string, number>;
+  try {
+    const partes = await Promise.all(
+      Array.from({ length: Math.ceil(claves.length / CLAVES_POR_CONSULTA) }, (_, i) =>
+        inventario.getStock(negocio, claves.slice(i * CLAVES_POR_CONSULTA, (i + 1) * CLAVES_POR_CONSULTA)),
+      ),
+    );
+    reales = Object.assign({}, ...partes);
+  } catch (err) {
+    console.error("[Stock] no se pudo leer el inventario; la IA ve las unidades del Catálogo:", err);
+    return config;
+  }
+  const porId = new Map(
+    conTallas.map(({ s, mapa }) => {
+      const quedan = Object.fromEntries(Object.entries(mapa).map(([o, n]) => [o, reales[claveStock(s.id, o)] ?? n]));
+      return [s.id, { ...s, stockPorOpcion: quedan, stock: Object.values(quedan).reduce((a, b) => a + b, 0) }];
+    }),
+  );
+  return { ...config, services: config.services.map((s) => porId.get(s.id) ?? s) };
 }

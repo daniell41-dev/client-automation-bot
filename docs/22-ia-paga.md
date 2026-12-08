@@ -87,11 +87,20 @@ manda unos **3.500 tokens** y recibe unos **600**. Con Gemini 3.6 Flash a precio
 lista (US$1,50 entrada / US$7,50 salida por millón de tokens, desde el 1 de enero de
 2027) son **~US$0,01 por consulta**.
 
-| Plan | Consultas a la IA por mes | Costo máximo aprox. |
-|---|---|---|
-| Plus ($79.900) | 500 | ~US$5 |
-| Pro (precio por definir) | 2.000 | ~US$20 |
-| Premium (precio por definir) | 4.000 | ~US$40 |
+**T-207 (dic-2026):** medido de nuevo después de T-208, cada consulta manda ~5.200 tokens y
+recibe ~100 (los ~600 de salida de antes incluían más razonamiento). A precio de lista desde
+enero son **~US$0,0086 ≈ $34 COP por consulta**. Los topes se fijaron para que la IA de un plan
+usado al tope no pase del 25 % de su precio:
+
+| Plan | Precio | Consultas a la IA por mes | Costo máximo aprox. (~$34) |
+|---|---|---|---|
+| Plus | $79.900 | 600 | ~$20.400 (25 %) |
+| Pro | $129.900 | 950 | ~$32.300 (25 %) |
+| Premium | $249.900 | 1.850 | ~$62.900 (25 %) |
+
+En el crédito de Google se veían ~$10 COP por consulta en dic-2026 (precio de antes de enero y,
+probablemente, el descuento por la parte repetida de las instrucciones). Si en enero el costo real
+resulta menor que $34, los topes se pueden subir.
 
 - Los topes están en `src/core/ia/tope.ts` (`TOPE_IA_MENSUAL`).
 - Se cuentan **consultas**, no mensajes: una foto o una nota de voz también son una

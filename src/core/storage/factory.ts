@@ -14,6 +14,9 @@ import type { MessageDedupeRepository } from "@/core/storage/dedupe-repository";
 import type { AiUsageRepository } from "@/core/storage/usage-repository";
 import type { WhatsAppUsageRepository } from "@/core/storage/whatsapp-usage-repository";
 import type { VentanaDuenaRepository } from "@/core/storage/ventana-duena-repository";
+import type { PreguntaRepository } from "@/core/storage/pregunta-repository";
+import { MemoryPreguntaRepository } from "@/core/storage/adapters/pregunta-memory";
+import { SupabasePreguntaRepository } from "@/core/storage/adapters/supabase/preguntas";
 import { MemoryVentanaDuenaRepository } from "@/core/storage/adapters/ventana-duena-memory";
 import { SupabaseVentanaDuenaRepository } from "@/core/storage/adapters/supabase/ventana-duena";
 import type { InventoryRepository } from "@/core/storage/inventory-repository";
@@ -171,6 +174,12 @@ export async function getWompiEventsSecret(negocioId: string | undefined): Promi
   if (!db) return null;
   const credenciales = await db.selectWompiCredentials(negocioId);
   return credenciales?.eventsSecret ?? null;
+}
+
+/** T-199b: preguntas sin respuesta — Supabase > memoria (desarrollo local). */
+export function createPreguntaRepository(): PreguntaRepository {
+  const db = createSupabaseDb();
+  return db ? new SupabasePreguntaRepository(db) : new MemoryPreguntaRepository();
 }
 
 /** T-59: cuándo escribió la dueña — Supabase > memoria (desarrollo local). */

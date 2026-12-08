@@ -75,6 +75,8 @@ export function makeFakeSupabaseDb(): FakeSupabaseDb {
   const pedidos: PedidoRow[] = [];
   const ultimoResumen = new Map<string, number>();
   const duenaEscribio = new Map<string, string>();
+  // T-199b: preguntas sin respuesta guardadas (para las pruebas).
+  const preguntas: { negocio_id: string; contacto: string; cliente: string | null; pregunta: string }[] = [];
   const wompiCredenciales = new Map<string, WompiCredenciales>();
 
   return {
@@ -370,6 +372,10 @@ export function makeFakeSupabaseDb(): FakeSupabaseDb {
 
     async selectDuenaEscribio(negocioId) {
       return duenaEscribio.get(negocioId) ?? null;
+    },
+
+    async insertPregunta(row) {
+      preguntas.push(row);
     },
 
     async updatePedidoCodigoRetiro(id, codigo) {
