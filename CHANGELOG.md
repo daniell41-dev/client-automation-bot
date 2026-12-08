@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Portal de la dueña
+- **Preguntas que el asistente no supo responder (T-199b).** Sección nueva "Preguntas" en el portal. Cada vez que el asistente le consulta algo a la tienda, la pregunta queda ahí. La dueña escribe la respuesta una vez y se suma a la Información del negocio, así el asistente la sabe de ahí en adelante; si no es un dato fijo, la marca como respondida a mano. **Requiere aplicar la migración `supabase/migrations/0039_preguntas_sin_respuesta.sql`.**
+
 ## [1.27.0] — 2026-12-07
 
 ### Asistente

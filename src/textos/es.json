@@ -49,6 +49,7 @@
         "citas": "Citas y reservas",
         "respuestas": "Respuestas y flujos",
         "conversaciones": "Conversaciones",
+        "preguntas": "Preguntas",
         "configuracion": "Configuración"
       },
       "seccionesCortas": {
@@ -63,6 +64,7 @@
         "citas": "Turnos y reservas que el asistente agenda automáticamente",
         "respuestas": "Cómo responde el asistente: IA entrenada + reglas de respaldo",
         "conversaciones": "Chats de sus clientes en tiempo real",
+        "preguntas": "Lo que el asistente no supo responder: contéstelo una vez y lo sabrá siempre",
         "configuracion": "Datos del negocio, horarios y asistente"
       },
       "panel": "Panel",
@@ -360,6 +362,21 @@
         "varios": "{n} pedidos aprobados"
       },
       "masPorAprobar": " · {n} por aprobar"
+    },
+    "preguntas": {
+      "vacio": "No hay preguntas pendientes. Cuando el asistente no sepa algo, aparecerá aquí.",
+      "pendientes": "Pendientes",
+      "resueltas": "Resueltas hace poco",
+      "cliente": "Cliente",
+      "respuestaEtiqueta": "Respuesta (el asistente la usará de ahora en adelante)",
+      "respuestaEjemplo": "Ej. Sí, es rígido, 100% algodón, no estira.",
+      "guardarRespuesta": "Guardar respuesta",
+      "soloResolver": "Ya la respondí a mano",
+      "guardando": "Guardando…",
+      "ayuda": "La respuesta se suma a la Información del negocio (Configuración). Si no es un dato fijo, márquela como respondida a mano.",
+      "noAutorizado": "No autorizado.",
+      "noEncontrada": "No se encontró la pregunta.",
+      "noSePudo": "No se pudo guardar. Inténtelo de nuevo."
     },
     "conversaciones": {
       "aunNoHayConversaciones": "Aún no hay conversaciones.",

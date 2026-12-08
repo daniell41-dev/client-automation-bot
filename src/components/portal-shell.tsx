@@ -21,6 +21,7 @@ import {
   ShoppingBag,
   SlidersHorizontal,
   ClipboardList,
+  CircleHelp,
 } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { RubroTile, catalogLabel } from "@/components/rubro-visual";
@@ -122,6 +123,14 @@ export function PortalShell({
       Icon: MessagesSquare,
       group: "atencion",
       seccion: "conversaciones",
+    },
+    // T-199b: lo que el asistente no supo responder.
+    {
+      href: `${base}/preguntas`,
+      label: tx.secciones.preguntas,
+      Icon: CircleHelp,
+      group: "atencion",
+      seccion: "preguntas",
     },
     {
       href: `${base}/configuracion`,

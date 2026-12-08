@@ -112,6 +112,12 @@ export interface HandleResult {
   messages: OutgoingMessage[];
   modo: "agente" | "guiado";
   motivoFallback?: string;
+  /**
+   * T-199b: lo que el asistente le consultó a la tienda en este turno, para
+   * que el canal lo guarde (Preguntas en el portal). `handle.ts` no escribe en
+   * esa tabla: lo hace quien llama, igual que con los envíos.
+   */
+  consultasTienda?: { pregunta: string; contacto: string; cliente?: string }[];
 }
 
 /**
@@ -1179,7 +1185,17 @@ export async function handleIncoming(
       }
       await sessionRepo.save(session);
     }
-    return { messages, modo: "agente" };
+    return {
+      messages,
+      modo: "agente",
+      ...((result.consultasTienda?.length ?? 0) > 0 && {
+        consultasTienda: result.consultasTienda!.map((pregunta) => ({
+          pregunta,
+          contacto: result.lead.contact,
+          ...(result.lead.name && { cliente: result.lead.name }),
+        })),
+      }),
+    };
   }
 
   // Modo guiado: con el "cerebro con IA" apagado, o sin persona/sessionRepo,
