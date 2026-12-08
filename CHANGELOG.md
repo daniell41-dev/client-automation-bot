@@ -6,6 +6,8 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.29.0] — 2026-12-08
+
 ### Asistente
 - **Sin IA, el asistente también pide la talla (T-219).** Cuando un negocio llega al tope de IA del mes (o la IA falla), atiende el motor sin IA, que no preguntaba la talla: la dueña recibía pedidos como "2x Bermuda R0134" sin saber en qué talla. Ahora, después de la cantidad, pregunta la talla ofreciendo solo las que tienen unidades; si piden una agotada, dice cuáles hay; y no deja cerrar el pedido sin talla. También entiende cuando le piden por referencia ("la R0134"). Con IA, al preguntar la talla ya no ofrece las agotadas.
 - **Lo que se guarda en el portal le llega al asistente de inmediato (T-220).** Antes un cambio (catálogo, precios, horarios, una respuesta en Preguntas) podía tardar hasta 5 minutos en llegarle: el portal y el asistente tenían cada uno su propia copia en memoria de la configuración y el portal solo borraba la suya. Ahora comparten la misma.
