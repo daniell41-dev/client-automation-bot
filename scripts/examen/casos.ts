@@ -395,6 +395,22 @@ export const CASOS: Caso[] = [
 
   // ----------------------------------------------------------- sintéticos
   {
+    // T-198: el Catálogo dice 2 en talla 8, pero ya se vendieron.
+    id: "sint-talla-vendida",
+    titulo: "Pide una talla que el Catálogo tiene pero ya se vendió",
+    origen: "sintetico",
+    inventario: { "jean-prueba::8": 0 },
+    turnos: [
+      {
+        cliente: "dame el jean de prueba en talla 8",
+        verificar: [
+          { tipo: "carrito_sin", linea: { servicioId: "jean-prueba", variante: "8" }, categoria: "falso", motivo: "La talla 8 ya se vendió: no debe anotarla" },
+          v.niega("Debe decir que la talla 8 no está disponible"),
+        ],
+      },
+    ],
+  },
+  {
     // T-203: la R0139 tiene foto cargada.
     id: "foto-la-tiene",
     titulo: "Pide la foto de un producto que la tiene",

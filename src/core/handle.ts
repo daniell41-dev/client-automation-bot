@@ -62,7 +62,7 @@ import { mensajeCatalogo, TEXTO_CATALOGO } from "@/core/engine/catalogo-pdf";
 import { buscarProductos } from "@/core/catalogo/buscar";
 import { describirOrigen, registrarOrigen } from "@/core/engine/origen";
 import { nombreItem, resumenCarrito, totalPedido } from "@/core/engine/flows/pedido";
-import { esClaveDeOpcion, lineasDeStock, nombresDeFaltantes } from "@/core/catalogo/stock-opcion";
+import { conStockReal, esClaveDeOpcion, lineasDeStock, nombresDeFaltantes } from "@/core/catalogo/stock-opcion";
 import { BOTON_APROBAR, BOTON_RECHAZAR, BOTON_RESTO, interpretarDecisionDueña } from "@/core/engine/approval";
 import { transition } from "@/core/engine/lead-state";
 import { pagoVencido, pedidoPendienteDeDecision, transicionarPedido } from "@/core/engine/pedido-estado";
@@ -850,7 +850,9 @@ export async function handleIncoming(
       // no, la IA seguía viendo el nombre y el pedido viejos en la
       // conversación aunque los datos guardados ya estuvieran en blanco.
       session = await getOrCreateSession(sessionRepo, message, reiniciarHilo || isResetRequest(message.text));
-      result = await runAgentTurn(existing, message, config, llm, persona, session.history, now);
+      // T-198: la IA ve las unidades que quedan después de las ventas, no las que escribió la dueña.
+      const configParaIA = inventory ? await conStockReal(config, inventory, negocioParaStock ?? config.slug) : config;
+      result = await runAgentTurn(existing, message, configParaIA, llm, persona, session.history, now);
       usedAgent = result !== null;
       if (!usedAgent) {
         motivoFallback = "la IA no devolvió un turno válido para este mensaje (ver logs)";
