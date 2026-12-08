@@ -243,14 +243,14 @@ describe("processWebhookPayload — idempotencia por message.id", () => {
   });
 
   it("T-147: con el tope de IA del mes agotado, responde sin IA y lo deja en los registros", async () => {
-    // 500 consultas este mes = el tope del plan Plus.
+    // 600 consultas este mes = el tope del plan Plus (T-207).
     const usoFile = join(dir, "uso-ia.json");
     const hoy = new Date().toISOString().slice(0, 10);
-    await writeFile(usoFile, JSON.stringify({ [`estetica-bella|${hoy}|gemini`]: { llamadas: 500, tokensIn: 0, tokensOut: 0, fallbacks: 0, imagenes: 0 } }));
+    await writeFile(usoFile, JSON.stringify({ [`estetica-bella|${hoy}|gemini`]: { llamadas: 600, tokensIn: 0, tokensOut: 0, fallbacks: 0, imagenes: 0 } }));
     process.env.AI_USAGE_FILE = usoFile;
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     await processWebhookPayload(makePayload("wamid.TOPE", "Hola"));
-    expect(warn.mock.calls.some((c) => String(c[0]).includes("tope del mes alcanzado (500/500)"))).toBe(true);
+    expect(warn.mock.calls.some((c) => String(c[0]).includes("tope del mes alcanzado (600/600)"))).toBe(true);
     warn.mockRestore();
   });
 

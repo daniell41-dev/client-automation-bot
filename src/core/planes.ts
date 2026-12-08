@@ -23,6 +23,17 @@ export type PlanId = (typeof PLANES)[number];
 /** Con qué plan nace un negocio y en cuál queda cualquier valor desconocido. */
 export const PLAN_POR_DEFECTO: PlanId = "plus";
 
+/**
+ * T-207: precio mensual de cada plan en pesos colombianos (decisión del
+ * socio, dic-2026; el Pro ya se le ofreció a un cliente a $129.900). Los
+ * topes de IA de `core/ia/tope.ts` se calculan contra estos precios.
+ */
+export const PRECIO_PLAN_COP: Record<PlanId, number> = {
+  plus: 79900,
+  pro: 129900,
+  premium: 249900,
+};
+
 /** Nombre que se muestra en el back office y en el portal. */
 export const NOMBRE_PLAN: Record<PlanId, string> = {
   plus: "Plus",

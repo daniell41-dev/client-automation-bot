@@ -1,7 +1,7 @@
 /**
  * T-147: tope mensual de consultas a la IA por negocio, según su plan.
  *
- * Con la IA paga, cada consulta cuesta. El plan Plus se vende a $79.900 COP
+ * Con la IA paga, cada consulta cuesta (precios de los planes en `PRECIO_PLAN_COP`, T-207). El plan Plus se vende a $79.900 COP
  * al mes, así que el gasto de IA de un negocio tiene que quedar acotado
  * para que ese precio siga dejando margen. La cuenta, con Gemini 3.6 Flash
  * a precio de lista (US$1,50 entrada / US$7,50 salida por millón de tokens)
@@ -21,15 +21,21 @@ import type { PlanId } from "@/core/planes";
 import type { AiUsageRepository } from "@/core/storage/usage-repository";
 
 /**
- * Consultas a la IA por mes. Plus está calculado para el precio de $79.900;
- * Pro y Premium son provisionales hasta que se fije su precio.
+ * T-207: consultas a la IA por mes, para que la IA nunca pase del 25 % del
+ * precio del plan (`PRECIO_PLAN_COP`) aun con el precio de lista de Gemini
+ * desde el 1 de enero de 2027. Medido en el examen (dic-2026, después de
+ * T-208): ~5.200 tokens de entrada y ~100 de salida por consulta → ~US$0,0086
+ * ≈ $34 COP a $4.000 el dólar. Plus: 600 × $34 ≈ $20.400 (25 % de $79.900).
+ *
+ * Antes eran 500 / 2.000 / 4.000: con el precio de enero, un Pro o un
+ * Premium que usara todo su tope dejaba muy poco margen. Si el costo real
+ * resulta menor (en dic-2026 se veía ~$10 por consulta en el crédito, por el
+ * precio de antes de enero y el descuento por lo repetido), se suben.
  */
 export const TOPE_IA_MENSUAL: Record<PlanId, number> = {
-  plus: 500,
-  // T-187: 2.000 (antes 1.500) para el mayorista de jeans: con ~10-20
-  // mensajes por pedido, 1.500 son 75-150 conversaciones y se quedaba corto.
-  pro: 2000,
-  premium: 4000,
+  plus: 600,
+  pro: 950,
+  premium: 1850,
 };
 
 /**
