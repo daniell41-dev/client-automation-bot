@@ -58,6 +58,8 @@ export async function correrCaso(caso: Caso, repeticion: number, config: Busines
   for (const s of config.services) {
     for (const fila of filasDeStock(s)) await inventario.setStock(config.slug, fila.clave, fila.stock);
   }
+  // T-198: ventas ya hechas (el Catálogo dice una cosa, el inventario otra).
+  for (const [clave, stock] of Object.entries(caso.inventario ?? {})) await inventario.setStock(config.slug, clave, stock);
   const contacto = "573000000001";
   const resultado: ResultadoCaso = { caso, repeticion, turnos: [] };
   // T-216: con número de Notificaciones y un notificador, como en producción:

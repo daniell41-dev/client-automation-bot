@@ -3,6 +3,7 @@ import {
   cambiarStockDeOpcion,
   claveStock,
   conStockPorOpcion,
+  conStockReal,
   filasDeStock,
   lineasDeStock,
   nombresDeFaltantes,
@@ -10,7 +11,7 @@ import {
   stockPorOpcionDe,
 } from "@/core/catalogo/stock-opcion";
 import { servicesSchema } from "@/core/config-schema";
-import type { Service } from "@/core/types";
+import type { BusinessConfig, Service } from "@/core/types";
 
 const jean: Service = {
   id: "ref-z1",
@@ -174,5 +175,42 @@ describe("T-201: la IA no puede anotar una talla agotada", () => {
     );
     expect(r!.lead.items ?? []).toEqual([]);
     expect(r!.messages[0].text).toBe("La talla 6 del Jean recto está agotada. Tenemos: 8 y 10. ¿Cuál le sirve?");
+  });
+});
+
+describe("T-198: conStockReal (lo que queda después de las ventas)", () => {
+  const jean = {
+    id: "jean",
+    name: "Jean",
+    description: "",
+    price: 10,
+    modo: "pedido" as const,
+    variantes: { nombre: "Talla", opciones: ["6", "8", "10"] },
+    stockPorOpcion: { "6": 0, "8": 2, "10": 20 },
+    stock: 22,
+  };
+  const config = { slug: "j", name: "J", currency: "COP", services: [jean, { id: "x", name: "Sin tallas", description: "", price: 1 }] } as unknown as BusinessConfig;
+
+  it("usa lo que queda en el inventario; lo que no tiene fila queda como lo escribió la dueña", async () => {
+    const inventario = { getStock: async () => ({ "jean::8": 0, "jean::10": 18 }) };
+    const r = await conStockReal(config, inventario, "neg");
+    expect(r.services[0].stockPorOpcion).toEqual({ "6": 0, "8": 0, "10": 18 });
+    expect(r.services[0].stock).toBe(18);
+    expect(opcionesAgotadas(r.services[0])).toEqual(["6", "8"]);
+    // El catálogo guardado no cambia.
+    expect(config.services[0].stockPorOpcion).toEqual({ "6": 0, "8": 2, "10": 20 });
+  });
+
+  it("pide el inventario en tandas (cientos de tallas no caben en una consulta)", async () => {
+    const muchos = { ...config, services: Array.from({ length: 60 }, (_, i) => ({ ...jean, id: `j${i}` })) } as unknown as BusinessConfig;
+    const pedidas: number[] = [];
+    await conStockReal(muchos, { getStock: async (_n: string, claves: string[]) => (pedidas.push(claves.length), {}) }, "neg");
+    expect(pedidas.reduce((a, b) => a + b, 0)).toBe(180);
+    expect(Math.max(...pedidas)).toBeLessThanOrEqual(150);
+  });
+
+  it("si el inventario falla, la IA ve el catálogo como estaba", async () => {
+    const r = await conStockReal(config, { getStock: async () => Promise.reject(new Error("caído")) }, "neg");
+    expect(r).toBe(config);
   });
 });

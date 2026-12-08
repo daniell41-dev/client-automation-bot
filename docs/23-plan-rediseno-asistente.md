@@ -84,7 +84,7 @@ muestra el asistente a ningún cliente nuevo.
 | **T-195** | Correr el examen sobre la versión actual y anotar el punto de partida | 0 | **alto** | T-193 |
 | **T-196** | Quitar las reglas que reemplazan o completan la respuesta (resumen por `preguntaQueVenden`, categorías añadidas, pregunta añadida, PDF por "¿qué venden?") | 1 | medio | T-195 |
 | **T-197** | Carrito solo con acciones explícitas: fuera el agregado de T-51/T-54 | 1 | medio | T-195 |
-| **T-198** | Consulta de producto en el momento (precio, unidades por talla, color, descripción, foto) | 1 | **alto** | T-195 |
+| **T-198** | Consulta de producto en el momento. El buscador, las tallas resueltas (T-213), el color y la foto (T-203) ya daban datos frescos; faltaba el stock real: la IA veía las unidades que escribió la dueña, no las que quedan después de las ventas. Ahora, antes de cada respuesta, se le pasan las que quedan (`conStockReal`, en tandas de 150 claves; si el inventario falla, ve el Catálogo). Examen `sint-talla-vendida`: sin 0/5, con 5/5 | 1 | **alto** | T-195 |
 | **T-199** | Acción "consultar con la tienda": aviso a la dueña + preguntas sin respuesta en el portal | 1 | medio | T-198 |
 | **T-200** | Instrucciones nuevas y cortas en lugar de las de `agent-prompt.ts` | 1 | **alto** | T-196, T-197, T-198 |
 | **T-201** | Unidades por talla: casilla vacía = 0, con el texto del portal ajustado | 1 | medio | — |

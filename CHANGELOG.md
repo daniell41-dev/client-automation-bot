@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Asistente
+- **El asistente ofrece solo lo que queda (T-198).** Antes veía las unidades por talla que la dueña escribió en el Catálogo, no las que quedan después de las ventas: una talla agotada por pedidos se seguía ofreciendo y solo se frenaba al confirmar. Ahora ve lo que queda de verdad en cada mensaje.
+
 ### Portal de la dueña
 - **Preguntas que el asistente no supo responder (T-199b).** Sección nueva "Preguntas" en el portal. Cada vez que el asistente le consulta algo a la tienda, la pregunta queda ahí. La dueña escribe la respuesta una vez y se suma a la Información del negocio, así el asistente la sabe de ahí en adelante; si no es un dato fijo, la marca como respondida a mano. **Requiere aplicar la migración `supabase/migrations/0039_preguntas_sin_respuesta.sql`.**
 
