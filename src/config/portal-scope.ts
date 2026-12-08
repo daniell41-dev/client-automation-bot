@@ -19,6 +19,7 @@ export type PortalSeccion =
   | "pedidos"
   | "respuestas"
   | "conversaciones"
+  | "preguntas"
   | "configuracion";
 
 export const PORTAL_SECCIONES_OCULTAS: readonly PortalSeccion[] = ["respuestas", "conversaciones"];

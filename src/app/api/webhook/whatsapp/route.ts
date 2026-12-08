@@ -26,6 +26,7 @@ import {
   createCalendar,
   createComprobanteRepository,
   createPedidoRepository,
+  createPreguntaRepository,
   createInventoryRepository,
   createLeadRepository,
   createMessageDedupeRepository,
@@ -335,7 +336,7 @@ export async function processWebhookPayload(payload: unknown): Promise<void> {
             })
           : channel;
 
-      const { messages: replies } = await handleIncoming(
+      const { messages: replies, consultasTienda } = await handleIncoming(
         message,
         business,
         repo,
@@ -351,6 +352,15 @@ export async function processWebhookPayload(payload: unknown): Promise<void> {
         paymentGateway,
         pedidos,
       );
+
+      // T-199b: lo que el asistente no supo responder queda en Preguntas del
+      // portal. Si falla, solo se pierde la lista: la dueña ya recibió el aviso.
+      if (consultasTienda?.length && resolved.negocioId) {
+        const preguntas = createPreguntaRepository();
+        for (const c of consultasTienda) {
+          await preguntas.registrar(resolved.negocioId, c).catch((err: unknown) => console.error("[Consulta] no se pudo guardar la pregunta:", err));
+        }
+      }
 
       if (channel) {
         // T-203: el id de cada foto de producto queda en la conversación, para

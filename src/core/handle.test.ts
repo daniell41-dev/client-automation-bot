@@ -910,7 +910,9 @@ describe("handleIncoming — modo agente", () => {
       acciones: [{ tipo: "consultar_tienda", pregunta: "¿la tela es rígida?" }],
     }));
 
-    await handleIncoming(msg("la tela es rigida?"), conAviso, repo, new Date("2026-12-07T20:00:00.000Z"), llm, new SessionMemoryRepository(), undefined, notifier);
+    const resultado = await handleIncoming(msg("la tela es rigida?"), conAviso, repo, new Date("2026-12-07T20:00:00.000Z"), llm, new SessionMemoryRepository(), undefined, notifier);
+    // T-199b: la pregunta sale en el resultado, para que el canal la guarde en Preguntas del portal.
+    expect(resultado.consultasTienda).toEqual([{ pregunta: "¿la tela es rígida?", contacto: repo.leads[0].contact }]);
 
     expect(enviados).toHaveLength(1);
     expect(enviados[0].plantilla).toBe("aviso");
