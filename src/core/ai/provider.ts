@@ -168,6 +168,12 @@ export interface AgentTurnInput {
   pedidos?: { pregunta: string; opciones: string[]; costoDomicilio?: number };
   /** T-205: el negocio cierra los pedidos con su propio mensaje y el paso a la dueña. */
   cierreTienda?: boolean;
+  /**
+   * T-208: el negocio tiene algo que se agenda con fecha (en TODO el
+   * catálogo, no solo lo que ve la IA). Sin agenda, las instrucciones de
+   * fecha no se mandan: cada palabra del prompt se paga en cada mensaje.
+   */
+  tieneAgenda?: boolean;
   lead: AgentLeadState;
   /**
    * T-121: el negocio tiene catálogo en PDF. El sistema lo manda solo cuando

@@ -628,3 +628,26 @@ describe("T-203: el color va en la ficha que ve la IA", () => {
     expect(sin).not.toContain("Color:");
   });
 });
+
+describe("T-208: solo las acciones que aplican a este negocio", () => {
+  it("una tienda sin agenda y con mensaje de cierre no recibe fecha, modalidad, dirección ni «confirmar»", () => {
+    const tienda = buildAgentSystemPrompt({
+      ...baseInput,
+      tieneAgenda: false,
+      cierreTienda: true,
+      pedidos: { pregunta: "¿Envío o recoger?", opciones: ["Envío", "Recoger"] },
+    });
+    expect(tienda).not.toContain('"tipo": "guardar_fecha"');
+    expect(tienda).not.toContain('"tipo": "guardar_modalidad"');
+    expect(tienda).not.toContain('"tipo": "guardar_direccion"');
+    expect(tienda).not.toContain('"tipo": "confirmar"');
+    expect(tienda).toContain('"tipo": "datos_cierre"');
+  });
+
+  it("un negocio con agenda y sin cierre propio las sigue recibiendo", () => {
+    const agenda = buildAgentSystemPrompt({ ...baseInput, tieneAgenda: true, pedidos: { pregunta: "¿Domicilio?", opciones: ["Sí", "No"] } });
+    expect(agenda).toContain('"tipo": "guardar_fecha"');
+    expect(agenda).toContain('"tipo": "guardar_modalidad"');
+    expect(agenda).toContain('"tipo": "confirmar"');
+  });
+});

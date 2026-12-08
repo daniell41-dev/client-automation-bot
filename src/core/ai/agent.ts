@@ -186,6 +186,7 @@ function buildAgentInput(
       ? { fotoCitada: { id: citado, nombre: nombreItem(config.services.find((s) => s.id === citado)!) } }
       : {}),
     cierreTienda: !!config.pedidos?.mensajeCierre?.trim(),
+    tieneAgenda: disponibles.some((s) => modoDelItem(s, config.catalogo) !== "pedido"),
     pedidos: config.pedidos?.enabled
       ? {
           pregunta: config.pedidos.pregunta,
