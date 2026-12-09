@@ -23,6 +23,7 @@ import { actualizarNegocioSchema, crearNegocioSchema } from "@/app/backoffice/ne
 import { crearRubroSchema } from "@/app/backoffice/rubro-schema";
 import { createInventoryRepository } from "@/core/storage/factory";
 import { guardarUnidades, sinNumeros } from "@/core/catalogo/stock-opcion";
+import { registrarFallaInventario } from "@/core/storage/salud-inventario";
 import type { BusinessConfig } from "@/core/types";
 import { formato, textos } from "@/textos";
 
@@ -154,7 +155,7 @@ export async function crearNegocio(
         .update({ config: { ...config, services: config.services.map(sinNumeros) } })
         .eq("id", negocio.id);
     } catch (err) {
-      console.error("[inventario] no se pudieron precargar las unidades iniciales:", err);
+      registrarFallaInventario("precargar las unidades de un negocio nuevo", err);
     }
   }
 

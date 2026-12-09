@@ -28,6 +28,7 @@ import type { BusinessConfig, CartItem, Service, Trato } from "@/core/types";
 import type { InventoryRepository } from "@/core/storage/inventory-repository";
 import { detallesDe } from "@/core/engine/detalles";
 import { segunTrato } from "@/core/ai/trato";
+import { registrarFallaInventario } from "@/core/storage/salud-inventario";
 
 const SEPARADOR = "::";
 
@@ -247,7 +248,8 @@ export async function conStockReal(
   try {
     return conUnidades(config, await inventario.getStock(negocio, claves));
   } catch (err) {
-    console.error("[Stock] no se pudo leer el inventario; se responde sin las unidades reales:", err);
+    // T-226: el asistente responde sin las unidades reales; el monitor se entera.
+    registrarFallaInventario("leer las unidades para el asistente", err);
     return config;
   }
 }

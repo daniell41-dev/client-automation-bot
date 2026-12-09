@@ -16,6 +16,7 @@ import { createUserClient, getUserRole } from "@/lib/supabase/server";
 import { parseBusinessConfig } from "@/core/config-schema";
 import { invalidateBusinessCache } from "@/businesses/business-cache";
 import { guardarUnidades, sinNumeros } from "@/core/catalogo/stock-opcion";
+import { registrarFallaInventario } from "@/core/storage/salud-inventario";
 import { createInventoryRepository } from "@/core/storage/factory";
 import type { ActionState } from "@/components/action-form";
 import { configDesdePlantilla, slugDesdeNombre } from "./armar";
@@ -57,7 +58,7 @@ export async function crearMiNegocio(_prev: ActionState, formData: FormData): Pr
           await guardarUnidades(createInventoryRepository(), creado.id as string, config.services, "conNumeros");
           await supabase.from("negocios").update({ config: { ...config, services: config.services.map(sinNumeros) } }).eq("id", creado.id);
         } catch (err) {
-          console.error("[inventario] no se pudieron precargar las unidades iniciales:", err);
+          registrarFallaInventario("precargar las unidades de un negocio nuevo", err);
         }
       }
       invalidateBusinessCache();

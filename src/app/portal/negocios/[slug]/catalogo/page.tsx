@@ -10,6 +10,7 @@ import { textos } from "@/textos";
 import { monedasExtraDe } from "@/core/moneda";
 import { aplicarTasa, usaTasa } from "@/core/catalogo/tasa";
 import { clavesDelCatalogo, conUnidades } from "@/core/catalogo/stock-opcion";
+import { registrarFallaInventario } from "@/core/storage/salud-inventario";
 import { createInventoryRepository } from "@/core/storage/factory";
 
 export const dynamic = "force-dynamic";
@@ -42,7 +43,7 @@ export default async function CatalogoPage({
     try {
       unidades = await createInventoryRepository().getStock(negocio.id as string, claves);
     } catch (err) {
-      console.error("[inventario] no se pudieron leer las unidades del Catálogo:", err);
+      registrarFallaInventario("leer las unidades del Catálogo", err);
       unidadesNoLeidas = true;
     }
   }
