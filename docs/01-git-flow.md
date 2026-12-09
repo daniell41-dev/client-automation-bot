@@ -110,7 +110,7 @@ Pasos de un release:
 1. En una rama desde `develop`: subir `version` en `package.json` y agregar la sección
    `## [X.Y.Z] — fecha` en `CHANGELOG.md`. PR a `develop`.
 2. PR `develop → main` con el título `release: vX.Y.Z`. Lo aprueba el dueño del repo.
-3. **Al mergearlo, el workflow "Release" (`.github/workflows/release.yml`, T-227) hace
+3. **Al mergearlo, el workflow "Release" (`.github/workflows/release.yml`, T-228) hace
    solo el resto:** crea la etiqueta anotada `vX.Y.Z` sobre el merge, publica la Release
    con la sección del CHANGELOG (los `### ` pasan a `## `) y:
    - si la versión **no** trae migraciones nuevas desde la etiqueta anterior, lanza

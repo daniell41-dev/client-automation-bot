@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ═══════════════════════════════════════════════════════════════════════════
-# T-227: saca de CHANGELOG.md la sección de una versión, lista para ser el
+# T-228: saca de CHANGELOG.md la sección de una versión, lista para ser el
 # texto de la Release en GitHub. La usa .github/workflows/release.yml.
 #
 #   bash .github/scripts/notas-changelog.sh 1.31.0 [CHANGELOG.md]

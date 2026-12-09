@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════════════════
-# T-227: etiqueta y Release automáticas al llegar una versión a main.
+# T-228: etiqueta y Release automáticas al llegar una versión a main.
 #
 # Hace solos los pasos 3 y 4 de docs/01-git-flow.md → "Versiones y releases":
 # cuando se mergea el PR `develop → main`, lee la versión de package.json,
