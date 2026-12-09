@@ -17,6 +17,13 @@ export class SupabaseInventoryRepository implements InventoryRepository {
     await this.db.setStock(negocio, serviceId, stock);
   }
 
+  async setStockMany(negocio: string, filas: { clave: string; stock: number }[]): Promise<void> {
+    if (filas.length === 0) return;
+    // Sin repetidas: dos filas con la misma clave romperían el `on conflict` de la función.
+    const unicas = new Map(filas.map((f) => [f.clave, f.stock]));
+    await this.db.setStockLote(negocio, [...unicas].map(([serviceId, stock]) => ({ serviceId, stock })));
+  }
+
   async getStock(negocio: string, serviceIds: string[]): Promise<Record<string, number>> {
     return serviceIds.length ? this.db.selectStock(negocio, serviceIds) : {};
   }

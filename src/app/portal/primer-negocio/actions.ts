@@ -15,6 +15,8 @@ import { revalidatePath } from "next/cache";
 import { createUserClient, getUserRole } from "@/lib/supabase/server";
 import { parseBusinessConfig } from "@/core/config-schema";
 import { invalidateBusinessCache } from "@/businesses/business-cache";
+import { guardarUnidades, sinNumeros } from "@/core/catalogo/stock-opcion";
+import { createInventoryRepository } from "@/core/storage/factory";
 import type { ActionState } from "@/components/action-form";
 import { configDesdePlantilla, slugDesdeNombre } from "./armar";
 import { formato, textos } from "@/textos";
@@ -42,10 +44,22 @@ export async function crearMiNegocio(_prev: ActionState, formData: FormData): Pr
   for (const slug of [base, `${base}-${Math.floor(Math.random() * 9000 + 1000)}`]) {
     const config = configDesdePlantilla(plantilla, nombre, slug);
     if (!parseBusinessConfig(config)) return { error: tt.laPlantillaDeEse };
-    const { error } = await supabase
+    const { data: creado, error } = await supabase
       .from("negocios")
-      .insert({ owner_id: me.userId, rubro_id: rubroId, slug, config });
+      .insert({ owner_id: me.userId, rubro_id: rubroId, slug, config })
+      .select("id")
+      .single();
     if (!error) {
+      // T-224: las unidades de la plantilla van a `inventario` y la config queda
+      // sin números. Si falla, se leen los de la plantilla hasta el primer guardado.
+      if (creado?.id && config.services.some((s) => s.stock !== undefined || s.stockPorOpcion !== undefined)) {
+        try {
+          await guardarUnidades(createInventoryRepository(), creado.id as string, config.services, "conNumeros");
+          await supabase.from("negocios").update({ config: { ...config, services: config.services.map(sinNumeros) } }).eq("id", creado.id);
+        } catch (err) {
+          console.error("[inventario] no se pudieron precargar las unidades iniciales:", err);
+        }
+      }
       invalidateBusinessCache();
       revalidatePath("/portal");
       redirect(`/portal/negocios/${slug}`);

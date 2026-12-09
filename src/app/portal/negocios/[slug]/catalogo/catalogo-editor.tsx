@@ -94,7 +94,7 @@ export function CatalogoEditor({
   rubro,
   catalogo,
   initialServices,
-  stockReal = {},
+  unidadesNoLeidas = false,
   currency,
   monedasExtra = [],
   tasaDolar,
@@ -107,9 +107,10 @@ export function CatalogoEditor({
   rubro: string;
   /** T-21: forma del catálogo de este negocio — qué campos mostrar y cómo llamar a un ítem. */
   catalogo?: CatalogoConfig;
+  /** T-224: con las unidades que QUEDAN (leídas de `inventario`, la única fuente). */
   initialServices: Service[];
-  /** T-190: unidades que quedan de verdad, por clave de inventario ("id" o "id::talla"). */
-  stockReal?: Record<string, number>;
+  /** T-224: no se pudo leer el inventario: los campos de unidades no se pueden cambiar ahora. */
+  unidadesNoLeidas?: boolean;
   currency: string;
   /** T-163: otras monedas que acepta el negocio (cada producto pone su precio). */
   monedasExtra?: string[];
@@ -122,6 +123,11 @@ export function CatalogoEditor({
   ultimaEliminacion?: { fecha: string; cantidad: number } | null;
 }) {
   const [services, setServices] = useState<Service[]>(initialServices);
+  // T-224: las claves de unidades que la dueña cambió. Solo esas se escriben
+  // en el inventario: lo que no tocó lo siguen descontando las ventas aunque
+  // guarde otra cosa (el precio, una foto).
+  const [unidadesEditadas, setUnidadesEditadas] = useState<Set<string>>(new Set());
+  const editarUnidad = (clave: string) => setUnidadesEditadas((prev) => new Set(prev).add(clave));
   const [selectedId, setSelectedId] = useState<string | null>(
     initialServices[0]?.id ?? null,
   );
@@ -328,6 +334,10 @@ export function CatalogoEditor({
         </div>
         {avisoGuardar && sinGuardar && (
           <p className="rounded-[10px] bg-warn-bg px-3 py-2 text-sm text-warn-ink">{tt.eliminarVarios.guardeAntes}</p>
+        )}
+        {/* T-224: sin el inventario no se muestran unidades inventadas ni se dejan cambiar. */}
+        {unidadesNoLeidas && mostrarStock && (
+          <p className="rounded-[10px] bg-warn-bg px-3 py-2 text-sm text-warn-ink">{tt.stockReal.noLeidas}</p>
         )}
 
         {/* T-146: deshacer la última eliminación de varios. */}
@@ -599,18 +609,17 @@ export function CatalogoEditor({
                     min={0}
                     value={selected.stock ?? ""}
                     // T-179: con unidades por talla, el total es la suma y no se escribe a mano.
-                    readOnly={selected.stockPorOpcion !== undefined && detallesDe(selected).length === 1}
-                    onChange={(e) =>
+                    readOnly={unidadesNoLeidas || (selected.stockPorOpcion !== undefined && detallesDe(selected).length === 1)}
+                    onChange={(e) => {
+                      editarUnidad(claveStock(selected.id));
                       patchService(selected.id, {
                         stock: e.target.value === "" ? undefined : Number(e.target.value),
-                      })
-                    }
+                      });
+                    }}
                     placeholder={tt.unidadesDisponibles}
                   />
-                  {stockReal[claveStock(selected.id)] !== undefined && (
-                    <p className="mt-1 text-xs font-semibold text-ink">
-                      {formato(tt.stockReal.quedan, { n: stockReal[claveStock(selected.id)] })}
-                    </p>
+                  {!unidadesNoLeidas && selected.stock !== undefined && (
+                    <p className="mt-1 text-xs text-ink-mid">{tt.stockReal.quedan}</p>
                   )}
                   {selected.stockPorOpcion !== undefined && detallesDe(selected).length === 1 && (
                     <p className="mt-1 text-xs text-ink-mid">
@@ -639,18 +648,15 @@ export function CatalogoEditor({
                           min={0}
                           inputMode="numeric"
                           value={selected.stockPorOpcion?.[opcion] ?? ""}
-                          onChange={(e) =>
+                          readOnly={unidadesNoLeidas}
+                          onChange={(e) => {
+                            editarUnidad(claveStock(selected.id, opcion));
                             patchService(
                               selected.id,
                               cambiarStockDeOpcion(selected, opcion, e.target.value === "" ? undefined : Math.max(0, Math.floor(Number(e.target.value)))),
-                            )
-                          }
+                            );
+                          }}
                         />
-                        {stockReal[claveStock(selected.id, opcion)] !== undefined && (
-                          <span className="font-normal text-ink">
-                            {formato(tt.stockReal.quedanCorto, { n: stockReal[claveStock(selected.id, opcion)] })}
-                          </span>
-                        )}
                       </label>
                     ))}
                   </div>
@@ -852,7 +858,7 @@ export function CatalogoEditor({
         {/* Guardar (oculto mientras se eligen productos para eliminar: son dos acciones distintas) */}
         <form action={formAction} onSubmit={handleSubmit} noValidate className={seleccionando ? "hidden" : "space-y-3"}>
           <input type="hidden" name="slug" value={slug} />
-          <input type="hidden" name="patch" value={JSON.stringify({ services })} />
+          <input type="hidden" name="patch" value={JSON.stringify({ services, unidadesEditadas: [...unidadesEditadas] })} />
           {state.error && (
             <p className="rounded-[10px] bg-warn-bg px-3 py-2 text-sm text-warn-ink">
               {state.error}

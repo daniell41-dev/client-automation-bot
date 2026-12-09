@@ -553,12 +553,12 @@
         "ayuda": "Vacío = ese escalón se cobra al detal. Los escalones se cambian en Configuración."
       },
       "stockReal": {
-        "quedan": "Quedan {n} ahora (ya descontadas las ventas y los pedidos por aprobar).",
-        "quedanCorto": "Quedan {n}"
+        "quedan": "Es lo que queda ahora: las ventas y los pedidos por aprobar lo descuentan solos. Cámbielo solo para corregir lo que hay.",
+        "noLeidas": "No se pudieron leer las unidades en este momento, así que no se pueden cambiar ahora. Lo demás del catálogo sí se puede editar. Recargue la página en un rato."
       },
       "stockPorOpcion": {
         "titulo": "Unidades por {detalle}",
-        "ayuda": "Escriba cuántas hay de cada una. Vacía o en 0 = agotada: el asistente virtual no la ofrece ni la vende. El total se calcula solo. Cambie un número solo para corregir el inventario: al guardar, solo se actualizan las que cambie.",
+        "ayuda": "Son las que quedan ahora de cada una (las ventas las descuentan solas). Vacía o en 0 = agotada: el asistente virtual no la ofrece ni la vende. El total se calcula solo. Cambie un número solo para corregir lo que hay: al guardar, solo se actualizan las que cambie.",
         "calculado": "Se calcula con las unidades por {detalle}."
       },
       "tasa": {
@@ -1658,6 +1658,7 @@
       "sinUsuario": "sin usuario"
     },
     "portal": {
+      "noSeGuardaronLasUnidades": "No se pudieron guardar las unidades y no se cambió nada. Vuelva a tocar Guardar en un momento; si sigue igual, avísenos.",
       "noAutorizado": "No autorizado.",
       "faltaElNegocio": "Falta el negocio.",
       "laConfiguracionNoEs": "La configuración no es JSON válido.",

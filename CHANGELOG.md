@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Portal de la dueña
+- **Las unidades del Catálogo y las del asistente ya no pueden quedar distintas (T-224).** Antes las unidades estaban en dos lugares (lo que la dueña escribía en el Catálogo y el inventario que descuentan las ventas) y un paso aparte copiaba de uno a otro al guardar. Con catálogos grandes ese paso fallaba sin avisar: el Catálogo decía 0 y el asistente seguía ofreciendo la talla. Ahora las unidades viven en un solo lugar: el Catálogo muestra lo que de verdad queda (ya descontadas las ventas), guardar escribe solo lo que la dueña cambió y, si algo falla, se lo dice en vez de decir "Guardado". **Requiere aplicar la migración `supabase/migrations/0040_inventario_una_fuente.sql`**, que además cierra un hueco de seguridad en las funciones del inventario.
+
 ## [1.30.0] — 2026-12-09
 
 ### Asistente

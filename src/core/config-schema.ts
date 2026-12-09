@@ -41,6 +41,8 @@ export const serviceSchema = z
     stockPorOpcion: z
       .record(z.string().trim().min(1).max(30), z.number().int().nonnegative("Las unidades no pueden ser negativas."))
       .optional(),
+    // T-224: lo único de las unidades que se guarda en la config (cuántas viven en `inventario`).
+    unidades: z.enum(["total", "porOpcion"]).optional(),
     // T-104: referencia del mayorista y opciones (tallas, colores…).
     referencia: z.string().trim().min(1).max(40, "La referencia es muy larga.").optional(),
     // T-203: el color en palabras de las clientas.
@@ -365,6 +367,7 @@ export const businessConfigSchema = z.object({
       // T-146: también se respalda antes de eliminar varios productos; sin
       // declarar = una importación (los respaldos de antes de T-146).
       motivo: z.enum(["importacion", "eliminacion"]).optional(),
+      unidades: z.record(z.string().max(120), z.number().int().nonnegative()).optional(),
     })
     .optional(),
   // Almacenamiento propio del negocio (multi-tenant sin Supabase).

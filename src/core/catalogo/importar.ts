@@ -501,12 +501,15 @@ export function combinarCatalogo(
    * no puede borrarlos. Con ellas, el archivo manda (vacío = al detal).
    */
   { conPreciosMayor = false }: { conPreciosMayor?: boolean } = {},
-): { catalogo: Service[]; resumen: ResumenImportacion } {
+): { catalogo: Service[]; resumen: ResumenImportacion; tocados: string[] } {
   const CAMPOS_IMPORTADOS: readonly CampoImportado[] = conPreciosMayor ? [...CAMPOS_BASE, "preciosMayor"] : CAMPOS_BASE;
   const resumen: ResumenImportacion = { nuevos: 0, actualizados: 0, sinCambios: 0, noIncluidos: 0 };
   const porReferencia = new Map(importados.map((p) => [clave(p.referencia ?? ""), p]));
   const usados = new Set<string>();
   const ids = new Set(actual.map((s) => s.id));
+  // T-224: los productos que vienen en el archivo (nuevos o actualizados).
+  // Solo sus unidades son un dato del archivo; las del resto no se tocan.
+  const tocados: string[] = [];
 
   const catalogo = actual.map((existente) => {
     const ref = existente.referencia ? clave(existente.referencia) : "";
@@ -530,6 +533,7 @@ export function combinarCatalogo(
     );
     if (igual) resumen.sinCambios++;
     else resumen.actualizados++;
+    tocados.push(existente.id);
     return igual ? existente : actualizado;
   });
 
@@ -540,7 +544,8 @@ export function combinarCatalogo(
     for (let n = 2; ids.has(id); n++) id = `${p.id}-${n}`;
     ids.add(id);
     catalogo.push({ ...p, id });
+    tocados.push(id);
     resumen.nuevos++;
   }
-  return { catalogo, resumen };
+  return { catalogo, resumen, tocados };
 }
