@@ -210,6 +210,13 @@ export function makeFakeSupabaseDb(): FakeSupabaseDb {
         inventario.filter((i) => i.negocio_id === negocioId && serviceIds.includes(i.service_id)).map((i) => [i.service_id, i.stock]),
       );
     },
+    async setStockLote(negocioId, filas) {
+      for (const f of filas) {
+        const fila = inventario.find((i) => i.negocio_id === negocioId && i.service_id === f.serviceId);
+        if (fila) fila.stock = f.stock;
+        else inventario.push({ negocio_id: negocioId, service_id: f.serviceId, stock: f.stock });
+      }
+    },
     async setStock(negocioId, serviceId, stock) {
       const fila = inventario.find(
         (i) => i.negocio_id === negocioId && i.service_id === serviceId,

@@ -31,9 +31,15 @@ export interface InventoryRepository {
    */
   setStock(negocio: string, serviceId: string, stock: number): Promise<void>;
   /**
-   * T-190: las unidades que quedan de verdad (lo que descuentan las ventas),
-   * para mostrarlas en el Catálogo. Solo vienen las claves que tienen fila:
-   * una que no aparece no tiene control de stock.
+   * T-224: fija varias claves en una sola operación (o todas o ninguna). Es
+   * lo que usa el portal al guardar: un catálogo de cientos de tallas no puede
+   * depender de cientos de llamadas sueltas ni de una dirección larga.
+   */
+  setStockMany(negocio: string, filas: { clave: string; stock: number }[]): Promise<void>;
+  /**
+   * T-190/T-224: las unidades que quedan de verdad (lo que descuentan las
+   * ventas). Solo vienen las claves que tienen fila: una que no aparece no
+   * tiene control de stock. Sin límite de claves (el catálogo entero).
    */
   getStock(negocio: string, serviceIds: string[]): Promise<Record<string, number>>;
   /**

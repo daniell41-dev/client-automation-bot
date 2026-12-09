@@ -9,7 +9,7 @@ import { CatalogoEditor } from "./catalogo-editor";
 import { textos } from "@/textos";
 import { monedasExtraDe } from "@/core/moneda";
 import { aplicarTasa, usaTasa } from "@/core/catalogo/tasa";
-import { filasDeStock } from "@/core/catalogo/stock-opcion";
+import { clavesDelCatalogo, conUnidades } from "@/core/catalogo/stock-opcion";
 import { createInventoryRepository } from "@/core/storage/factory";
 
 export const dynamic = "force-dynamic";
@@ -31,12 +31,21 @@ export default async function CatalogoPage({
   const config = parseBusinessConfig(negocio.config);
   if (!config) notFound();
 
-  // T-190: lo que queda de verdad (las ventas lo descuentan en otra tabla);
-  // si no se puede leer, el editor simplemente no muestra "Quedan".
-  const claves = config.services.flatMap(filasDeStock).map((f) => f.clave);
-  const stockReal = negocio.id && claves.length
-    ? await createInventoryRepository().getStock(negocio.id as string, claves).catch(() => ({}))
-    : {};
+  // T-224: las unidades se leen SOLO de `inventario` (la única fuente) y se
+  // muestran en los mismos campos que se editan. Si no se pueden leer, el
+  // editor lo dice y no deja cambiarlas: mostrar un número que no es el real
+  // invitaría a "corregirlo" mal.
+  const claves = clavesDelCatalogo(config.services);
+  let unidades: Record<string, number> = {};
+  let unidadesNoLeidas = false;
+  if (negocio.id && claves.length) {
+    try {
+      unidades = await createInventoryRepository().getStock(negocio.id as string, claves);
+    } catch (err) {
+      console.error("[inventario] no se pudieron leer las unidades del Catálogo:", err);
+      unidadesNoLeidas = true;
+    }
+  }
 
   const rubro =
     (negocio.rubros as unknown as { nombre: string } | null)?.nombre ?? "";
@@ -50,8 +59,8 @@ export default async function CatalogoPage({
       rubro={rubro}
       catalogo={config.catalogo}
       // T-177: con la tasa del día, el precio principal ya calculado.
-      initialServices={aplicarTasa(config).services}
-      stockReal={stockReal}
+      initialServices={conUnidades(aplicarTasa(config), unidades).services}
+      unidadesNoLeidas={unidadesNoLeidas}
       currency={config.currency}
       monedasExtra={monedasExtraDe(config.currency, config.monedasExtra)}
       tasaDolar={usaTasa(config) ? config.tasaDolar : undefined}

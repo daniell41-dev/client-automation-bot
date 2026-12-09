@@ -78,14 +78,58 @@ export function conStockPorOpcion(service: Service): Service {
   return { ...service, stockPorOpcion: mapa, stock: Object.values(mapa).reduce((a, b) => a + b, 0) };
 }
 
-/** Las filas de `inventario` que hay que fijar al guardar: el total y una por talla. */
+/**
+ * T-224: si el producto controla unidades y cómo. En memoria (después de
+ * `conUnidades`, o en un catálogo guardado antes de T-224) se deduce de los
+ * números: con unidades por talla, "porOpcion"; con un total, "total". Sin
+ * números, de la marca `unidades` que guarda la config. `null` = sin control.
+ */
+export function controlDeUnidades(service: Service): "total" | "porOpcion" | null {
+  if (service.stockPorOpcion !== undefined || service.stock !== undefined) {
+    return stockPorOpcionDe(service) ? "porOpcion" : service.stock !== undefined ? "total" : null;
+  }
+  if (service.unidades === "porOpcion") return detallesDe(service).length === 1 ? "porOpcion" : "total";
+  return service.unidades === "total" ? "total" : null;
+}
+
+/** T-224: las claves de `inventario` de un producto: el total y, por talla, una por opción. */
+export function clavesDeUnidades(service: Service): string[] {
+  const control = controlDeUnidades(service);
+  if (!control) return [];
+  const opciones = control === "porOpcion" ? detallesDe(service)[0].opciones : [];
+  return [claveStock(service.id), ...opciones.map((o) => claveStock(service.id, o))];
+}
+
+/**
+ * Las filas de `inventario` de un producto según los números que trae EN
+ * MEMORIA (lo que muestra el editor, o lo que trae un archivo importado): el
+ * total y una por talla. Sin números no hay filas: nunca se inventa un 0.
+ */
 export function filasDeStock(service: Service): { clave: string; stock: number }[] {
-  if (service.stock === undefined) return [];
+  if (service.stock === undefined && service.stockPorOpcion === undefined) return [];
   const mapa = stockPorOpcionDe(service);
-  return [
-    { clave: claveStock(service.id), stock: service.stock },
-    ...Object.entries(mapa ?? {}).map(([opcion, stock]) => ({ clave: claveStock(service.id, opcion), stock })),
-  ];
+  if (mapa) {
+    const total = Object.values(mapa).reduce((a, b) => a + b, 0);
+    return [
+      { clave: claveStock(service.id), stock: total },
+      ...Object.entries(mapa).map(([opcion, stock]) => ({ clave: claveStock(service.id, opcion), stock })),
+    ];
+  }
+  return service.stock === undefined ? [] : [{ clave: claveStock(service.id), stock: service.stock }];
+}
+
+/**
+ * T-224: el producto como se guarda en `negocios.config`: sin números (viven
+ * en `inventario`) y con la marca de si controla unidades. Así nunca hay dos
+ * lugares que digan cuántas quedan.
+ */
+export function sinNumeros(service: Service): Service {
+  const control = controlDeUnidades(service);
+  const resto = { ...service };
+  delete resto.stock;
+  delete resto.stockPorOpcion;
+  delete resto.unidades;
+  return control ? { ...resto, unidades: control } : resto;
 }
 
 /**
@@ -98,9 +142,11 @@ export function lineasDeStock(items: CartItem[], services: Service[]): { service
   const sumar = (clave: string, cantidad: number) => porClave.set(clave, (porClave.get(clave) ?? 0) + cantidad);
   for (const item of items) {
     sumar(claveStock(item.serviceId), item.cantidad);
+    // T-224: por la marca de control, no por los números: la config guardada
+    // ya no los trae (viven en `inventario`) y sin esto la talla no se descontaba.
     const service = services.find((s) => s.id === item.serviceId);
-    const mapa = service ? stockPorOpcionDe(service) : undefined;
-    if (mapa && item.variante !== undefined && Object.keys(mapa).some((o) => doblar(o) === doblar(item.variante!))) {
+    const opciones = service && controlDeUnidades(service) === "porOpcion" ? detallesDe(service)[0].opciones : [];
+    if (item.variante !== undefined && opciones.some((o) => doblar(o) === doblar(item.variante!))) {
       sumar(claveStock(item.serviceId, item.variante), item.cantidad);
     }
   }
@@ -153,69 +199,84 @@ export function cambiarStockDeOpcion(service: Service, opcion: string, unidades:
   return { stockPorOpcion: mapa, stock: Object.values(mapa).reduce((a, b) => a + b, 0) };
 }
 
-/**
- * T-190: solo las filas que la dueña cambió. Antes, cada guardado del
- * Catálogo volvía a fijar TODAS las unidades a lo escrito, y así borraba lo
- * que ya habían descontado las ventas: en la prueba la talla 8 decía 20 en
- * la pantalla mientras el inventario real ya iba en 0, y guardar otra cosa
- * (el precio) la devolvía a 20. Ahora una talla solo se fija si su número
- * escrito cambió o es nueva.
- */
-export function filasQueCambiaron(antes: Service[], despues: Service[]): { clave: string; stock: number }[] {
-  const previas = new Map(antes.flatMap(filasDeStock).map((f) => [f.clave, f.stock]));
-  return despues.flatMap(filasDeStock).filter((f) => previas.get(f.clave) !== f.stock);
+/** T-224: todas las claves de `inventario` de un catálogo (para leerlas en una sola llamada). */
+export function clavesDelCatalogo(services: Service[]): string[] {
+  return services.flatMap(clavesDeUnidades);
 }
 
-/** T-198: de a cuántas claves se pide el inventario (una consulta con cientos de claves no cabe en la URL). */
-const CLAVES_POR_CONSULTA = 150;
+/**
+ * T-224: el catálogo con las unidades reales de `inventario` (`filas`: clave →
+ * unidades). Es como TODO lee las unidades: la IA, el motor sin IA y el editor
+ * del portal. Una talla sin fila vale lo que traía un catálogo de antes de
+ * T-224 (que todavía no se volvió a guardar) o 0: con control de unidades, lo
+ * que no se sabe que hay no se ofrece. La marca `unidades` se quita: en
+ * memoria el control se lee de los números (ver `controlDeUnidades`).
+ */
+export function conUnidades<T extends Pick<BusinessConfig, "services">>(config: T, filas: Record<string, number>): T {
+  return {
+    ...config,
+    services: config.services.map((s) => {
+      const control = controlDeUnidades(s);
+      if (!control) return s;
+      const resto = { ...s };
+      delete resto.unidades;
+      if (control === "porOpcion") {
+        const previo = stockPorOpcionDe(s);
+        const mapa = Object.fromEntries(
+          detallesDe(s)[0].opciones.map((o) => [o, filas[claveStock(s.id, o)] ?? previo?.[o] ?? 0]),
+        );
+        return { ...resto, stockPorOpcion: mapa, stock: Object.values(mapa).reduce((a, b) => a + b, 0) };
+      }
+      return { ...resto, stock: filas[claveStock(s.id)] ?? s.stock ?? 0 };
+    }),
+  };
+}
 
 /**
- * T-198: el catálogo con las unidades que QUEDAN por talla (lo que descuentan
- * las ventas, tabla `inventario`) en vez de las que escribió la dueña. Antes
- * la IA veía el número del Catálogo: una talla agotada por pedidos se seguía
- * ofreciendo y solo la frenaba el inventario al confirmar, cuando el cliente
- * ya la había elegido. Es solo para lo que ve la IA: no se guarda.
- *
- * Si el inventario falla, devuelve el catálogo como estaba: mejor responder
- * con el número de la dueña que no responder.
+ * T-198/T-222/T-224: el catálogo con las unidades que QUEDAN, para la IA y el
+ * motor sin IA en cada mensaje. Si el inventario falla, devuelve el catálogo
+ * como estaba: mejor responder sin saber las unidades que no responder.
  */
 export async function conStockReal(
   config: BusinessConfig,
   inventario: Pick<InventoryRepository, "getStock">,
   negocio: string,
 ): Promise<BusinessConfig> {
-  const conTallas = config.services
-    .map((s) => ({ s, mapa: stockPorOpcionDe(s) }))
-    .filter((x): x is { s: Service; mapa: Record<string, number> } => Boolean(x.mapa));
-  // T-222: también los productos sin tallas con unidades controladas (un plato
-  // del restaurante). Antes solo se leían las tallas: un plato que se acabó
-  // con las ventas se seguía ofreciendo hasta el momento de confirmar.
-  const conTotal = config.services.filter((s) => s.stock !== undefined && !stockPorOpcionDe(s));
-  if (conTallas.length === 0 && conTotal.length === 0) return config;
-  const claves = [
-    ...conTallas.flatMap(({ s, mapa }) => Object.keys(mapa).map((o) => claveStock(s.id, o))),
-    ...conTotal.map((s) => claveStock(s.id)),
-  ];
-  let reales: Record<string, number>;
+  const claves = clavesDelCatalogo(config.services);
+  if (claves.length === 0) return config;
   try {
-    const partes = await Promise.all(
-      Array.from({ length: Math.ceil(claves.length / CLAVES_POR_CONSULTA) }, (_, i) =>
-        inventario.getStock(negocio, claves.slice(i * CLAVES_POR_CONSULTA, (i + 1) * CLAVES_POR_CONSULTA)),
-      ),
-    );
-    reales = Object.assign({}, ...partes);
+    return conUnidades(config, await inventario.getStock(negocio, claves));
   } catch (err) {
-    console.error("[Stock] no se pudo leer el inventario; la IA ve las unidades del Catálogo:", err);
+    console.error("[Stock] no se pudo leer el inventario; se responde sin las unidades reales:", err);
     return config;
   }
-  const porId = new Map<string, Service>([
-    ...conTallas.map(({ s, mapa }): [string, Service] => {
-      const quedan = Object.fromEntries(Object.entries(mapa).map(([o, n]) => [o, reales[claveStock(s.id, o)] ?? n]));
-      return [s.id, { ...s, stockPorOpcion: quedan, stock: Object.values(quedan).reduce((a, b) => a + b, 0) }];
-    }),
-    ...conTotal.map((s): [string, Service] => [s.id, { ...s, stock: reales[claveStock(s.id)] ?? s.stock }]),
-  ]);
-  return { ...config, services: config.services.map((s) => porId.get(s.id) ?? s) };
+}
+
+/**
+ * T-224: guarda en `inventario` las unidades de un catálogo, en UNA sola
+ * operación (o todas o ninguna). Se escriben:
+ * - las claves que la dueña tocó (`editadas`), con lo que escribió. Lo que no
+ *   tocó no se pisa: las ventas lo siguen descontando aunque guarde otra cosa;
+ * - con `editadas = "conNumeros"`, todas las que traen números (un archivo
+ *   importado, la plantilla de un negocio nuevo: ahí cada número es un dato);
+ * - las que todavía no tienen fila, para que todo producto con unidades tenga
+ *   la suya (sin fila, el inventario no lo controla al confirmar un pedido).
+ * Si una talla cambió, el total del producto (la suma) también se escribe.
+ * Si algo falla, lanza: quien llama se lo dice a la dueña en vez de "Guardado".
+ */
+export async function guardarUnidades(
+  inventario: Pick<InventoryRepository, "getStock" | "setStockMany">,
+  negocio: string,
+  services: Service[],
+  editadas: ReadonlySet<string> | "conNumeros",
+): Promise<void> {
+  const filas = services.flatMap(filasDeStock);
+  if (filas.length === 0) return;
+  const existentes = await inventario.getStock(negocio, filas.map((f) => f.clave));
+  const tocada = (clave: string) => editadas === "conNumeros" || editadas.has(clave);
+  const totalesDeTallasTocadas = new Set(filas.filter((f) => esClaveDeOpcion(f.clave) && tocada(f.clave)).map((f) => f.clave.split(SEPARADOR)[0]));
+  const aGuardar = filas.filter((f) => tocada(f.clave) || totalesDeTallasTocadas.has(f.clave) || !(f.clave in existentes));
+  if (aGuardar.length > 0) await inventario.setStockMany(negocio, aGuardar);
 }
 
 /** T-201: "La talla 6 del Jean de prueba está agotada. Tenemos: 8 y 10. ¿Cuál le sirve?" */

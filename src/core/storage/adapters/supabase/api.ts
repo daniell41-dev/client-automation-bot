@@ -201,6 +201,8 @@ export interface SupabaseDb {
   setStock(negocioId: string, serviceId: string, stock: number): Promise<void>;
   /** T-190: stock actual de varias claves de `inventario` (las que no tienen fila no vienen). */
   selectStock(negocioId: string, serviceIds: string[]): Promise<Record<string, number>>;
+  /** T-224: fija varias claves en una transacción (`fijar_stock_lote`). */
+  setStockLote(negocioId: string, filas: { serviceId: string; stock: number }[]): Promise<void>;
   /**
    * Descuenta atómicamente TODO un carrito, o nada si algún producto no
    * alcanza — vía `descontar_stock_carrito` (bloquea las filas involucradas
@@ -480,13 +482,20 @@ class RealSupabaseDb implements SupabaseDb {
   }
 
   async selectStock(negocioId: string, serviceIds: string[]): Promise<Record<string, number>> {
-    const { data, error } = await this.client
-      .from("inventario")
-      .select("service_id, stock")
-      .eq("negocio_id", negocioId)
-      .in("service_id", serviceIds);
+    // T-224: por RPC (POST) y no con `.in()` (GET): las claves van en el
+    // cuerpo, sin límite de tamaño. Con el GET, el catálogo de un mayorista
+    // rompía la respuesta (UND_ERR_HEADERS_OVERFLOW) y el guardado fallaba en silencio.
+    const { data, error } = await this.client.rpc("leer_stock", { p_negocio_id: negocioId, p_claves: serviceIds });
     if (error) throw error;
-    return Object.fromEntries((data ?? []).map((r: { service_id: string; stock: number }) => [r.service_id, r.stock]));
+    return (data ?? {}) as Record<string, number>;
+  }
+
+  async setStockLote(negocioId: string, filas: { serviceId: string; stock: number }[]): Promise<void> {
+    const { error } = await this.client.rpc("fijar_stock_lote", {
+      p_negocio_id: negocioId,
+      p_filas: filas.map((f) => ({ service_id: f.serviceId, stock: f.stock })),
+    });
+    if (error) throw error;
   }
 
   async returnStockCarrito(
