@@ -6,6 +6,8 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.30.0] — 2026-12-09
+
 ### Asistente
 - **Sin IA, la tienda cierra con su propio mensaje (T-223).** En una tienda con "Mensaje para cerrar la venta", cuando atiende el asistente sin IA (al llegar al tope del mes o si la IA falla) ahora también manda ese mensaje al terminar de elegir, en vez de preguntar la entrega y pedir confirmación. Cuando el cliente responde con sus datos, le llegan a la dueña tal como los escribió, con el pedido, y el asistente se pausa con ese cliente, igual que con IA.
 - **Lo que se acabó no se ofrece (T-222).** Un producto sin tallas que se quedó sin unidades (por ejemplo un plato que se vendió todo) ya no se ofrece ni se anota: el asistente dice que se agotó y ofrece otra cosa, con o sin IA. Usa las unidades que quedan después de las ventas, no las que dice el Catálogo. Antes solo se frenaba al confirmar el pedido.
