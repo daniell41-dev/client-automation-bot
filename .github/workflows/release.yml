@@ -1,0 +1,205 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# T-227: etiqueta y Release automáticas al llegar una versión a main.
+#
+# Hace solos los pasos 3 y 4 de docs/01-git-flow.md → "Versiones y releases":
+# cuando se mergea el PR `develop → main`, lee la versión de package.json,
+# crea la etiqueta anotada vX.Y.Z sobre ese merge y publica la Release con la
+# sección de esa versión del CHANGELOG.
+#
+# Por qué un workflow y no un paso a mano: las sesiones de Claude no pueden
+# subir etiquetas ni crear Releases (la API les responde 403), así que cada
+# versión quedaba esperando a que alguien lo hiciera desde GitHub.
+#
+# Es seguro que corra en CUALQUIER push a main, no solo en los de versión: si
+# la etiqueta y la Release de la versión de package.json ya existen (un
+# arreglo directo a main que no subió el número, o volver a correrlo a mano),
+# avisa que no hay nada que hacer y termina en verde. Nunca mueve ni pisa una
+# etiqueta que ya existe.
+#
+# El despliegue: una Release creada con el GITHUB_TOKEN NO dispara el evento
+# `release: published` de deploy.yml (GitHub lo bloquea para evitar cadenas
+# infinitas de workflows). Por eso este workflow lanza "Desplegar" a mano
+# (workflow_dispatch sí está permitido), salvo que la versión traiga
+# migraciones nuevas: esas se corren en Supabase ANTES de desplegar (paso 5
+# del flujo), y eso no lo puede hacer GitHub. En ese caso la Release queda
+# publicada y el resumen de la corrida dice qué migraciones aplicar y cómo
+# desplegar después.
+# ═══════════════════════════════════════════════════════════════════════════
+name: Release
+
+on:
+  push:
+    branches: [main]
+  # Para reintentar a mano (Actions → "Release" → Run workflow) si una
+  # corrida falló a medias, p. ej. se creó la etiqueta pero no la Release.
+  workflow_dispatch:
+
+# Dos merges seguidos a main no pueden pelear por la misma etiqueta: el
+# segundo espera a que termine el primero (y verá que ya está hecho).
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+permissions:
+  contents: write # subir la etiqueta y crear/publicar la Release
+  actions: write # lanzar "Desplegar" (deploy.yml) por workflow_dispatch
+
+jobs:
+  release:
+    # Un workflow_dispatch se puede lanzar desde cualquier rama: solo main
+    # tiene versiones, etiquetar otra rama dejaría una versión que no está
+    # en producción.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Historia y etiquetas completas: hacen falta para saber si la
+          # etiqueta ya existe y qué migraciones son nuevas desde la anterior.
+          fetch-depth: 0
+
+      - name: Leer la versión de package.json
+        id: version
+        run: |
+          VERSION="$(jq -r .version package.json)"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::La versión de package.json ('$VERSION') no es X.Y.Z"; exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Ver qué falta (etiqueta y Release)
+        id: estado
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "etiqueta=existe" >> "$GITHUB_OUTPUT"
+          else
+            echo "etiqueta=falta" >> "$GITHUB_OUTPUT"
+          fi
+
+          # La API "release por etiqueta" no ve los borradores, y un borrador
+          # puede existir: GitHub convierte en borrador una Release cuya
+          # etiqueta se borró, y también se puede preparar uno a mano con
+          # notas propias. Por eso se busca en la lista completa.
+          RELEASE="$(gh api "repos/$REPO/releases?per_page=100" \
+            --jq "[.[] | select(.tag_name == \"$TAG\")] | sort_by(.draft) | first // empty")"
+          if [ -z "$RELEASE" ]; then
+            echo "release=falta" >> "$GITHUB_OUTPUT"
+          elif [ "$(jq -r .draft <<<"$RELEASE")" = "true" ]; then
+            echo "release=borrador" >> "$GITHUB_OUTPUT"
+            echo "release_id=$(jq -r .id <<<"$RELEASE")" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=publicada" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Nada que hacer
+        if: steps.estado.outputs.etiqueta == 'existe' && steps.estado.outputs.release == 'publicada'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          echo "::notice::$TAG ya tiene etiqueta y Release publicada: no hay versión nueva que publicar."
+          echo "✅ **$TAG** ya estaba publicada. Nada que hacer en este push a main." >> "$GITHUB_STEP_SUMMARY"
+
+      # Las notas se sacan ANTES de crear la etiqueta: si el CHANGELOG no
+      # tiene la sección, se frena acá sin dejar una etiqueta huérfana.
+      - name: Sacar las notas del CHANGELOG
+        if: steps.estado.outputs.release == 'falta'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if ! bash .github/scripts/notas-changelog.sh "$VERSION" > "$RUNNER_TEMP/notas.md"; then
+            echo "::error::CHANGELOG.md no tiene la sección [$VERSION]. Agréguela en un PR a develop y vuelva a pasar a main (o corra este workflow a mano)."
+            exit 1
+          fi
+
+      - name: Crear y subir la etiqueta
+        if: steps.estado.outputs.etiqueta == 'falta'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Aurela $TAG" "$GITHUB_SHA"
+          if ! git push origin "refs/tags/$TAG"; then
+            # Alguien la subió entre el checkout y este paso (a mano, u otra
+            # corrida): si ya está en GitHub se sigue con esa, sin pisarla.
+            git tag -d "$TAG"
+            git fetch origin "refs/tags/$TAG:refs/tags/$TAG" \
+              || { echo "::error::No se pudo subir la etiqueta $TAG"; exit 1; }
+            echo "::warning::La etiqueta $TAG ya existía en GitHub; se usa esa."
+          fi
+
+      - name: Publicar la Release
+        id: publicar
+        if: steps.estado.outputs.release != 'publicada'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          RELEASE: ${{ steps.estado.outputs.release }}
+          RELEASE_ID: ${{ steps.estado.outputs.release_id }}
+        run: |
+          if [ "$RELEASE" = "borrador" ]; then
+            # Si alguien dejó un borrador para esta versión, se publica ese
+            # con sus notas tal cual: alguien se tomó el trabajo de
+            # escribirlas, y crear otra Release dejaría dos para la misma
+            # versión.
+            gh api -X PATCH "repos/$REPO/releases/$RELEASE_ID" \
+              -f tag_name="$TAG" -F draft=false >/dev/null
+            echo "Publicada la Release en borrador de $TAG (con sus notas)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            gh release create "$TAG" --verify-tag --title "$TAG" \
+              --notes-file "$RUNNER_TEMP/notas.md"
+            echo "Publicada la Release de $TAG con la sección del CHANGELOG." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "url=https://github.com/$REPO/releases/tag/$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Desplegar o avisar de migraciones
+        if: steps.publicar.outcome == 'success'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          URL: ${{ steps.publicar.outputs.url }}
+        run: |
+          # La versión anterior es la etiqueta vX.Y.Z inmediatamente menor
+          # (orden de versiones, no de fechas: un parche a una versión vieja
+          # no debe contar como "la anterior").
+          ANTERIOR="$( { git tag -l 'v*'; echo "$TAG"; } \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -uV \
+            | grep -B1 -x "$TAG" | grep -vx "$TAG" || true)"
+
+          if [ -n "$ANTERIOR" ]; then
+            MIGRACIONES="$(git diff --name-only --diff-filter=A "$ANTERIOR" "$TAG" -- supabase/migrations/)"
+          else
+            # Sin versión anterior no hay con qué comparar: se trata como si
+            # trajera migraciones, que es el caso que no rompe nada.
+            MIGRACIONES="(no hay versión anterior con qué comparar)"
+          fi
+
+          {
+            echo "## $TAG"
+            echo
+            echo "Release: $URL"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -n "$MIGRACIONES" ]; then
+            echo "::warning::$TAG trae migraciones nuevas: NO se desplegó. Aplíquelas en Supabase y luego Actions → Desplegar → Run workflow → $TAG."
+            {
+              echo "### ⏸️ Despliegue en espera: hay migraciones nuevas desde ${ANTERIOR:-el inicio}"
+              echo
+              echo '```'
+              echo "$MIGRACIONES"
+              echo '```'
+              echo
+              echo "1. Correr esas migraciones en el SQL Editor de Supabase, en orden."
+              echo "2. Actions → **Desplegar** → **Run workflow** → versión \`$TAG\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            gh workflow run deploy.yml --ref main -f version="$TAG"
+            echo "### 🚀 Despliegue lanzado (sin migraciones nuevas desde $ANTERIOR)" >> "$GITHUB_STEP_SUMMARY"
+            echo "Se sigue en Actions → **Desplegar**." >> "$GITHUB_STEP_SUMMARY"
+          fi

@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Back office
+- **La etiqueta y la Release de cada versión se crean solas (T-227).** Al mergear el PR de versión a `main`, GitHub crea la etiqueta `vX.Y.Z`, publica la Release con la sección del CHANGELOG y despliega. Si la versión trae migraciones nuevas, no despliega hasta que se corran en Supabase y se lance "Desplegar" a mano (ver `docs/01-git-flow.md`).
+
 ## [1.31.0] — 2026-12-09
 
 ### Back office
