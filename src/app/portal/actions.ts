@@ -35,6 +35,7 @@ import { cerrarCitaCumplida } from "@/core/engine/appointment-lifecycle";
 import { fromRow, toRow } from "@/core/storage/adapters/supabase/leads";
 import type { LeadRow } from "@/core/storage/adapters/supabase/api";
 import { createInventoryRepository } from "@/core/storage/factory";
+import { registrarFallaInventario } from "@/core/storage/salud-inventario";
 import type { BusinessConfig, Service } from "@/core/types";
 import { formato, textos } from "@/textos";
 
@@ -77,7 +78,7 @@ export async function actualizarConfig(
   try {
     config.services = await unidadesYCatalogo(actualNegocio.id as string, config.services, new Set());
   } catch (err) {
-    console.error("[inventario] no se pudieron guardar las unidades de la configuración:", err);
+    registrarFallaInventario("guardar las unidades de la configuración", err);
     return { error: tt.noSeGuardaronLasUnidades };
   }
   const { data, error } = await supabase
@@ -222,7 +223,7 @@ export async function guardarConfigParcial(
     try {
       config.services = await unidadesYCatalogo(negocio.id as string, config.services, editadas);
     } catch (err) {
-      console.error("[inventario] no se pudieron guardar las unidades del catálogo:", err);
+      registrarFallaInventario("guardar las unidades del catálogo", err);
       return { error: tt.noSeGuardaronLasUnidades };
     }
   }
@@ -299,7 +300,7 @@ export async function importarProductos(_prev: ActionState, formData: FormData):
     if (config.respaldoCatalogo && Object.keys(previas).length) config.respaldoCatalogo.unidades = previas;
     config.services = await unidadesYCatalogo(negocio.id as string, config.services, editadas);
   } catch (err) {
-    console.error("[inventario] no se pudieron guardar las unidades al importar:", err);
+    registrarFallaInventario("guardar las unidades al importar", err);
     return { error: tt.noSeGuardaronLasUnidades };
   }
 
@@ -343,7 +344,7 @@ export async function deshacerImportacion(_prev: ActionState, formData: FormData
     }
     config.services = await unidadesYCatalogo(negocio.id as string, config.services, new Set());
   } catch (err) {
-    console.error("[inventario] no se pudieron devolver las unidades al deshacer:", err);
+    registrarFallaInventario("devolver las unidades al deshacer una importación", err);
     return { error: tt.noSeGuardaronLasUnidades };
   }
 
@@ -407,7 +408,7 @@ export async function eliminarProductos(_prev: ActionState, formData: FormData):
   try {
     config.services = await unidadesYCatalogo(negocio.id as string, config.services, new Set());
   } catch (err) {
-    console.error("[inventario] no se pudieron guardar las unidades al eliminar:", err);
+    registrarFallaInventario("guardar las unidades al eliminar productos", err);
     return { error: tt.noSeGuardaronLasUnidades };
   }
 
