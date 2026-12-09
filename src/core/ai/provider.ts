@@ -80,6 +80,8 @@ export interface AgentServiceSummary {
   otrosPrecios?: { moneda: string; precio: number }[];
   /** T-179: opciones (tallas) con 0 unidades según el catálogo. */
   agotadas?: string[];
+  /** T-222: el producto se acabó del todo (sin unidades, o todas sus tallas en 0). */
+  agotado?: boolean;
 }
 
 /** Lo que el motor ya sabe del cliente antes de este turno. */
