@@ -82,7 +82,13 @@ import {
   respuestaProductoAgotado,
 } from "@/core/catalogo/stock-opcion";
 import { cerradoParaPedidos, mensajeCerrado } from "@/core/engine/fuera-de-horario";
-import { datosCompletos, mensajeDeCierre, type DatosCierre } from "@/core/engine/cierre-tienda";
+import {
+  datosCompletos,
+  mensajeDeCierre,
+  RESPUESTA_CIERRE_RECIBIDO,
+  RESPUESTA_CIERRE_RECIBIDO_TU,
+  type DatosCierre,
+} from "@/core/engine/cierre-tienda";
 import {
   configDePago,
   leerMonedaElegida,
@@ -280,9 +286,9 @@ const respuestaDatoNoCargado = (trato: Trato) =>
   segunTrato(trato, RESPUESTA_DATO_NO_CARGADO, "Ese dato no lo tengo a la mano: lo consulto con la tienda y te cuento 🙏");
 
 /** T-214: la respuesta cuando el código habla por la IA y el cliente ya mandó todos sus datos de cierre. */
-export const RESPUESTA_CIERRE_RECIBIDO = "¡Gracias! Ya le paso su pedido a la asesora para cotizar el envío y despacharlo 🙌";
-const respuestaCierreRecibido = (trato: Trato) =>
-  segunTrato(trato, RESPUESTA_CIERRE_RECIBIDO, "¡Gracias! Ya le paso tu pedido a la asesora para cotizar el envío y despacharlo 🙌");
+// T-223: el texto vive en `cierre-tienda.ts` porque el motor sin IA también lo usa.
+export { RESPUESTA_CIERRE_RECIBIDO };
+const respuestaCierreRecibido = (trato: Trato) => segunTrato(trato, RESPUESTA_CIERRE_RECIBIDO, RESPUESTA_CIERRE_RECIBIDO_TU);
 
 /** T-214: lo que se pregunta en una tienda con mensaje de cierre cuando el código tiene que hablar por la IA. */
 export const PREGUNTA_SEGUIR_CIERRE = "¿Desea agregar algo más a su pedido o le pido los datos para cerrarlo?";

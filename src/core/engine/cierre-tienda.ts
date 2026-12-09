@@ -13,7 +13,8 @@
  * se guardan el teléfono ni la forma de pago (solo van en el aviso).
  */
 
-import type { BusinessConfig, CartItem, Lead, Service } from "@/core/types";
+import type { BusinessConfig, CartItem, Lead, Service, Trato } from "@/core/types";
+import { segunTrato } from "@/core/ai/trato";
 import { formatoPrecio } from "@/core/moneda";
 
 /** Lo que el cliente mandó para cerrar (la IA lo lee de su mensaje). */
@@ -22,6 +23,36 @@ export interface DatosCierre {
   telefono?: string;
   direccion?: string;
   formaPago?: string;
+  /**
+   * T-223: el mensaje del cliente tal cual, cuando lo recibió el motor sin IA.
+   * Sin IA no se puede separar con seguridad el teléfono de la dirección en un
+   * texto libre; mejor pasarle a la dueña lo que escribió que un dato mal puesto.
+   */
+  texto?: string;
+}
+
+/** T-214/T-223: lo que se le responde al cliente cuando ya mandó sus datos de cierre. */
+export const RESPUESTA_CIERRE_RECIBIDO = "¡Gracias! Ya le paso su pedido a la asesora para cotizar el envío y despacharlo 🙌";
+export const RESPUESTA_CIERRE_RECIBIDO_TU = "¡Gracias! Ya le paso tu pedido a la asesora para cotizar el envío y despacharlo 🙌";
+
+/**
+ * T-223: ¿el mensaje parece traer los datos de cierre (y no un "ok" o un
+ * "ya se los mando")? Sin IA no se puede entender el texto; se pide algo con
+ * cuerpo: un número de teléfono, o al menos varias palabras.
+ */
+export function pareceDatosDeCierre(texto: string): boolean {
+  const t = texto.trim();
+  if (/\d[\d\s-]{6,}\d/.test(t)) return true;
+  return t.split(/\s+/).filter((p) => p.length > 1).length >= 6;
+}
+
+/** T-223: si el cliente contestó algo que no parecen sus datos, se le recuerda qué mandar. */
+export function recordatorioDatosCierre(trato: Trato = "usted"): string {
+  return segunTrato(
+    trato,
+    "Para gestionar su pedido, envíeme en un solo mensaje su nombre completo, teléfono, dirección de entrega y forma de pago 🙏",
+    "Para gestionar tu pedido, envíame en un solo mensaje tu nombre completo, teléfono, dirección de entrega y forma de pago 🙏",
+  );
 }
 
 /** "la bermuda Baggy Azul Hielo Ref R0139 (talla 12)" — cómo se nombra el carrito en el mensaje de la dueña. */
@@ -68,6 +99,7 @@ function lineasDelPedido(config: BusinessConfig, items: CartItem[]): string[] {
 export function motivoCierreDuena(config: BusinessConfig, items: CartItem[], datos: DatosCierre): string {
   return [
     `quiere comprar ${lineasDelPedido(config, items).join(", ")}`,
+    datos.texto?.trim() && `Datos: ${datos.texto.trim()}`,
     datos.direccion?.trim() && `Dirección: ${datos.direccion.trim()}`,
     datos.formaPago?.trim() && `Pago: ${datos.formaPago.trim()}`,
     datos.telefono?.trim() && `Tel: ${datos.telefono.trim()}`,
@@ -85,13 +117,19 @@ export function textoCierreDuena(
   const numero = lead.contact.replace(/\D/g, "");
   const porWhatsapp = lead.channel !== "instagram" && numero.length >= 7;
   const lineas = lineasDelPedido(config, lead.items ?? []).map((l) => `• ${l}`);
+  // T-223: sin IA llegan los datos como los escribió el cliente, sin separar.
+  const datosDelCliente = datos.texto?.trim()
+    ? [`Nombre: ${datos.nombre?.trim() ?? "—"}`, `Datos que mandó: «${datos.texto.trim()}»`]
+    : [
+        `Nombre: ${datos.nombre?.trim() ?? "—"}`,
+        `Teléfono: ${datos.telefono?.trim() || (porWhatsapp ? numero : lead.contact)}`,
+        `Dirección: ${datos.direccion?.trim() ?? "—"}`,
+        `Forma de pago: ${datos.formaPago?.trim() ?? "—"}`,
+      ];
   return [
     `🛍️ ${config.name}: un cliente quiere comprar y ya mandó sus datos.`,
     ...lineas,
-    `Nombre: ${datos.nombre?.trim() ?? "—"}`,
-    `Teléfono: ${datos.telefono?.trim() || (porWhatsapp ? numero : lead.contact)}`,
-    `Dirección: ${datos.direccion?.trim() ?? "—"}`,
-    `Forma de pago: ${datos.formaPago?.trim() ?? "—"}`,
+    ...datosDelCliente,
     porWhatsapp ? `Escríbale aquí: https://wa.me/${numero}` : "Respóndale desde la bandeja de Instagram del negocio.",
     "Cotice el envío y confirme el pedido con el cliente. El asistente no le responde por unas horas, o hasta que lo reactive en Conversaciones.",
   ].join("\n");
