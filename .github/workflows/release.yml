@@ -143,6 +143,7 @@ jobs:
           RELEASE: ${{ steps.estado.outputs.release }}
           RELEASE_ID: ${{ steps.estado.outputs.release_id }}
         run: |
+          printf '## %s\n\nRelease: https://github.com/%s/releases/tag/%s\n\n' "$TAG" "$REPO" "$TAG" >> "$GITHUB_STEP_SUMMARY"
           if [ "$RELEASE" = "borrador" ]; then
             # Si alguien dejó un borrador para esta versión, se publica ese
             # con sus notas tal cual: alguien se tomó el trabajo de
@@ -150,19 +151,17 @@ jobs:
             # versión.
             gh api -X PATCH "repos/$REPO/releases/$RELEASE_ID" \
               -f tag_name="$TAG" -F draft=false >/dev/null
-            echo "Publicada la Release en borrador de $TAG (con sus notas)." >> "$GITHUB_STEP_SUMMARY"
+            echo "Se publicó el borrador que ya había (con sus notas)." >> "$GITHUB_STEP_SUMMARY"
           else
             gh release create "$TAG" --verify-tag --title "$TAG" \
               --notes-file "$RUNNER_TEMP/notas.md"
-            echo "Publicada la Release de $TAG con la sección del CHANGELOG." >> "$GITHUB_STEP_SUMMARY"
+            echo "Notas: la sección [${TAG#v}] del CHANGELOG." >> "$GITHUB_STEP_SUMMARY"
           fi
-          echo "url=https://github.com/$REPO/releases/tag/$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Desplegar o avisar de migraciones
         if: steps.publicar.outcome == 'success'
         env:
           TAG: ${{ steps.version.outputs.tag }}
-          URL: ${{ steps.publicar.outputs.url }}
         run: |
           # La versión anterior es la etiqueta vX.Y.Z inmediatamente menor
           # (orden de versiones, no de fechas: un parche a una versión vieja
@@ -179,12 +178,7 @@ jobs:
             MIGRACIONES="(no hay versión anterior con qué comparar)"
           fi
 
-          {
-            echo "## $TAG"
-            echo
-            echo "Release: $URL"
-            echo
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo >> "$GITHUB_STEP_SUMMARY"
 
           if [ -n "$MIGRACIONES" ]; then
             echo "::warning::$TAG trae migraciones nuevas: NO se desplegó. Aplíquelas en Supabase y luego Actions → Desplegar → Run workflow → $TAG."
