@@ -137,6 +137,8 @@ export async function guardarConfigParcial(
 
   const slug = String(formData.get("slug") ?? "");
   const patchJson = String(formData.get("patch") ?? "");
+  // T-225: la versión del negocio con la que se abrió la pantalla (su `updated_at`).
+  const version = String(formData.get("version") ?? "");
   if (!slug) return { error: tt.faltaElNegocio };
 
   let patch: Record<string, unknown>;
@@ -149,11 +151,18 @@ export async function guardarConfigParcial(
   const supabase = await createUserClient();
   const { data: negocio } = await supabase
     .from("negocios")
-    .select("id, config")
+    .select("id, config, updated_at")
     .eq("slug", slug)
     .maybeSingle();
   const actual = parseBusinessConfig(negocio?.config);
   if (!actual || !negocio?.id) return { error: tt.negocioNoEncontradoO2 };
+  // T-225: cada pantalla guarda su copia de una parte de la config encima de
+  // lo que haya. Si el negocio cambió desde que se abrió (otra pestaña, una
+  // respuesta en Preguntas), guardar borraría ese cambio sin avisar: no se
+  // guarda nada y se le pide recargar. Sin versión (una pestaña abierta antes
+  // de este cambio) se guarda como antes.
+  const cambio = Boolean(version) && Date.parse(version) !== Date.parse(String(negocio.updated_at));
+  if (cambio) return { error: tt.cambioMientrasEditaba };
 
   const merged: Record<string, unknown> = { ...actual };
   // T-162: solo las monedas soportadas (el schema del config admite cualquier
@@ -163,6 +172,15 @@ export async function guardarConfigParcial(
   }
   for (const key of PATCH_KEYS) {
     if (key in patch) merged[key] = patch[key];
+  }
+  // T-225: Citas y reservas solo cambia qué servicios se agendan. Antes mandaba
+  // el catálogo entero con la copia que tenía al abrirse, y guardar el horario
+  // revertía precios o productos cambiados en el Catálogo mientras tanto.
+  if (patch.reservables && typeof patch.reservables === "object" && !("services" in patch)) {
+    const reservables = patch.reservables as Record<string, unknown>;
+    merged.services = actual.services.map((s) =>
+      typeof reservables[s.id] === "boolean" ? { ...s, reservable: reservables[s.id] as boolean } : s,
+    );
   }
   // T-146: guardar el catálogo cierra el "Deshacer" de una eliminación: si
   // no, deshacer después volvería a una versión vieja y se perderían estos cambios.
@@ -209,13 +227,16 @@ export async function guardarConfigParcial(
     }
   }
 
+  // T-225: el update solo aplica si nadie cambió el negocio entre la lectura
+  // de arriba y este momento (dos guardados casi a la vez).
   const { data, error } = await supabase
     .from("negocios")
     .update({ config, updated_at: new Date().toISOString() })
     .eq("slug", slug)
+    .eq("updated_at", negocio.updated_at as string)
     .select("id");
   if (error) return { error: formato(tt.noSePudoGuardar, { message: error.message }) };
-  if (!data?.length) return { error: tt.negocioNoEncontradoO };
+  if (!data?.length) return { error: tt.cambioMientrasEditaba };
 
   invalidateBusinessCache();
   revalidatePath(`/portal/negocios/${slug}`, "layout");

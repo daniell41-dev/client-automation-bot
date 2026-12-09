@@ -22,12 +22,15 @@ const inputCls =
 
 export function RespuestasEditor({
   slug,
+  version = "",
   initialAi,
   messages,
   botName,
   botActivo,
 }: {
   slug: string;
+  /** T-225: el `updated_at` del negocio cuando se abrió la pantalla. */
+  version?: string;
   initialAi: BotAIConfig;
   messages: MessageTemplates;
   botName: string;
@@ -257,6 +260,7 @@ export function RespuestasEditor({
 
         {/* Guardar */}
         <form action={formAction} className="space-y-3">
+          <input type="hidden" name="version" value={version} />
           <input type="hidden" name="slug" value={slug} />
           <input
             type="hidden"

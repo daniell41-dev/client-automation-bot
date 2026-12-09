@@ -21,7 +21,7 @@ export default async function RespuestasPage({
 
   const { data: negocio } = await supabase
     .from("negocios")
-    .select("config")
+    .select("config, updated_at")
     .eq("slug", slug)
     .maybeSingle();
   if (!negocio) notFound();
@@ -30,6 +30,8 @@ export default async function RespuestasPage({
 
   return (
     <RespuestasEditor
+      // T-225: con qué versión del negocio se abrió (para no pisar cambios de otra pantalla).
+      version={String(negocio.updated_at ?? "")}
       slug={slug}
       initialAi={
         config.ai ?? { enabled: true, knowledge: "", reglas: [], botonesMenu: [] }

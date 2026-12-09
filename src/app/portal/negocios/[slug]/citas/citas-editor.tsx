@@ -49,6 +49,7 @@ const labelCls = "mb-1.5 block text-sm font-semibold text-ink";
 
 export function CitasEditor({
   slug,
+  version = "",
   initialServices,
   initialHorarios,
   initialPedidos,
@@ -58,6 +59,8 @@ export function CitasEditor({
   botActivo,
 }: {
   slug: string;
+  /** T-225: el `updated_at` del negocio cuando se abrió la pantalla. */
+  version?: string;
   initialServices: Service[];
   /** Exactamente 7 filas (una por día) — armadas por `buildSieteFilas` en `page.tsx`. */
   initialHorarios: DiaAtencion[];
@@ -598,12 +601,18 @@ export function CitasEditor({
 
         {/* Guardar */}
         <form action={formAction} className="space-y-3">
+          <input type="hidden" name="version" value={version} />
           <input type="hidden" name="slug" value={slug} />
           <input
             type="hidden"
             name="patch"
             value={JSON.stringify({
-              services,
+              // T-225: solo lo que se cambia aquí (qué servicios se agendan), no el catálogo entero.
+              reservables: Object.fromEntries(
+                services
+                  .filter((s) => Boolean(s.reservable) !== Boolean(initialServices.find((i) => i.id === s.id)?.reservable))
+                  .map((s) => [s.id, Boolean(s.reservable)]),
+              ),
               horarios,
               pedidos: {
                 ...pedidos,

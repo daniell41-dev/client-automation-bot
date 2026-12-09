@@ -25,7 +25,7 @@ export default async function ConfiguracionPage({
 
   const { data: negocio } = await supabase
     .from("negocios")
-    .select("id, config, whatsapp_phone_number_id, rubros(nombre)")
+    .select("id, config, updated_at, whatsapp_phone_number_id, rubros(nombre)")
     .eq("slug", slug)
     .maybeSingle();
   if (!negocio) notFound();
@@ -47,6 +47,8 @@ export default async function ConfiguracionPage({
 
   return (
     <ConfiguracionEditor
+      // T-225: con qué versión del negocio se abrió (para no pisar cambios de otra pantalla).
+      version={String(negocio.updated_at ?? "")}
       slug={slug}
       nombre={config.name}
       rubro={(negocio.rubros as unknown as { nombre: string } | null)?.nombre ?? textos.comun.negocio}
