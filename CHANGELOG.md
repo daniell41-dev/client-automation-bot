@@ -9,6 +9,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 ### Asistente
 - **Si la IA tarda, «de esta» citando una foto ya no recibe un "no te entendí" (T-227).** Cuando la IA no responde a tiempo contesta el motor de respaldo, que no miraba qué foto citaba el cliente. Ahora usa ese producto (si el texto no nombra otro) y sigue el pedido. Lo encontró el examen del asistente.
 
+### Back office
+- **La etiqueta y la Release de cada versión se crean solas (T-228).** Al mergear el PR de versión a `main`, GitHub crea la etiqueta `vX.Y.Z`, publica la Release con la sección del CHANGELOG y despliega. Si la versión trae migraciones nuevas, no despliega hasta que se corran en Supabase y se lance "Desplegar" a mano (ver `docs/01-git-flow.md`).
+
 ## [1.31.0] — 2026-12-09
 
 ### Back office

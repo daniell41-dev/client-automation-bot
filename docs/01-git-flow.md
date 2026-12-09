@@ -108,18 +108,41 @@ Número `MAYOR.MENOR.PARCHE` ([versionado semántico](https://semver.org/lang/es
 Pasos de un release:
 
 1. En una rama desde `develop`: subir `version` en `package.json` y agregar la sección
-   de la versión en `CHANGELOG.md`. PR a `develop`.
+   `## [X.Y.Z] — fecha` en `CHANGELOG.md`. PR a `develop`.
 2. PR `develop → main` con el título `release: vX.Y.Z`. Lo aprueba el dueño del repo.
-3. Etiquetar el merge en `main` y subir la etiqueta:
-   ```bash
-   git checkout main && git pull origin main
-   git tag -a vX.Y.Z -m "Nexo vX.Y.Z"
-   git push origin vX.Y.Z
-   ```
-4. En GitHub → Releases → "Draft a new release" con esa etiqueta, pegando la sección
-   del changelog.
-5. Si la versión trae migraciones nuevas, correrlas en Supabase **antes** de desplegar.
-6. Desplegar la etiqueta en el VPS (`docs/19-vps.md`).
+3. **Al mergearlo, el workflow "Release" (`.github/workflows/release.yml`, T-228) hace
+   solo el resto:** crea la etiqueta anotada `vX.Y.Z` sobre el merge, publica la Release
+   con la sección del CHANGELOG (los `### ` pasan a `## `) y:
+   - si la versión **no** trae migraciones nuevas desde la etiqueta anterior, lanza
+     "Desplegar" con esa etiqueta;
+   - si **sí** trae, no despliega: el resumen de la corrida (Actions → "Release") lista
+     las migraciones. Se corren en Supabase y después Actions → "Desplegar" →
+     **Run workflow** → `vX.Y.Z` (`docs/19-vps.md` §6).
+
+Detalles del workflow:
+
+- Corre en cualquier push a `main`. Si la etiqueta y la Release de la versión de
+  `package.json` ya existen, no hace nada y termina en verde; nunca mueve una etiqueta.
+- Si falta la sección del CHANGELOG, falla **antes** de crear la etiqueta.
+- Si ya hay una Release en **borrador** para esa versión (por ejemplo, con notas escritas
+  a mano), publica ese borrador con sus notas en vez de crear otra.
+- Para reintentar una corrida que falló a medias: Actions → "Release" → **Run workflow**
+  (sobre `main`).
+- Hace falta que el repo deje a Actions escribir: los permisos `contents: write` y
+  `actions: write` están declarados en el workflow, y GitHub los respeta salvo que
+  Settings → Actions → General → "Workflow permissions" esté bloqueado por la
+  organización (en un repo personal no pasa).
+
+Si alguna vez hay que hacerlo a mano (por ejemplo, Actions caído):
+
+```bash
+git checkout main && git pull origin main
+git tag -a vX.Y.Z -m "Aurela vX.Y.Z"
+git push origin vX.Y.Z
+```
+
+y en GitHub → Releases → "Draft a new release" con esa etiqueta, pegando la sección del
+changelog. Publicarla a mano sí dispara "Desplegar" sola: correr antes las migraciones.
 
 ---
 
