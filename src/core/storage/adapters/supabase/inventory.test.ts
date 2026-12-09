@@ -136,3 +136,30 @@ describe("SupabaseInventoryRepository — incrementCart (T-32)", () => {
     expect(db.inventario).toEqual([{ negocio_id: "neg-1", service_id: "harina", stock: 5 }]);
   });
 });
+
+describe("SupabaseInventoryRepository — getStock en tandas (T-224)", () => {
+  it("pide cientos de claves de a 150 y junta las respuestas", async () => {
+    const db = makeFakeSupabaseDb();
+    const repo = new SupabaseInventoryRepository(db);
+    const claves = Array.from({ length: 400 }, (_, i) => `item-${i}::10`);
+    for (const c of claves.slice(0, 3)) await repo.setStock("neg-1", c, 7);
+    await repo.setStock("neg-1", claves[399], 2);
+
+    const pedidas: number[] = [];
+    const original = db.selectStock.bind(db);
+    db.selectStock = async (negocio, ids) => {
+      pedidas.push(ids.length);
+      return original(negocio, ids);
+    };
+
+    const r = await repo.getStock("neg-1", claves);
+    expect(pedidas).toEqual([150, 150, 100]);
+    expect(r).toEqual({ "item-0::10": 7, "item-1::10": 7, "item-2::10": 7, "item-399::10": 2 });
+  });
+
+  it("sin claves no consulta", async () => {
+    const db = makeFakeSupabaseDb();
+    const repo = new SupabaseInventoryRepository(db);
+    expect(await repo.getStock("neg-1", [])).toEqual({});
+  });
+});
