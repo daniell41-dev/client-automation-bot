@@ -6,6 +6,8 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.31.0] — 2026-12-09
+
 ### Back office
 - **Alerta si falla el inventario (T-226).** Ruta nueva `/api/salud-inventario` para un segundo monitor: avisa si la función del inventario no responde o si falló algo del inventario en los últimos 15 minutos. Antes una falla así solo quedaba en el registro del servidor. **Hay que agregar el monitor** (ver docs/19-vps.md).
 
