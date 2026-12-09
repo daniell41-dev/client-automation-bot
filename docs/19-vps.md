@@ -129,7 +129,10 @@ GitHub: solo viven en el `.env.production` del servidor.
 
 ## 6. Desplegar una versión
 
-**Publicar una release en GitHub** (`docs/01-git-flow.md` → "Versiones y releases").
+**Mergear el PR `develop → main` de la versión** (`docs/01-git-flow.md` → "Versiones y
+releases"): el workflow "Release" crea la etiqueta y la Release, y lanza el despliegue
+solo si la versión no trae migraciones nuevas. Si trae, primero se corren en Supabase y
+después Actions → "Desplegar" → **Run workflow** → la versión (ej. `v1.32.0`).
 El workflow `.github/workflows/deploy.yml` (Actions → "Desplegar") construye la imagen,
 la manda al servidor, la levanta y espera a que `/api/health` responda. Tarda 5–8
 minutos; si la app no arranca, el paso falla y muestra los registros.
