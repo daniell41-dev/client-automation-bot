@@ -187,8 +187,15 @@ export async function conStockReal(
   const conTallas = config.services
     .map((s) => ({ s, mapa: stockPorOpcionDe(s) }))
     .filter((x): x is { s: Service; mapa: Record<string, number> } => Boolean(x.mapa));
-  if (conTallas.length === 0) return config;
-  const claves = conTallas.flatMap(({ s, mapa }) => Object.keys(mapa).map((o) => claveStock(s.id, o)));
+  // T-222: también los productos sin tallas con unidades controladas (un plato
+  // del restaurante). Antes solo se leían las tallas: un plato que se acabó
+  // con las ventas se seguía ofreciendo hasta el momento de confirmar.
+  const conTotal = config.services.filter((s) => s.stock !== undefined && !stockPorOpcionDe(s));
+  if (conTallas.length === 0 && conTotal.length === 0) return config;
+  const claves = [
+    ...conTallas.flatMap(({ s, mapa }) => Object.keys(mapa).map((o) => claveStock(s.id, o))),
+    ...conTotal.map((s) => claveStock(s.id)),
+  ];
   let reales: Record<string, number>;
   try {
     const partes = await Promise.all(
@@ -201,12 +208,13 @@ export async function conStockReal(
     console.error("[Stock] no se pudo leer el inventario; la IA ve las unidades del Catálogo:", err);
     return config;
   }
-  const porId = new Map(
-    conTallas.map(({ s, mapa }) => {
+  const porId = new Map<string, Service>([
+    ...conTallas.map(({ s, mapa }): [string, Service] => {
       const quedan = Object.fromEntries(Object.entries(mapa).map(([o, n]) => [o, reales[claveStock(s.id, o)] ?? n]));
       return [s.id, { ...s, stockPorOpcion: quedan, stock: Object.values(quedan).reduce((a, b) => a + b, 0) }];
     }),
-  );
+    ...conTotal.map((s): [string, Service] => [s.id, { ...s, stock: reales[claveStock(s.id)] ?? s.stock }]),
+  ]);
   return { ...config, services: config.services.map((s) => porId.get(s.id) ?? s) };
 }
 
@@ -218,4 +226,20 @@ export function respuestaOpcionAgotada(servicio: Service, opcion: string, nombre
   if (hay.length === 0) return `El ${nombreProducto} está agotado en todas las ${detalle}s por ahora.`;
   const lista = hay.length === 1 ? hay[0] : `${hay.slice(0, -1).join(", ")} y ${hay.at(-1)}`;
   return `La ${detalle} ${opcion} del ${nombreProducto} está agotada. Tenemos: ${lista}. ${segunTrato(trato, "¿Cuál le sirve?", "¿Cuál te sirve?")}`;
+}
+
+/**
+ * T-222: el producto se acabó del todo: sin tallas, sus unidades llegaron a 0;
+ * con tallas, todas están en 0. Sin unidades cargadas (`stock` vacío) nunca
+ * está agotado: la dueña no controla ese producto.
+ */
+export function productoAgotado(service: Service): boolean {
+  const mapa = stockPorOpcionDe(service);
+  if (mapa) return Object.values(mapa).every((n) => n <= 0);
+  return service.stock !== undefined && service.stock <= 0;
+}
+
+/** T-222: "Uy, la Bandeja paisa se nos agotó por ahora 🙏 ¿Le ofrezco otra cosa?" (sin artículo: no se sabe el género). */
+export function respuestaProductoAgotado(nombreProducto: string, trato: Trato = "usted"): string {
+  return `Uy, ${nombreProducto} se nos agotó por ahora 🙏 ${segunTrato(trato, "¿Le ofrezco otra cosa?", "¿Te ofrezco otra cosa?")}`;
 }

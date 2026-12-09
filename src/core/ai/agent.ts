@@ -75,7 +75,12 @@ import {
 } from "@/core/engine/flows/pedido";
 import { formatoPrecio, otrosPreciosDe } from "@/core/moneda";
 import type { AgentAction } from "@/core/ai/agent-schema";
-import { opcionesAgotadas, respuestaOpcionAgotada } from "@/core/catalogo/stock-opcion";
+import {
+  opcionesAgotadas,
+  productoAgotado,
+  respuestaOpcionAgotada,
+  respuestaProductoAgotado,
+} from "@/core/catalogo/stock-opcion";
 import { cerradoParaPedidos, mensajeCerrado } from "@/core/engine/fuera-de-horario";
 import { datosCompletos, mensajeDeCierre, type DatosCierre } from "@/core/engine/cierre-tienda";
 import {
@@ -174,6 +179,7 @@ function buildAgentInput(
       ...(preciosMayorDe(s, config).length > 0 && { preciosMayor: preciosMayorDe(s, config) }),
       ...(otrosPreciosDe(s, config).length > 0 && { otrosPrecios: otrosPreciosDe(s, config) }),
       ...(opcionesAgotadas(s).length > 0 && { agotadas: opcionesAgotadas(s) }),
+      ...(productoAgotado(s) && { agotado: true }),
     })),
     ...(busqueda && {
       catalogoParcial: {
@@ -495,6 +501,8 @@ export async function runAgentTurn(
   // T-104: producto al que la IA le quiso anotar una opción que no existe.
   let varianteRechazada: { servicio: Service; texto: string } | undefined;
   let opcionAgotada: { servicio: Service; opcion: string } | undefined;
+  // T-222: producto que se acabó del todo y la IA quiso anotar igual.
+  let agotadoPedido: Service | undefined;
   for (const accion of acciones) {
     switch (accion.tipo) {
       case "elegir_servicio": {
@@ -560,6 +568,12 @@ export async function runAgentTurn(
           (s) => s.id === accion.servicioId,
         );
         const cantidad = Math.round(accion.cantidad);
+        // T-222: un producto agotado no se anota aunque la IA lo declare; el
+        // inventario lo frenaría recién al confirmar, con el cliente ya decidido.
+        if (servicio && productoAgotado(servicio) && cantidad > 0) {
+          agotadoPedido = servicio;
+          break;
+        }
         if (servicio && modoDelItem(servicio, config.catalogo) === "pedido" && cantidad > 0) {
           // T-104: si el producto tiene opciones, la que mandó la IA tiene
           // que ser una de ellas. Una talla inexistente no se anota (ni se
@@ -847,6 +861,8 @@ export async function runAgentTurn(
           ? "Los datos para pagar le llegan apenas confirme su pedido 🙌"
           : RESPUESTA_SEGURA;
     if (mostrarResumen) opciones = PEDIDO_CONFIRM_OPTIONS;
+  } else if (agotadoPedido) {
+    respuestaFinal = respuestaProductoAgotado(nombreItem(agotadoPedido), tratoDe(config));
   } else if (opcionAgotada) {
     // T-201: la IA anotó una talla agotada; su texto seguramente dice que
     // quedó anotada. Se reemplaza por el dato real y las que sí hay.
@@ -907,7 +923,8 @@ export async function runAgentTurn(
     const ids = [...new Set(acciones.flatMap((a) => (a.tipo === "mostrar_productos" ? a.servicioIds : [])))];
     const ofrecidos = ids
       .map((id) => disponibles.find((s) => s.id === id))
-      .filter((s): s is Service => Boolean(s))
+      // T-222: lo agotado no se ofrece en la lista, aunque la IA lo incluya.
+      .filter((s): s is Service => Boolean(s) && !productoAgotado(s!))
       .slice(0, MAX_EN_LISTA);
     // Con uno solo no hace falta lista: la IA ya lo nombró en su texto.
     if (ofrecidos.length >= 2) {
@@ -1012,7 +1029,8 @@ export function fotosAMostrar(
   const ids = [...new Set(acciones.flatMap((a) => (a.tipo === "mostrar_foto" ? a.servicioIds : [])))];
   return ids
     .map((id) => disponibles.find((s) => s.id === id))
-    .filter((s): s is Service => Boolean(s?.foto))
+    // T-222: no se manda la foto de algo agotado (sería ofrecerlo).
+    .filter((s): s is Service => Boolean(s?.foto) && !productoAgotado(s!))
     .slice(0, MAX_FOTOS)
     .map((s) => ({
       to,

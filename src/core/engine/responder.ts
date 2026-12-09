@@ -47,7 +47,12 @@ import {
   resumenCarrito,
 } from "@/core/engine/flows/pedido";
 import { detalleEnFrase, detallesDe, preguntaDetalles, respuestaDetalleInvalido } from "@/core/engine/detalles";
-import { opcionesAgotadas, respuestaOpcionAgotada } from "@/core/catalogo/stock-opcion";
+import {
+  opcionesAgotadas,
+  productoAgotado,
+  respuestaOpcionAgotada,
+  respuestaProductoAgotado,
+} from "@/core/catalogo/stock-opcion";
 import { segunTrato, tratoDe } from "@/core/ai/trato";
 import { cerradoParaPedidos, mensajeCerrado } from "@/core/engine/fuera-de-horario";
 import { formatoPrecio } from "@/core/moneda";
@@ -175,15 +180,17 @@ function serviceVars(service: Service, config: BusinessConfig): TemplateVars {
   };
 }
 
-/** El menú de opciones = los nombres de los servicios disponibles. */
+/** El menú de opciones = los nombres de los servicios disponibles (T-222: sin los agotados). */
 function menuOptions(config: BusinessConfig): string[] {
-  return availableServices(config.services).map((s) => s.name);
+  return availableServices(config.services)
+    .filter((s) => !productoAgotado(s))
+    .map((s) => s.name);
 }
 
 /** Menú reducido a los ítems de modo "pedido" (T-21): lo que se ofrece al preguntar "¿algo más?". */
 function pedidoMenuOptions(config: BusinessConfig): string[] {
   return availableServices(config.services)
-    .filter((s) => modoDelItem(s, config.catalogo) === "pedido")
+    .filter((s) => modoDelItem(s, config.catalogo) === "pedido" && !productoAgotado(s))
     .map((s) => s.name);
 }
 
@@ -320,6 +327,21 @@ export function respond(
   // T-221: cerrado (y el negocio no toma pedidos fuera de horario): se puede
   // preguntar, pero no empezar ni confirmar un pedido.
   const abreA = cerradoParaPedidos(config, now);
+  /**
+   * T-222: si el cliente eligió algo que se acabó, se le dice y se queda en
+   * el menú (o en el carrito, si ya tenía algo), en vez de pedirle nombre y
+   * cantidad para frenarlo recién al confirmar. `null` si no está agotado.
+   */
+  const agotadoElegido = (s: Service): { text: string; options?: string[] } | null => {
+    if (modoDelItem(s, config.catalogo) !== "pedido" || !productoAgotado(s)) return null;
+    const aviso = respuestaProductoAgotado(nombreItem(s), trato);
+    if ((lead.items?.length ?? 0) > 0) {
+      lead.stage = "carrito_abierto";
+      return { text: aviso, options: [...pedidoMenuOptions(config), ALGO_MAS_DONE_OPTION] };
+    }
+    lead.stage = "menu_enviado";
+    return { text: aviso, options: menuOptions(config) };
+  };
 
   /**
    * T-219: el motor sin IA no pedía la talla. Atiende toda la conversación
@@ -546,6 +568,11 @@ export function respond(
     }
 
     const nuevoItem = matchService(message.text, config.services);
+    const agotadoCarrito = nuevoItem && agotadoElegido(nuevoItem);
+    if (agotadoCarrito) {
+      reply(agotadoCarrito.text, agotadoCarrito.options);
+      return { lead, messages };
+    }
     if (nuevoItem && modoDelItem(nuevoItem, config.catalogo) === "pedido" && abreA) {
       reply(mensajeCerrado(abreA, trato));
       return { lead, messages };
@@ -685,6 +712,11 @@ export function respond(
   // con ellas.
   if (lead.stage === "datos_completos") {
     const nuevoServicio = matchService(message.text, config.services);
+    if (nuevoServicio && productoAgotado(nuevoServicio) && modoDelItem(nuevoServicio, config.catalogo) === "pedido") {
+      // Sin cambiar de etapa: el pedido anterior sigue vigente.
+      reply(respuestaProductoAgotado(nombreItem(nuevoServicio), trato));
+      return { lead, messages };
+    }
     if (nuevoServicio && abreA && modoDelItem(nuevoServicio, config.catalogo) === "pedido") {
       reply(mensajeCerrado(abreA, trato));
       return { lead, messages };
@@ -730,6 +762,11 @@ export function respond(
 
   // 2) Selección de servicio (desde inicio, menú o info).
   const service = matchService(message.text, config.services);
+  const agotadoMenu = service && agotadoElegido(service);
+  if (agotadoMenu) {
+    reply(agotadoMenu.text, agotadoMenu.options);
+    return { lead, messages };
+  }
   if (service && abreA && modoDelItem(service, config.catalogo) === "pedido") {
     // Se le dice el precio (preguntar se puede) y que a esta hora no se toma el pedido.
     lead.stage = "menu_enviado";

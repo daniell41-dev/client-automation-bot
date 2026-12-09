@@ -85,7 +85,7 @@ function buildCatalogBlock(input: AgentTurnInput): string {
       // T-179: las tallas en 0 según el catálogo. Es una guía para no
       // ofrecerlas: lo que manda es el descuento al confirmar, que mira las
       // unidades reales y frena el pedido si una talla ya no alcanza.
-      const agotadas = s.agotadas?.length ? ` [AGOTADAS: ${s.agotadas.join(", ")}]` : "";
+      const agotadas = s.agotado ? " [AGOTADO]" : s.agotadas?.length ? ` [AGOTADAS: ${s.agotadas.join(", ")}]` : "";
       // T-142: el mayor va marcado como reservado: el negocio solo lo da a quien lo pregunta.
       const mayor = s.preciosMayor?.length ? ` Al mayor: ${escalonesMayor(input, s.preciosMayor)}.`
         : "";
@@ -129,6 +129,9 @@ function buildLeyendaCatalogo(input: AgentTurnInput): string {
       : "",
     hay((s) => s.agotadas?.length)
       ? "(con unidades) = las ÚNICAS opciones que hay: ofrece y anota solo esas. [AGOTADAS: …] = esas opciones no hay: no las ofrezcas ni las anotes; si el cliente pide una, dile que está agotada y ofrécele las que tienen unidades. Lo que el cliente ya tiene en el carrito no dice qué se acabó: si pide otra opción con unidades, anótala."
+      : "",
+    hay((s) => s.agotado)
+      ? "[AGOTADO] = se acabó por ahora: no lo ofrezcas, no lo muestres ni lo anotes. Si el cliente lo pide, dile que se agotó y ofrécele otro de lo que sí hay."
       : "",
     hay((s) => s.preciosMayor?.length)
       ? "Al mayor = precio solo si el cliente pregunta por precio al mayor o por cantidad; se cuentan TODAS las unidades del pedido, de cualquier referencia, y el sistema lo aplica solo al total."
