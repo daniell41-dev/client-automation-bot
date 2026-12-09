@@ -47,6 +47,7 @@ import {
 import { cuentaDelPago, describirCuenta } from "@/core/engine/cuenta-del-pago";
 import { decidirAccionWompi, type EstadoWompi } from "@/core/engine/pago-wompi";
 import { runAgentTurn } from "@/core/ai/agent";
+import { productoCitado } from "@/core/engine/fotos-enviadas";
 import { textoConsultaDuena } from "@/core/engine/consulta-tienda";
 import { avisoDuena, parametrosAviso, type AvisoDuena } from "@/core/engine/aviso-duena";
 import { motivoCierreDuena, textoCierreDuena } from "@/core/engine/cierre-tienda";
@@ -867,8 +868,11 @@ export async function handleIncoming(
     }
   }
 
+  // T-227: si la IA falló, el motor igual sabe qué foto cita el cliente
+  // (el historial con los ids de las fotos ya se leyó para el agente).
+  const contextoRespaldo = { productoCitado: productoCitado(session?.history ?? [], message.respondeA) };
   if (!result) {
-    result = respond(existing, message, await conStock(), now);
+    result = respond(existing, message, await conStock(), now, contextoRespaldo);
   }
 
   // T-205: el cliente mandó sus datos para cerrar (cierre a la manera de la
@@ -952,7 +956,7 @@ export async function handleIncoming(
           history: [],
         });
         if (interpreted) {
-          result = respond(existing, { ...message, text: interpreted }, await conStock(), now);
+          result = respond(existing, { ...message, text: interpreted }, await conStock(), now, contextoRespaldo);
         }
       } catch (err) {
         console.error("[AI] interpret falló, sigue con el fallback:", err);

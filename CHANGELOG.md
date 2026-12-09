@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Asistente
+- **Si la IA tarda, «de esta» citando una foto ya no recibe un "no te entendí" (T-227).** Cuando la IA no responde a tiempo contesta el motor de respaldo, que no miraba qué foto citaba el cliente. Ahora usa ese producto (si el texto no nombra otro) y sigue el pedido. Lo encontró el examen del asistente.
+
 ## [1.31.0] — 2026-12-09
 
 ### Back office

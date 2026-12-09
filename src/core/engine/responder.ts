@@ -201,6 +201,12 @@ function pedidoMenuOptions(config: BusinessConfig): string[] {
     .map((s) => s.name);
 }
 
+/** Lo que el motor no puede leer del texto pero el webhook sí sabe del mensaje. */
+export interface ContextoRespaldo {
+  /** T-227: id del producto cuya foto cita el cliente (ver `productoCitado`). */
+  productoCitado?: string;
+}
+
 /**
  * Procesa un mensaje entrante y devuelve el lead actualizado + las respuestas.
  *
@@ -214,6 +220,7 @@ export function respond(
   message: IncomingMessage,
   config: BusinessConfig,
   now: Date = new Date(),
+  contexto: ContextoRespaldo = {},
 ): RespondResult {
   const lead: Lead = existing ? { ...existing } : createLead(message, now);
   lead.lastInboundAt = message.timestamp;
@@ -235,6 +242,18 @@ export function respond(
 
   /** Une dos fragmentos en un solo mensaje (info del servicio + pregunta). */
   const joinParts = (...parts: string[]) => parts.filter(Boolean).join("\n\n");
+
+  // T-227: «dame 2 en talla 12 de esta» citando una foto no nombra el
+  // producto; el agente lo resuelve con la foto citada, pero si la IA falla
+  // (tardó, respuesta inválida) responde este motor, que solo leía el texto y
+  // contestaba "no te entendí". Lo que el texto nombre gana: si el cliente
+  // escribe otra referencia citando la foto, manda lo que escribió. Solo
+  // donde se está eligiendo (menú, carrito abierto): con un pedido ya
+  // confirmado, citar una foto ("qué linda") no debe arrancar uno nuevo.
+  const citado = contexto.productoCitado
+    ? config.services.find((s) => s.id === contexto.productoCitado)
+    : undefined;
+  const productoDelMensaje = () => matchService(message.text, config.services) ?? citado;
 
   /**
    * Si el mensaje es una INTERRUPCIÓN (pedido de menú o saludo) en vez de la
@@ -582,7 +601,7 @@ export function respond(
       return { lead, messages };
     }
 
-    const nuevoItem = matchService(message.text, config.services);
+    const nuevoItem = productoDelMensaje();
     const agotadoCarrito = nuevoItem && agotadoElegido(nuevoItem);
     if (agotadoCarrito) {
       reply(agotadoCarrito.text, agotadoCarrito.options);
@@ -797,7 +816,7 @@ export function respond(
   }
 
   // 2) Selección de servicio (desde inicio, menú o info).
-  const service = matchService(message.text, config.services);
+  const service = productoDelMensaje();
   const agotadoMenu = service && agotadoElegido(service);
   if (agotadoMenu) {
     reply(agotadoMenu.text, agotadoMenu.options);
