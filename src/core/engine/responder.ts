@@ -8,7 +8,14 @@
  */
 
 import { randomUUID } from "node:crypto";
-import type { DatosCierre } from "@/core/engine/cierre-tienda";
+import {
+  mensajeDeCierre,
+  pareceDatosDeCierre,
+  recordatorioDatosCierre,
+  RESPUESTA_CIERRE_RECIBIDO,
+  RESPUESTA_CIERRE_RECIBIDO_TU,
+  type DatosCierre,
+} from "@/core/engine/cierre-tienda";
 import type {
   BusinessConfig,
   ConversationStage,
@@ -405,6 +412,14 @@ export function respond(
     // T-219: nunca se cierra un pedido con una línea sin talla.
     const detalle = pedirDetalle();
     if (detalle) return detalle;
+    // T-223: la tienda cierra a su manera (mensaje de la dueña): sin IA se
+    // manda ese mensaje igual que con IA, en vez de modalidad, resumen y
+    // "¿confirma?", que en esa tienda no aplican (envío cotizado por ciudad).
+    if (config.pedidos?.mensajeCierre?.trim()) {
+      lead.stage = "esperando_datos_cierre";
+      if (lead.state === "nuevo") lead.state = "interesado";
+      return { text: mensajeDeCierre(config, lead.items ?? []) };
+    }
     if (config.pedidos?.enabled && !lead.entrega) {
       lead.stage = "esperando_entrega";
       return { text: config.pedidos.pregunta, options: config.pedidos.opciones };
@@ -599,6 +614,27 @@ export function respond(
     // pregunta en vez de adivinar.
     reply(pendingText, opciones);
     return { lead, messages, unrecognized: true };
+  }
+
+  // T-223: se le mandó el mensaje de cierre de la tienda y se esperan sus datos.
+  // Sin IA no se separan nombre, teléfono y dirección: el texto va tal cual a
+  // la dueña (`handle.ts` le avisa y pausa el asistente con este cliente).
+  if (lead.stage === "esperando_datos_cierre") {
+    const interrupted = interruption(recordatorioDatosCierre(trato));
+    if (interrupted) {
+      reply(interrupted.text, interrupted.options);
+      return { lead, messages };
+    }
+    if (!pareceDatosDeCierre(message.text)) {
+      reply(recordatorioDatosCierre(trato));
+      return { lead, messages };
+    }
+    const cierreTienda: DatosCierre = { ...(lead.name && { nombre: lead.name }), texto: message.text.trim() };
+    // Se sale de la etapa: un mensaje después no es "otra vez los datos" ni
+    // vuelve a avisarle a la dueña. El carrito queda para el aviso.
+    lead.stage = "menu_enviado";
+    reply(segunTrato(trato, RESPUESTA_CIERRE_RECIBIDO, RESPUESTA_CIERRE_RECIBIDO_TU));
+    return { lead, messages, cierreTienda };
   }
 
   if (lead.stage === "esperando_fecha") {
