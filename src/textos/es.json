@@ -724,6 +724,8 @@
       "mensajeDeCierreAyuda": "Si lo escribe, el asistente cierra así: confirma lo que eligió el cliente con su precio, le manda este mensaje y, cuando el cliente responde con sus datos, se los envía a usted por WhatsApp y deja de responderle para que usted cotice el envío. {producto} se cambia por lo que eligió. Vacío: el cierre de siempre (resumen, confirmación y comprobante).",
       "horariosDeAtencion": "Horarios de atención",
       "elAsistenteNoAcepta": "El asistente no acepta citas fuera de estos horarios.",
+      "soloPedidosEnHorario": "No tomar pedidos fuera de este horario",
+      "soloPedidosEnHorarioAyuda": "Si un cliente quiere pedir con el negocio cerrado, el asistente le responde sus preguntas y le dice a qué hora abre. Déjelo apagado si recibe pedidos de noche para enviarlos al día siguiente.",
       "cerrado": "Cerrado",
       "agregarTramoPEj": "Agregar tramo (p. ej. corte de mediodía)",
       "proximasReservas": "Próximas reservas",

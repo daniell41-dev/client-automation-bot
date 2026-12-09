@@ -80,6 +80,8 @@ export interface AgentServiceSummary {
   otrosPrecios?: { moneda: string; precio: number }[];
   /** T-179: opciones (tallas) con 0 unidades según el catálogo. */
   agotadas?: string[];
+  /** T-222: el producto se acabó del todo (sin unidades, o todas sus tallas en 0). */
+  agotado?: boolean;
 }
 
 /** Lo que el motor ya sabe del cliente antes de este turno. */
@@ -181,6 +183,11 @@ export interface AgentTurnInput {
    * parte repetida del principio del prompt que Google cobra más barata.
    */
   tieneFotos?: boolean;
+  /**
+   * T-221: el negocio está cerrado y no toma pedidos fuera de horario; dice
+   * cuándo abre ("mañana a las 11:00 a. m."). Sin esto, está abierto.
+   */
+  cerradoHasta?: string;
   lead: AgentLeadState;
   /**
    * T-121: el negocio tiene catálogo en PDF. El sistema lo manda solo cuando

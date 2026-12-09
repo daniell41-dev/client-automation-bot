@@ -8,7 +8,14 @@
  */
 
 import { randomUUID } from "node:crypto";
-import type { DatosCierre } from "@/core/engine/cierre-tienda";
+import {
+  mensajeDeCierre,
+  pareceDatosDeCierre,
+  recordatorioDatosCierre,
+  RESPUESTA_CIERRE_RECIBIDO,
+  RESPUESTA_CIERRE_RECIBIDO_TU,
+  type DatosCierre,
+} from "@/core/engine/cierre-tienda";
 import type {
   BusinessConfig,
   ConversationStage,
@@ -47,8 +54,14 @@ import {
   resumenCarrito,
 } from "@/core/engine/flows/pedido";
 import { detalleEnFrase, detallesDe, preguntaDetalles, respuestaDetalleInvalido } from "@/core/engine/detalles";
-import { opcionesAgotadas, respuestaOpcionAgotada } from "@/core/catalogo/stock-opcion";
+import {
+  opcionesAgotadas,
+  productoAgotado,
+  respuestaOpcionAgotada,
+  respuestaProductoAgotado,
+} from "@/core/catalogo/stock-opcion";
 import { segunTrato, tratoDe } from "@/core/ai/trato";
+import { cerradoParaPedidos, mensajeCerrado } from "@/core/engine/fuera-de-horario";
 import { formatoPrecio } from "@/core/moneda";
 
 export interface RespondResult {
@@ -174,15 +187,17 @@ function serviceVars(service: Service, config: BusinessConfig): TemplateVars {
   };
 }
 
-/** El menú de opciones = los nombres de los servicios disponibles. */
+/** El menú de opciones = los nombres de los servicios disponibles (T-222: sin los agotados). */
 function menuOptions(config: BusinessConfig): string[] {
-  return availableServices(config.services).map((s) => s.name);
+  return availableServices(config.services)
+    .filter((s) => !productoAgotado(s))
+    .map((s) => s.name);
 }
 
 /** Menú reducido a los ítems de modo "pedido" (T-21): lo que se ofrece al preguntar "¿algo más?". */
 function pedidoMenuOptions(config: BusinessConfig): string[] {
   return availableServices(config.services)
-    .filter((s) => modoDelItem(s, config.catalogo) === "pedido")
+    .filter((s) => modoDelItem(s, config.catalogo) === "pedido" && !productoAgotado(s))
     .map((s) => s.name);
 }
 
@@ -316,6 +331,24 @@ export function respond(
   };
 
   const trato = tratoDe(config);
+  // T-221: cerrado (y el negocio no toma pedidos fuera de horario): se puede
+  // preguntar, pero no empezar ni confirmar un pedido.
+  const abreA = cerradoParaPedidos(config, now);
+  /**
+   * T-222: si el cliente eligió algo que se acabó, se le dice y se queda en
+   * el menú (o en el carrito, si ya tenía algo), en vez de pedirle nombre y
+   * cantidad para frenarlo recién al confirmar. `null` si no está agotado.
+   */
+  const agotadoElegido = (s: Service): { text: string; options?: string[] } | null => {
+    if (modoDelItem(s, config.catalogo) !== "pedido" || !productoAgotado(s)) return null;
+    const aviso = respuestaProductoAgotado(nombreItem(s), trato);
+    if ((lead.items?.length ?? 0) > 0) {
+      lead.stage = "carrito_abierto";
+      return { text: aviso, options: [...pedidoMenuOptions(config), ALGO_MAS_DONE_OPTION] };
+    }
+    lead.stage = "menu_enviado";
+    return { text: aviso, options: menuOptions(config) };
+  };
 
   /**
    * T-219: el motor sin IA no pedía la talla. Atiende toda la conversación
@@ -379,6 +412,14 @@ export function respond(
     // T-219: nunca se cierra un pedido con una línea sin talla.
     const detalle = pedirDetalle();
     if (detalle) return detalle;
+    // T-223: la tienda cierra a su manera (mensaje de la dueña): sin IA se
+    // manda ese mensaje igual que con IA, en vez de modalidad, resumen y
+    // "¿confirma?", que en esa tienda no aplican (envío cotizado por ciudad).
+    if (config.pedidos?.mensajeCierre?.trim()) {
+      lead.stage = "esperando_datos_cierre";
+      if (lead.state === "nuevo") lead.state = "interesado";
+      return { text: mensajeDeCierre(config, lead.items ?? []) };
+    }
     if (config.pedidos?.enabled && !lead.entrega) {
       lead.stage = "esperando_entrega";
       return { text: config.pedidos.pregunta, options: config.pedidos.opciones };
@@ -542,6 +583,15 @@ export function respond(
     }
 
     const nuevoItem = matchService(message.text, config.services);
+    const agotadoCarrito = nuevoItem && agotadoElegido(nuevoItem);
+    if (agotadoCarrito) {
+      reply(agotadoCarrito.text, agotadoCarrito.options);
+      return { lead, messages };
+    }
+    if (nuevoItem && modoDelItem(nuevoItem, config.catalogo) === "pedido" && abreA) {
+      reply(mensajeCerrado(abreA, trato));
+      return { lead, messages };
+    }
     if (nuevoItem && modoDelItem(nuevoItem, config.catalogo) === "pedido") {
       lead.serviceId = nuevoItem.id;
       lead.stage = "esperando_cantidad";
@@ -564,6 +614,27 @@ export function respond(
     // pregunta en vez de adivinar.
     reply(pendingText, opciones);
     return { lead, messages, unrecognized: true };
+  }
+
+  // T-223: se le mandó el mensaje de cierre de la tienda y se esperan sus datos.
+  // Sin IA no se separan nombre, teléfono y dirección: el texto va tal cual a
+  // la dueña (`handle.ts` le avisa y pausa el asistente con este cliente).
+  if (lead.stage === "esperando_datos_cierre") {
+    const interrupted = interruption(recordatorioDatosCierre(trato));
+    if (interrupted) {
+      reply(interrupted.text, interrupted.options);
+      return { lead, messages };
+    }
+    if (!pareceDatosDeCierre(message.text)) {
+      reply(recordatorioDatosCierre(trato));
+      return { lead, messages };
+    }
+    const cierreTienda: DatosCierre = { ...(lead.name && { nombre: lead.name }), texto: message.text.trim() };
+    // Se sale de la etapa: un mensaje después no es "otra vez los datos" ni
+    // vuelve a avisarle a la dueña. El carrito queda para el aviso.
+    lead.stage = "menu_enviado";
+    reply(segunTrato(trato, RESPUESTA_CIERRE_RECIBIDO, RESPUESTA_CIERRE_RECIBIDO_TU));
+    return { lead, messages, cierreTienda };
   }
 
   if (lead.stage === "esperando_fecha") {
@@ -610,6 +681,11 @@ export function respond(
     }
 
     if (isAffirmative(message.text)) {
+      if (esPedido && abreA) {
+        // El carrito se conserva: cuando abra, el "sí" lo confirma.
+        reply(mensajeCerrado(abreA, trato));
+        return { lead, messages };
+      }
       if (esPedido) {
         // T-21/PR5: NO pasa a "pagado" todavía — queda en revisión hasta que
         // la dueña acepte o rechace por WhatsApp (ver `handle.ts`, que es
@@ -672,6 +748,15 @@ export function respond(
   // con ellas.
   if (lead.stage === "datos_completos") {
     const nuevoServicio = matchService(message.text, config.services);
+    if (nuevoServicio && productoAgotado(nuevoServicio) && modoDelItem(nuevoServicio, config.catalogo) === "pedido") {
+      // Sin cambiar de etapa: el pedido anterior sigue vigente.
+      reply(respuestaProductoAgotado(nombreItem(nuevoServicio), trato));
+      return { lead, messages };
+    }
+    if (nuevoServicio && abreA && modoDelItem(nuevoServicio, config.catalogo) === "pedido") {
+      reply(mensajeCerrado(abreA, trato));
+      return { lead, messages };
+    }
     if (nuevoServicio) {
       // Reserva/pedido nuevo sobre uno ya confirmado: se conserva el nombre,
       // se limpia lo que era del anterior (no aplica a este ítem) y se pide
@@ -713,6 +798,17 @@ export function respond(
 
   // 2) Selección de servicio (desde inicio, menú o info).
   const service = matchService(message.text, config.services);
+  const agotadoMenu = service && agotadoElegido(service);
+  if (agotadoMenu) {
+    reply(agotadoMenu.text, agotadoMenu.options);
+    return { lead, messages };
+  }
+  if (service && abreA && modoDelItem(service, config.catalogo) === "pedido") {
+    // Se le dice el precio (preguntar se puede) y que a esta hora no se toma el pedido.
+    lead.stage = "menu_enviado";
+    reply(joinParts(render(config.messages.serviceInfo, serviceVars(service, config)), mensajeCerrado(abreA, trato)));
+    return { lead, messages };
+  }
   if (service) {
     lead.serviceId = service.id;
     if (lead.state === "nuevo") lead.state = "interesado";

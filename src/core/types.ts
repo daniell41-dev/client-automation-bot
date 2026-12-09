@@ -30,6 +30,7 @@ export type ConversationStage =
   | "esperando_direccion" // T-36: eligió domicilio, se le pidió la dirección
   | "esperando_cantidad" // T-21: se le preguntó cuánto quiere de UN producto del carrito
   | "esperando_detalle" // T-219: a una línea del carrito le falta la talla (u otro detalle); se le preguntó cuál
+  | "esperando_datos_cierre" // T-223: sin IA, en una tienda con mensaje de cierre: se le mandó ese mensaje y se esperan sus datos
   | "carrito_abierto" // T-21: tiene ≥1 producto cargado, se le preguntó si quiere algo más
   | "esperando_aprobacion" // T-21/PR5: el cliente confirmó el pedido, se le avisó a la dueña por WhatsApp y se espera su sí/no
   | "datos_completos"; // ya tenemos lo necesario (cita agendada, o pedido aceptado por la dueña)
@@ -287,6 +288,13 @@ export interface PedidosConfig {
    * WhatsApp y se pausa con ese cliente. `{producto}` se cambia por lo elegido.
    */
   mensajeCierre?: string;
+  /**
+   * T-221: fuera del horario de atención no se toman pedidos: el asistente
+   * responde preguntas y dice a qué hora abre. Un restaurante cerrado no puede
+   * recibir un pedido y un pago a las 11 de la noche; una tienda que envía al
+   * día siguiente sí quiere los pedidos de la noche, por eso es un interruptor.
+   */
+  soloEnHorario?: boolean;
 }
 
 /** T-45: tipo de cuenta, para que el cliente sepa cómo transferir. */

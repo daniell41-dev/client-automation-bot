@@ -108,7 +108,10 @@ function iaQueLee(monto: number): ILLMProvider {
 
 /** Pedido de restaurante a domicilio hasta que la dueña recibe el comprobante. */
 async function pedidoConComprobante(montoPagado: number) {
-  const config = { ...plantilla("restaurante"), pagos: { requiereComprobante: true } };
+  const base = plantilla("restaurante");
+  // T-221: la plantilla no toma pedidos fuera de horario y este recorrido corre
+  // con la hora real: se apaga para que el test no dependa de a qué hora se corre.
+  const config = { ...base, pedidos: { ...base.pedidos!, soloEnHorario: false }, pagos: { requiereComprobante: true } };
   const repo = new RepoEnMemoria();
   const db = makeFakeSupabaseDb();
   const pedidos = new SupabasePedidoRepository(db);

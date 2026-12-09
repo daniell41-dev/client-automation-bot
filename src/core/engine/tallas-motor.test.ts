@@ -144,9 +144,9 @@ describe("T-219: el motor sin IA pide la talla", () => {
     expect(lead.items).toEqual([{ serviceId: "bermuda-r0134", cantidad: 3, variante: "12" }]);
   });
 
-  it("un producto agotado en todas las tallas se saca del carrito en vez de atascar al cliente", () => {
-    const { lead, texto } = conversar(["Hola", "Camiseta básica", "Ana", "1", "Falda corta", "1"]);
-    expect(texto).toContain("está agotado en todas las tallas");
+  it("un producto agotado en todas las tallas no se empieza a pedir (T-222: se avisa al elegirlo)", () => {
+    const { lead, texto } = conversar(["Hola", "Camiseta básica", "Ana", "1", "Falda corta"]);
+    expect(texto).toContain("se nos agotó");
     expect(lead.items).toEqual([{ serviceId: "camiseta", cantidad: 1 }]);
     expect(lead.stage).toBe("carrito_abierto");
   });

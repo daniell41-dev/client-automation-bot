@@ -101,6 +101,8 @@ const restaurante: BusinessConfig = {
     enabled: true,
     pregunta: "¿Se lo enviamos a domicilio o lo recoge en el local?",
     opciones: ["Domicilio", "Recoger en el local"],
+    // T-221: un restaurante cerrado no recibe pedidos ni pagos.
+    soloEnHorario: true,
   },
   // El antifraude de pantallazos viene activado: es la razón por la que un
   // restaurante elige Aurela. La dueña carga su Nequi en Configuración.

@@ -525,6 +525,18 @@ export function CitasEditor({
               );
             })}
           </div>
+          {/* T-221: un restaurante cerrado no toma pedidos; una tienda que envía al día siguiente sí. */}
+          <div className="mt-3 flex items-start gap-3 border-t border-line pt-3">
+            <span className="flex-1 leading-tight">
+              <span className="block text-sm font-semibold text-ink">{tt.soloPedidosEnHorario}</span>
+              <span className="mt-0.5 block text-[13px] text-ink-soft">{tt.soloPedidosEnHorarioAyuda}</span>
+            </span>
+            <Toggle
+              checked={pedidos.soloEnHorario ?? false}
+              onChange={(next) => setPedidos((prev) => ({ ...prev, soloEnHorario: next || undefined }))}
+              label={tt.soloPedidosEnHorario}
+            />
+          </div>
         </Card>
 
         {/* Próximas reservas */}
