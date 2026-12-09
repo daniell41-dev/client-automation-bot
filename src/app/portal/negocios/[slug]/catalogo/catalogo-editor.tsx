@@ -91,6 +91,7 @@ function nuevoItem(n: number, conDuracion: boolean): Service {
 
 export function CatalogoEditor({
   slug,
+  version = "",
   rubro,
   catalogo,
   initialServices,
@@ -104,6 +105,8 @@ export function CatalogoEditor({
   ultimaEliminacion,
 }: {
   slug: string;
+  /** T-225: el `updated_at` del negocio cuando se abrió la pantalla. */
+  version?: string;
   rubro: string;
   /** T-21: forma del catálogo de este negocio — qué campos mostrar y cómo llamar a un ítem. */
   catalogo?: CatalogoConfig;
@@ -857,6 +860,7 @@ export function CatalogoEditor({
 
         {/* Guardar (oculto mientras se eligen productos para eliminar: son dos acciones distintas) */}
         <form action={formAction} onSubmit={handleSubmit} noValidate className={seleccionando ? "hidden" : "space-y-3"}>
+          <input type="hidden" name="version" value={version} />
           <input type="hidden" name="slug" value={slug} />
           <input type="hidden" name="patch" value={JSON.stringify({ services, unidadesEditadas: [...unidadesEditadas] })} />
           {state.error && (

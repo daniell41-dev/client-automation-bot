@@ -52,6 +52,8 @@ export default async function CatalogoPage({
 
   return (
     <CatalogoEditor
+      // T-225: con qué versión del negocio se abrió (para no pisar cambios de otra pantalla).
+      version={String(negocio.updated_at ?? "")}
       // T-146: tras eliminar o deshacer en el servidor, el editor arranca de
       // nuevo con el catálogo guardado (su estado local no se actualiza solo).
       key={String(negocio.updated_at)}

@@ -1658,6 +1658,7 @@
       "sinUsuario": "sin usuario"
     },
     "portal": {
+      "cambioMientrasEditaba": "Mientras editaba, el negocio cambió desde otra pantalla (otra pestaña, o una pregunta que se respondió). Para no borrar esos cambios no se guardó nada: recargue la página y vuelva a hacer su cambio.",
       "noSeGuardaronLasUnidades": "No se pudieron guardar las unidades y no se cambió nada. Vuelva a tocar Guardar en un momento; si sigue igual, avísenos.",
       "noAutorizado": "No autorizado.",
       "faltaElNegocio": "Falta el negocio.",
