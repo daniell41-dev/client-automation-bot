@@ -72,6 +72,15 @@ export class JsonInventoryRepository implements InventoryRepository {
     await this.writeAll(map);
   }
 
+  async setStockMany(negocio: string, filas: { clave: string; stock: number }[]): Promise<void> {
+    const map = await this.readAll();
+    for (const f of filas) {
+      const key = this.key(negocio, f.clave);
+      map[key] = { ...map[key], stock: f.stock };
+    }
+    await this.writeAll(map);
+  }
+
   async incrementCart(negocio: string, items: StockItem[]): Promise<void> {
     const map = await this.readAll();
     for (const item of items) {

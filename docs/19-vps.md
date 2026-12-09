@@ -298,6 +298,13 @@ cada minuto y avisa si falla — así uno se entera antes que el cliente.
    Telegram.
 4. Probarlo: `cd /opt/nexo && docker compose --env-file .env.production stop app` → tiene que llegar la alerta en
    pocos minutos → el mismo comando con `start app` → llega el aviso de que volvió.
+5. **Segundo monitor, el del inventario (T-226).** Igual que el primero, pero con la URL
+   `https://soyaurela.com/api/salud-inventario`. Responde **503** si la función del inventario
+   no contesta (por ejemplo, se publicó sin aplicar una migración) o si hubo una falla del
+   inventario en los últimos 15 minutos (guardar unidades del Catálogo, leerlas para el
+   asistente). Va aparte de `/api/health` a propósito: ese lo usan Docker y Traefik, y un 503 ahí
+   saca la app entera de circulación por algo que solo afecta las unidades. Si llega esta alerta:
+   `docker compose --env-file .env.production logs app --since 1h | grep -i "\[inventario\]"`.
 
 Si el servidor se cae un rato, **no se pierden mensajes**: Meta reintenta los webhooks
 y llegan cuando vuelve (comprobado en la prueba real con ngrok caído).

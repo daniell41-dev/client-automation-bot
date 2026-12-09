@@ -23,7 +23,7 @@ export default async function CitasPage({
 
   const { data: negocio } = await supabase
     .from("negocios")
-    .select("config")
+    .select("config, updated_at")
     .eq("slug", slug)
     .maybeSingle();
   if (!negocio) notFound();
@@ -55,6 +55,8 @@ export default async function CitasPage({
 
   return (
     <CitasEditor
+      // T-225: con qué versión del negocio se abrió (para no pisar cambios de otra pantalla).
+      version={String(negocio.updated_at ?? "")}
       slug={slug}
       initialServices={config.services}
       initialHorarios={buildSieteFilas(config.horarios)}

@@ -63,6 +63,7 @@ import { buscarProductos } from "@/core/catalogo/buscar";
 import { describirOrigen, registrarOrigen } from "@/core/engine/origen";
 import { nombreItem, resumenCarrito, totalPedido } from "@/core/engine/flows/pedido";
 import { conStockReal, esClaveDeOpcion, lineasDeStock, nombresDeFaltantes } from "@/core/catalogo/stock-opcion";
+import { registrarFallaInventario } from "@/core/storage/salud-inventario";
 import { BOTON_APROBAR, BOTON_RECHAZAR, BOTON_RESTO, interpretarDecisionDueña } from "@/core/engine/approval";
 import { transition } from "@/core/engine/lead-state";
 import { pagoVencido, pedidoPendienteDeDecision, transicionarPedido } from "@/core/engine/pedido-estado";
@@ -408,7 +409,7 @@ async function devolverStock(
     // stock). T-179: y a cada talla con unidades propias, su parte.
     await inventory.incrementCart(negocio, lineasDeStock(items, services));
   } catch (err) {
-    console.error("[Stock] no se pudo devolver el stock de un pedido no concretado:", err);
+    registrarFallaInventario("devolver las unidades de un pedido no concretado", err);
   }
 }
 

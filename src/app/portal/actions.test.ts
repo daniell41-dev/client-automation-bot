@@ -21,6 +21,28 @@ vi.mock("@/lib/supabase/server", () => ({
 // revalidatePath necesita un contexto real de request de Next — fuera de eso
 // (como acá, en Vitest) lanza "static generation store missing".
 vi.mock("next/cache", () => ({ revalidatePath: revalidatePathMock }));
+// T-224: el inventario en memoria (sin esto, el adaptador JSON escribiría un archivo).
+const { inventarioMock } = vi.hoisted(() => {
+  const filas = new Map<string, number>();
+  return {
+    inventarioMock: {
+      filas,
+      falla: false,
+      async getStock(_n: string, claves: string[]) {
+        if (inventarioMock.falla) throw new Error("inventario caído");
+        return Object.fromEntries(claves.filter((c) => filas.has(c)).map((c) => [c, filas.get(c)!]));
+      },
+      async setStockMany(_n: string, f: { clave: string; stock: number }[]) {
+        if (inventarioMock.falla) throw new Error("inventario caído");
+        for (const x of f) filas.set(x.clave, x.stock);
+      },
+      async setStock(_n: string, clave: string, stock: number) {
+        filas.set(clave, stock);
+      },
+    },
+  };
+});
+vi.mock("@/core/storage/factory", () => ({ createInventoryRepository: () => inventarioMock }));
 
 import { actualizarWompi, deshacerImportacion, eliminarProductos, guardarConfigParcial, importarProductos } from "@/app/portal/actions";
 
@@ -36,7 +58,7 @@ function fakeSupabaseConConfig(config: unknown) {
     from: () => ({
       select: () => ({
         eq: () => ({
-          maybeSingle: async () => ({ data: { config } }),
+          maybeSingle: async () => ({ data: { id: "negocio-1", config, updated_at: "2026-12-09T20:00:00.000+00:00" } }),
         }),
       }),
     }),
@@ -56,16 +78,17 @@ function fakeSupabaseGuardable(config: unknown): {
     from: () => ({
       select: () => ({
         eq: () => ({
-          maybeSingle: async () => ({ data: { config } }),
+          maybeSingle: async () => ({ data: { id: "negocio-1", config, updated_at: "2026-12-09T20:00:00.000+00:00" } }),
         }),
       }),
       update: (payload: { config: unknown }) => {
         ultimoUpdate = payload.config;
-        return {
-          eq: () => ({
-            select: async () => ({ data: [{ id: "negocio-1" }], error: null }),
-          }),
+        // T-225: el update puede llevar varios filtros (slug y versión).
+        const filtros = {
+          eq: () => filtros,
+          select: async () => ({ data: [{ id: "negocio-1" }], error: null }),
         };
+        return filtros;
       },
     }),
   };
@@ -73,6 +96,8 @@ function fakeSupabaseGuardable(config: unknown): {
 }
 
 beforeEach(() => {
+  inventarioMock.filas.clear();
+  inventarioMock.falla = false;
   getUserRoleMock.mockReset();
   createUserClientMock.mockReset();
   revalidatePathMock.mockReset();
@@ -470,5 +495,158 @@ describe("T-146: eliminar varios productos y catálogo vacío", () => {
     const r = await deshacerImportacion({}, formData({ slug: "estetica-bella" }));
     expect(r.ok).toBe("Listo: los productos volvieron al catálogo. El asistente sigue en pausa: actívelo arriba cuando quiera.");
     expect((fake.updatedWith() as { services: unknown[] }).services).toHaveLength(conBot.services.length);
+  });
+});
+
+describe("T-224: las unidades viven solo en el inventario", () => {
+  const jean = {
+    id: "jean",
+    name: "Jean de prueba",
+    description: "",
+    price: 10,
+    modo: "pedido",
+    variantes: { nombre: "Talla", opciones: ["6", "8", "10"] },
+  };
+  const tienda = { ...esteticaBella, services: [{ ...jean, unidades: "porOpcion" }] };
+
+  it("guardar el Catálogo escribe en el inventario lo que la dueña tocó y guarda la config sin números", async () => {
+    inventarioMock.filas.set("jean", 10).set("jean::6", 0).set("jean::8", 0).set("jean::10", 10);
+    const { client, updatedWith } = fakeSupabaseGuardable(tienda);
+    createUserClientMock.mockResolvedValue(client);
+    // El editor mostraba 10 en la talla 10 (lo real) y la dueña escribió 0.
+    const services = [{ ...jean, stockPorOpcion: { "6": 0, "8": 0, "10": 0 }, stock: 0 }];
+    const r = await guardarConfigParcial(
+      {},
+      formData({ slug: "estetica-bella", patch: JSON.stringify({ services, unidadesEditadas: ["jean::10"] }) }),
+    );
+    expect(r.ok).toBeTruthy();
+    expect(inventarioMock.filas.get("jean::10")).toBe(0);
+    expect(inventarioMock.filas.get("jean")).toBe(0);
+    const guardado = updatedWith() as { services: Record<string, unknown>[] };
+    expect(guardado.services[0]).not.toHaveProperty("stock");
+    expect(guardado.services[0]).not.toHaveProperty("stockPorOpcion");
+    expect(guardado.services[0].unidades).toBe("porOpcion");
+  });
+
+  it("guardar otra cosa (el precio) no pisa lo que descontaron las ventas", async () => {
+    inventarioMock.filas.set("jean", 3).set("jean::6", 1).set("jean::8", 1).set("jean::10", 1);
+    const { client } = fakeSupabaseGuardable(tienda);
+    createUserClientMock.mockResolvedValue(client);
+    // El editor se abrió con 5 en la talla 10; mientras tanto se vendieron 4.
+    const services = [{ ...jean, price: 12, stockPorOpcion: { "6": 1, "8": 1, "10": 5 }, stock: 7 }];
+    await guardarConfigParcial({}, formData({ slug: "estetica-bella", patch: JSON.stringify({ services, unidadesEditadas: [] }) }));
+    expect(inventarioMock.filas.get("jean::10")).toBe(1);
+  });
+
+  it("si el inventario falla, no se guarda nada y la dueña lo ve (antes decía 'Guardado')", async () => {
+    inventarioMock.falla = true;
+    const { client, updatedWith } = fakeSupabaseGuardable(tienda);
+    createUserClientMock.mockResolvedValue(client);
+    const services = [{ ...jean, stockPorOpcion: { "6": 0, "8": 0, "10": 0 }, stock: 0 }];
+    const r = await guardarConfigParcial(
+      {},
+      formData({ slug: "estetica-bella", patch: JSON.stringify({ services, unidadesEditadas: ["jean::10"] }) }),
+    );
+    expect(r.error).toContain("No se pudieron guardar las unidades");
+    expect(updatedWith()).toBeUndefined();
+  });
+
+  it("un catálogo de antes (con números en la config) crea las filas que faltan con esos números y queda sin ellos", async () => {
+    const viejo = { ...esteticaBella, services: [{ ...jean, stockPorOpcion: { "6": 2, "8": 0, "10": 4 }, stock: 6 }] };
+    const { client, updatedWith } = fakeSupabaseGuardable(viejo);
+    createUserClientMock.mockResolvedValue(client);
+    await guardarConfigParcial({}, formData({ slug: "estetica-bella", patch: JSON.stringify({ services: viejo.services, unidadesEditadas: [] }) }));
+    expect(Object.fromEntries(inventarioMock.filas)).toEqual({ jean: 6, "jean::6": 2, "jean::8": 0, "jean::10": 4 });
+    expect((updatedWith() as { services: Record<string, unknown>[] }).services[0]).not.toHaveProperty("stock");
+  });
+
+  it("importar escribe las unidades del archivo, guarda las de antes y 'Deshacer' las devuelve", async () => {
+    inventarioMock.filas.set("jean", 9);
+    const conJean = { ...esteticaBella, services: [{ id: "jean", name: "Jean", description: "", price: 10, modo: "pedido", referencia: "R1", unidades: "total" }] };
+    const g = fakeSupabaseGuardable(conJean);
+    createUserClientMock.mockResolvedValue(g.client);
+    await importarProductos(
+      {},
+      formData({ slug: "estetica-bella", productos: JSON.stringify([{ id: "ref-r1", name: "Jean", description: "", price: 10, modo: "pedido", referencia: "R1", stock: 20 }]) }),
+    );
+    expect(inventarioMock.filas.get("jean")).toBe(20);
+    const importado = g.updatedWith() as { respaldoCatalogo: { unidades?: Record<string, number> } };
+    expect(importado.respaldoCatalogo.unidades).toEqual({ jean: 9 });
+
+    const d = fakeSupabaseGuardable(importado);
+    createUserClientMock.mockResolvedValue(d.client);
+    await deshacerImportacion({}, formData({ slug: "estetica-bella" }));
+    expect(inventarioMock.filas.get("jean")).toBe(9);
+  });
+});
+
+describe("T-224: deshacer una importación sobre un catálogo de antes", () => {
+  it("devuelve el número que el producto tenía en la config si no tenía fila", async () => {
+    const viejo = { ...esteticaBella, services: [{ id: "jean", name: "Jean", description: "", price: 10, modo: "pedido", referencia: "R1", stock: 7 }] };
+    const g = fakeSupabaseGuardable(viejo);
+    createUserClientMock.mockResolvedValue(g.client);
+    await importarProductos(
+      {},
+      formData({ slug: "estetica-bella", productos: JSON.stringify([{ id: "ref-r1", name: "Jean", description: "", price: 10, modo: "pedido", referencia: "R1", stock: 20 }]) }),
+    );
+    expect(inventarioMock.filas.get("jean")).toBe(20);
+    const d = fakeSupabaseGuardable(g.updatedWith());
+    createUserClientMock.mockResolvedValue(d.client);
+    await deshacerImportacion({}, formData({ slug: "estetica-bella" }));
+    expect(inventarioMock.filas.get("jean")).toBe(7);
+  });
+});
+
+describe("T-225: una pantalla no pisa lo que cambió otra", () => {
+  const VERSION = "2026-12-09T20:00:00.000+00:00";
+
+  it("si el negocio cambió desde que se abrió la pantalla, no se guarda nada y se pide recargar", async () => {
+    const { client, updatedWith } = fakeSupabaseGuardable(esteticaBella);
+    createUserClientMock.mockResolvedValue(client);
+    const r = await guardarConfigParcial(
+      {},
+      formData({ slug: "estetica-bella", version: "2026-12-09T19:00:00.000+00:00", patch: JSON.stringify({ ai: { enabled: true, knowledge: "viejo" } }) }),
+    );
+    expect(r.error).toContain("Mientras editaba, el negocio cambió");
+    expect(updatedWith()).toBeUndefined();
+  });
+
+  it("con la misma versión guarda normal", async () => {
+    const { client, updatedWith } = fakeSupabaseGuardable(esteticaBella);
+    createUserClientMock.mockResolvedValue(client);
+    const r = await guardarConfigParcial(
+      {},
+      formData({ slug: "estetica-bella", version: VERSION, patch: JSON.stringify({ ai: { enabled: true, knowledge: "nuevo" } }) }),
+    );
+    expect(r.ok).toBeTruthy();
+    expect((updatedWith() as { ai: { knowledge: string } }).ai.knowledge).toBe("nuevo");
+  });
+
+  it("si otro guardado ganó entre la lectura y el update, tampoco pisa", async () => {
+    const { client } = fakeSupabaseGuardable(esteticaBella);
+    // El update no encuentra la fila con esa versión (ya la cambió otro).
+    const original = client.from;
+    client.from = (t: string) => {
+      const tabla = original(t) as Record<string, unknown>;
+      return { ...tabla, update: () => { const f = { eq: () => f, select: async () => ({ data: [], error: null }) }; return f; } };
+    };
+    createUserClientMock.mockResolvedValue(client);
+    const r = await guardarConfigParcial({}, formData({ slug: "estetica-bella", version: VERSION, patch: JSON.stringify({ ai: { enabled: true } }) }));
+    expect(r.error).toContain("Mientras editaba");
+  });
+
+  it("Citas y reservas solo cambia qué se agenda: no revierte precios cambiados en el Catálogo", async () => {
+    // El Catálogo ya guardó el precio nuevo (60.000 → 65.000) mientras Citas estaba abierta.
+    const conPrecioNuevo = { ...esteticaBella, services: esteticaBella.services.map((s) => (s.id === "unas" ? { ...s, price: 65000 } : s)) };
+    const { client, updatedWith } = fakeSupabaseGuardable(conPrecioNuevo);
+    createUserClientMock.mockResolvedValue(client);
+    await guardarConfigParcial(
+      {},
+      formData({ slug: "estetica-bella", version: VERSION, patch: JSON.stringify({ reservables: { unas: false }, horarios: [] }) }),
+    );
+    const guardado = updatedWith() as { services: { id: string; price: number; reservable?: boolean }[] };
+    const unas = guardado.services.find((s) => s.id === "unas")!;
+    expect(unas.price).toBe(65000);
+    expect(unas.reservable).toBe(false);
   });
 });

@@ -26,6 +26,9 @@ class InMemoryInventory implements InventoryRepository {
   async setStock(negocio: string, serviceId: string, stock: number): Promise<void> {
     this.stock.set(this.key(negocio, serviceId), stock);
   }
+  async setStockMany(negocio: string, filas: { clave: string; stock: number }[]): Promise<void> {
+    for (const f of filas) this.stock.set(this.key(negocio, f.clave), f.stock);
+  }
   async getStock(negocio: string, serviceIds: string[]): Promise<Record<string, number>> {
     return Object.fromEntries(serviceIds.flatMap((id) => (this.stock.has(this.key(negocio, id)) ? [[id, this.stock.get(this.key(negocio, id))!]] : [])));
   }

@@ -250,6 +250,7 @@ function FormCatalogoPdf({
 
 export function ConfiguracionEditor({
   slug,
+  version = "",
   nombre,
   rubro,
   whatsappId,
@@ -272,6 +273,8 @@ export function ConfiguracionEditor({
   candidatosSeguimiento,
 }: {
   slug: string;
+  /** T-225: el `updated_at` del negocio cuando se abrió la pantalla. */
+  version?: string;
   nombre: string;
   rubro: string;
   whatsappId: string;
@@ -1262,7 +1265,8 @@ export function ConfiguracionEditor({
 
       {/* Guardar */}
       <form action={formAction} onSubmit={handleSubmit} noValidate className="space-y-3">
-        <input type="hidden" name="slug" value={slug} />
+        <input type="hidden" name="version" value={version} />
+          <input type="hidden" name="slug" value={slug} />
         <input type="hidden" name="patch" value={JSON.stringify(patch)} />
         {state.error && (
           <p className="rounded-[10px] bg-warn-bg px-3 py-2 text-sm text-warn-ink">

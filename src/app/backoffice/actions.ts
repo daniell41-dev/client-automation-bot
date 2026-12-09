@@ -22,6 +22,8 @@ import { invalidateBusinessCache } from "@/businesses/business-cache";
 import { actualizarNegocioSchema, crearNegocioSchema } from "@/app/backoffice/negocio-schema";
 import { crearRubroSchema } from "@/app/backoffice/rubro-schema";
 import { createInventoryRepository } from "@/core/storage/factory";
+import { guardarUnidades, sinNumeros } from "@/core/catalogo/stock-opcion";
+import { registrarFallaInventario } from "@/core/storage/salud-inventario";
 import type { BusinessConfig } from "@/core/types";
 import { formato, textos } from "@/textos";
 
@@ -141,16 +143,21 @@ export async function crearNegocio(
   const asignacionError = await asegurarAsignacion(supabase, ownerId, rubroId);
   if (asignacionError) return { error: asignacionError };
 
-  // T-21: si el rubro trae ítems con stock precargado (ej. un rubro de
-  // tienda), el negocio nuevo arranca protegido de una — sin esto, el dueño
-  // tendría que abrir y volver a guardar el catálogo una vez antes de que el
-  // stock empezara a controlarse (ver `sincronizarStock` en portal/actions.ts).
-  const inventory = createInventoryRepository();
-  await Promise.all(
-    config.services
-      .filter((s) => s.stock !== undefined)
-      .map((s) => inventory.setStock(negocio.id, s.id, s.stock!)),
-  ).catch((err) => console.error("[inventario] no se pudo precargar el stock inicial:", err));
+  // T-21/T-224: si la plantilla trae unidades, van a `inventario` (la única
+  // fuente) y la config queda sin números. Si el inventario falla, el negocio
+  // ya está creado con los números de la plantilla y se leen igual hasta que
+  // la dueña guarde el Catálogo (ver `conUnidades`): no se pierde nada.
+  if (config.services.some((s) => s.stock !== undefined || s.stockPorOpcion !== undefined)) {
+    try {
+      await guardarUnidades(createInventoryRepository(), negocio.id, config.services, "conNumeros");
+      await supabase
+        .from("negocios")
+        .update({ config: { ...config, services: config.services.map(sinNumeros) } })
+        .eq("id", negocio.id);
+    } catch (err) {
+      registrarFallaInventario("precargar las unidades de un negocio nuevo", err);
+    }
+  }
 
   invalidateBusinessCache();
   revalidatePath("/backoffice/negocios");

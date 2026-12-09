@@ -158,6 +158,15 @@ export interface Service {
    */
   stockPorOpcion?: Record<string, number>;
   /**
+   * T-224: si el producto controla unidades y cómo ("total", o "porOpcion":
+   * una por talla). Es lo ÚNICO de las unidades que se guarda en
+   * `negocios.config`: CUÁNTAS hay vive solo en la tabla `inventario`. En
+   * memoria, `stock`/`stockPorOpcion` traen las unidades reales leídas de ahí
+   * (`conUnidades`); un catálogo guardado antes de T-224 trae los números
+   * viejos en vez de esta marca, y se lee igual (ver `controlDeUnidades`).
+   */
+  unidades?: "total" | "porOpcion";
+  /**
    * T-104: código con el que el negocio y sus clientes nombran el producto
    * ("102", "JX-55"). En ropa al por mayor se pide por referencia, no por
    * nombre: "mándeme la 102". El bot la reconoce y la muestra en el pedido.
@@ -607,7 +616,13 @@ export interface BusinessConfig {
    * para el botón "Deshacer". Solo el último; lo borra deshacer o un nuevo
    * respaldo lo reemplaza.
    */
-  respaldoCatalogo?: { fecha: string; services: Service[]; motivo?: "importacion" | "eliminacion" };
+  respaldoCatalogo?: {
+    fecha: string;
+    services: Service[];
+    motivo?: "importacion" | "eliminacion";
+    /** T-224: las unidades que había antes de importar (clave → unidades), para que "Deshacer" las devuelva. */
+    unidades?: Record<string, number>;
+  };
 }
 
 /** Evento de calendario normalizado, independiente del proveedor (Google, etc.). */

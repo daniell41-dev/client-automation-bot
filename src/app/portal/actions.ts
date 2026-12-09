@@ -24,7 +24,7 @@ import { createUserClient, getUserRole } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { errorLlaveWompi, type CampoWompi } from "@/core/payments/wompi-llaves";
 import { motivoConfigInvalida, parseBusinessConfig, servicesSchema } from "@/core/config-schema";
-import { conStockPorOpcion, filasDeStock, filasQueCambiaron } from "@/core/catalogo/stock-opcion";
+import { clavesDeUnidades, conStockPorOpcion, filasDeStock, guardarUnidades, sinNumeros } from "@/core/catalogo/stock-opcion";
 import { pausarSiCatalogoVacio, puedeActivarse, quitarProductos } from "@/core/catalogo/eliminar";
 import { combinarCatalogo, MAX_FILAS_IMPORTACION } from "@/core/catalogo/importar";
 import { esMonedaPrincipal, monedasExtraDe } from "@/core/moneda";
@@ -35,6 +35,7 @@ import { cerrarCitaCumplida } from "@/core/engine/appointment-lifecycle";
 import { fromRow, toRow } from "@/core/storage/adapters/supabase/leads";
 import type { LeadRow } from "@/core/storage/adapters/supabase/api";
 import { createInventoryRepository } from "@/core/storage/factory";
+import { registrarFallaInventario } from "@/core/storage/salud-inventario";
 import type { BusinessConfig, Service } from "@/core/types";
 import { formato, textos } from "@/textos";
 
@@ -70,6 +71,16 @@ export async function actualizarConfig(
   config.slug = slug;
 
   const supabase = await createUserClient();
+  // T-224: las unidades se cambian en el Catálogo; aquí solo se crean las
+  // filas que falten y la config se guarda sin números.
+  const { data: actualNegocio } = await supabase.from("negocios").select("id").eq("slug", slug).maybeSingle();
+  if (!actualNegocio?.id) return { error: tt.negocioNoEncontradoO };
+  try {
+    config.services = await unidadesYCatalogo(actualNegocio.id as string, config.services, new Set());
+  } catch (err) {
+    registrarFallaInventario("guardar las unidades de la configuración", err);
+    return { error: tt.noSeGuardaronLasUnidades };
+  }
   const { data, error } = await supabase
     .from("negocios")
     .update({ config, updated_at: new Date().toISOString() })
@@ -127,6 +138,8 @@ export async function guardarConfigParcial(
 
   const slug = String(formData.get("slug") ?? "");
   const patchJson = String(formData.get("patch") ?? "");
+  // T-225: la versión del negocio con la que se abrió la pantalla (su `updated_at`).
+  const version = String(formData.get("version") ?? "");
   if (!slug) return { error: tt.faltaElNegocio };
 
   let patch: Record<string, unknown>;
@@ -139,11 +152,18 @@ export async function guardarConfigParcial(
   const supabase = await createUserClient();
   const { data: negocio } = await supabase
     .from("negocios")
-    .select("config")
+    .select("id, config, updated_at")
     .eq("slug", slug)
     .maybeSingle();
   const actual = parseBusinessConfig(negocio?.config);
-  if (!actual) return { error: tt.negocioNoEncontradoO2 };
+  if (!actual || !negocio?.id) return { error: tt.negocioNoEncontradoO2 };
+  // T-225: cada pantalla guarda su copia de una parte de la config encima de
+  // lo que haya. Si el negocio cambió desde que se abrió (otra pestaña, una
+  // respuesta en Preguntas), guardar borraría ese cambio sin avisar: no se
+  // guarda nada y se le pide recargar. Sin versión (una pestaña abierta antes
+  // de este cambio) se guarda como antes.
+  const cambio = Boolean(version) && Date.parse(version) !== Date.parse(String(negocio.updated_at));
+  if (cambio) return { error: tt.cambioMientrasEditaba };
 
   const merged: Record<string, unknown> = { ...actual };
   // T-162: solo las monedas soportadas (el schema del config admite cualquier
@@ -153,6 +173,15 @@ export async function guardarConfigParcial(
   }
   for (const key of PATCH_KEYS) {
     if (key in patch) merged[key] = patch[key];
+  }
+  // T-225: Citas y reservas solo cambia qué servicios se agendan. Antes mandaba
+  // el catálogo entero con la copia que tenía al abrirse, y guardar el horario
+  // revertía precios o productos cambiados en el Catálogo mientras tanto.
+  if (patch.reservables && typeof patch.reservables === "object" && !("services" in patch)) {
+    const reservables = patch.reservables as Record<string, unknown>;
+    merged.services = actual.services.map((s) =>
+      typeof reservables[s.id] === "boolean" ? { ...s, reservable: reservables[s.id] as boolean } : s,
+    );
   }
   // T-146: guardar el catálogo cierra el "Deshacer" de una eliminación: si
   // no, deshacer después volvería a una versión vieja y se perderían estos cambios.
@@ -184,27 +213,31 @@ export async function guardarConfigParcial(
   // T-146: si quitó el último producto a mano, el asistente se pausa.
   const quedoVacio = pausarSiCatalogoVacio(config);
 
+  // T-224: las unidades van PRIMERO a `inventario` (la única fuente) y la
+  // config se guarda sin números. Si las unidades fallan no se guarda nada y
+  // la dueña lo ve: antes el error se tragaba y decía "Guardado".
+  if ("services" in patch) {
+    const editadas = Array.isArray(patch.unidadesEditadas)
+      ? new Set((patch.unidadesEditadas as unknown[]).filter((c): c is string => typeof c === "string"))
+      : new Set<string>();
+    try {
+      config.services = await unidadesYCatalogo(negocio.id as string, config.services, editadas);
+    } catch (err) {
+      registrarFallaInventario("guardar las unidades del catálogo", err);
+      return { error: tt.noSeGuardaronLasUnidades };
+    }
+  }
+
+  // T-225: el update solo aplica si nadie cambió el negocio entre la lectura
+  // de arriba y este momento (dos guardados casi a la vez).
   const { data, error } = await supabase
     .from("negocios")
     .update({ config, updated_at: new Date().toISOString() })
     .eq("slug", slug)
+    .eq("updated_at", negocio.updated_at as string)
     .select("id");
   if (error) return { error: formato(tt.noSePudoGuardar, { message: error.message }) };
-  if (!data?.length) return { error: tt.negocioNoEncontradoO };
-
-  // T-21: si el patch tocó el catálogo, el stock que el dueño haya escrito
-  // ahí se sincroniza a `inventario` (la tabla que descuenta atómicamente al
-  // confirmar un pedido) — ver migración 0010. Es lo que hace que "editar
-  // stock por ítem" sea, sencillamente, el mismo campo que ya existe en el
-  // editor de catálogo desde T-21/PR2, sin una pantalla aparte.
-  if ("services" in patch) {
-    await sincronizarStock(data[0].id, config.services, actual.services).catch((err) => {
-      // No bloquea el guardado: el catálogo YA se guardó bien. Sin stock
-      // sincronizado, el peor caso es que ese producto quede "sin límite"
-      // hasta el próximo guardado — nunca que el guardado en sí falle.
-      console.error("[inventario] no se pudo sincronizar el stock:", err);
-    });
-  }
+  if (!data?.length) return { error: tt.cambioMientrasEditaba };
 
   invalidateBusinessCache();
   revalidatePath(`/portal/negocios/${slug}`, "layout");
@@ -238,21 +271,38 @@ export async function importarProductos(_prev: ActionState, formData: FormData):
   }
 
   const supabase = await createUserClient();
-  const { data: negocio } = await supabase.from("negocios").select("config").eq("slug", slug).maybeSingle();
+  const { data: negocio } = await supabase.from("negocios").select("id, config").eq("slug", slug).maybeSingle();
   const actual = parseBusinessConfig(negocio?.config);
-  if (!actual) return { error: tt.negocioNoEncontradoO2 };
+  if (!actual || !negocio?.id) return { error: tt.negocioNoEncontradoO2 };
 
   // T-144: solo si el archivo traía columnas de mayor; si no, se respetan los cargados a mano.
-  const { catalogo, resumen } = combinarCatalogo(actual.services, importados.data, {
+  const { catalogo, resumen, tocados } = combinarCatalogo(actual.services, importados.data, {
     conPreciosMayor: formData.get("conPreciosMayor") === "1",
   });
   const config = parseBusinessConfig({
     ...actual,
     services: catalogo.map(conStockPorOpcion),
-    respaldoCatalogo: { fecha: new Date().toISOString(), services: actual.services, motivo: "importacion" },
+    respaldoCatalogo: { fecha: new Date().toISOString(), services: actual.services.map(sinNumeros), motivo: "importacion" },
   });
   if (!config) return { error: tt.noSePudoImportar };
   config.slug = slug;
+
+  // T-224: las unidades del archivo son un dato solo para los productos que
+  // venían en él. Antes de pisarlas se guardan las que había, para "Deshacer".
+  const delArchivo = new Set(tocados);
+  const editadas = new Set(config.services.filter((s) => delArchivo.has(s.id)).flatMap(clavesDeUnidades));
+  try {
+    const enInventario = editadas.size ? await createInventoryRepository().getStock(negocio.id as string, [...editadas]) : {};
+    // Un producto de un catálogo de antes de T-224 puede no tener fila: su
+    // número de antes está en la config. La fila, si existe, manda.
+    const legado = Object.fromEntries(actual.services.flatMap(filasDeStock).filter((f) => editadas.has(f.clave)).map((f) => [f.clave, f.stock]));
+    const previas = { ...legado, ...enInventario };
+    if (config.respaldoCatalogo && Object.keys(previas).length) config.respaldoCatalogo.unidades = previas;
+    config.services = await unidadesYCatalogo(negocio.id as string, config.services, editadas);
+  } catch (err) {
+    registrarFallaInventario("guardar las unidades al importar", err);
+    return { error: tt.noSeGuardaronLasUnidades };
+  }
 
   const { data, error } = await supabase
     .from("negocios")
@@ -262,9 +312,6 @@ export async function importarProductos(_prev: ActionState, formData: FormData):
   if (error) return { error: formato(tt.noSePudoImportar2, { message: error.message }) };
   if (!data?.length) return { error: tt.negocioNoEncontradoO };
 
-  await sincronizarStock(data[0].id, config.services, actual.services).catch((err) => {
-    console.error("[inventario] no se pudo sincronizar el stock tras importar:", err);
-  });
   invalidateBusinessCache();
   revalidatePath(`/portal/negocios/${slug}`, "layout");
   return {
@@ -278,15 +325,28 @@ export async function deshacerImportacion(_prev: ActionState, formData: FormData
   if (!me) return { error: tt.noAutorizado };
   const slug = String(formData.get("slug") ?? "");
   const supabase = await createUserClient();
-  const { data: negocio } = await supabase.from("negocios").select("config").eq("slug", slug).maybeSingle();
+  const { data: negocio } = await supabase.from("negocios").select("id, config").eq("slug", slug).maybeSingle();
   const actual = parseBusinessConfig(negocio?.config);
-  if (!actual) return { error: tt.negocioNoEncontradoO2 };
+  if (!actual || !negocio?.id) return { error: tt.negocioNoEncontradoO2 };
   if (!actual.respaldoCatalogo) return { error: tt.noHayNingunaImportacion };
 
   const config = parseBusinessConfig({ ...actual, services: actual.respaldoCatalogo.services, respaldoCatalogo: undefined });
   if (!config) return { error: tt.noSePudoDeshacer };
   config.slug = slug;
   delete config.respaldoCatalogo;
+
+  // T-224: vuelven las unidades que había antes de importar.
+  try {
+    const previas = actual.respaldoCatalogo.unidades ?? {};
+    const inventario = createInventoryRepository();
+    if (Object.keys(previas).length) {
+      await inventario.setStockMany(negocio.id as string, Object.entries(previas).map(([clave, stock]) => ({ clave, stock })));
+    }
+    config.services = await unidadesYCatalogo(negocio.id as string, config.services, new Set());
+  } catch (err) {
+    registrarFallaInventario("devolver las unidades al deshacer una importación", err);
+    return { error: tt.noSeGuardaronLasUnidades };
+  }
 
   const { data, error } = await supabase
     .from("negocios")
@@ -296,9 +356,6 @@ export async function deshacerImportacion(_prev: ActionState, formData: FormData
   if (error) return { error: formato(tt.noSePudoDeshacer2, { message: error.message }) };
   if (!data?.length) return { error: tt.negocioNoEncontradoO };
 
-  await sincronizarStock(data[0].id, config.services, actual.services).catch((err) => {
-    console.error("[inventario] no se pudo sincronizar el stock al deshacer:", err);
-  });
   invalidateBusinessCache();
   revalidatePath(`/portal/negocios/${slug}`, "layout");
   // T-146: el mismo "deshacer" sirve para una importación y para una eliminación.
@@ -332,20 +389,28 @@ export async function eliminarProductos(_prev: ActionState, formData: FormData):
   if (ids.length === 0) return { error: tt.elijaQueEliminar };
 
   const supabase = await createUserClient();
-  const { data: negocio } = await supabase.from("negocios").select("config").eq("slug", slug).maybeSingle();
+  const { data: negocio } = await supabase.from("negocios").select("id, config").eq("slug", slug).maybeSingle();
   const actual = parseBusinessConfig(negocio?.config);
-  if (!actual) return { error: tt.negocioNoEncontradoO2 };
+  if (!actual || !negocio?.id) return { error: tt.negocioNoEncontradoO2 };
 
   const { restantes, eliminados } = quitarProductos(actual.services, ids);
   if (eliminados === 0) return { error: tt.elijaQueEliminar };
   const config = parseBusinessConfig({
     ...actual,
     services: restantes,
-    respaldoCatalogo: { fecha: new Date().toISOString(), services: actual.services, motivo: "eliminacion" },
+    respaldoCatalogo: { fecha: new Date().toISOString(), services: actual.services.map(sinNumeros), motivo: "eliminacion" },
   });
   if (!config) return { error: tt.noSePudoValidar };
   config.slug = slug;
   const quedoVacio = pausarSiCatalogoVacio(config);
+  // T-224: las filas de los eliminados se quedan en el inventario (si se
+  // deshace, vuelven con sus unidades); el resto se guarda sin números.
+  try {
+    config.services = await unidadesYCatalogo(negocio.id as string, config.services, new Set());
+  } catch (err) {
+    registrarFallaInventario("guardar las unidades al eliminar productos", err);
+    return { error: tt.noSeGuardaronLasUnidades };
+  }
 
   const { data, error } = await supabase
     .from("negocios")
@@ -362,23 +427,20 @@ export async function eliminarProductos(_prev: ActionState, formData: FormData):
 }
 
 /**
- * Sincroniza `service.stock` (lo que el dueño escribió en el catálogo) a la
- * tabla `inventario`. Solo toca los ítems que declaran `stock` — uno sin ese
- * campo sigue "sin límite", nunca se crea una fila para él (ver migración
- * 0010: sin fila = sin control de stock).
+ * T-224: guarda las unidades del catálogo en `inventario` (la única fuente, en
+ * una sola operación) y devuelve los productos SIN números, que es como van a
+ * `negocios.config`. Lanza si el inventario falla: quien llama no guarda la
+ * config y se lo dice a la dueña. Un catálogo de antes de T-224 trae los
+ * números viejos: las claves sin fila se crean con ellos, y desde ahí la
+ * config ya no los tiene.
  */
-async function sincronizarStock(negocioId: string, services: Service[], antes: Service[] = []): Promise<void> {
-  const inventory = createInventoryRepository();
-  // T-190: solo lo que la dueña cambió; lo demás conserva lo que descontaron
-  // las ventas. Una fila que todavía no existe en el inventario se crea igual.
-  const todas = services.flatMap(filasDeStock);
-  const existentes = await inventory.getStock(negocioId, todas.map((f) => f.clave));
-  const cambiadas = new Set(filasQueCambiaron(antes, services).map((f) => f.clave));
-  await Promise.all(
-    todas
-      .filter((f) => cambiadas.has(f.clave) || !(f.clave in existentes))
-      .map((f) => inventory.setStock(negocioId, f.clave, f.stock)),
-  );
+async function unidadesYCatalogo(
+  negocioId: string,
+  services: Service[],
+  editadas: ReadonlySet<string> | "conNumeros",
+): Promise<Service[]> {
+  await guardarUnidades(createInventoryRepository(), negocioId, services, editadas);
+  return services.map(sinNumeros);
 }
 
 /** Toggle "Bot activo / Pausa" de la topbar del panel. */
