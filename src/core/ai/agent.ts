@@ -80,6 +80,9 @@ import {
   productoAgotado,
   respuestaOpcionAgotada,
   respuestaProductoAgotado,
+  respuestaUnidadesNoAlcanzan,
+  stockPorOpcionDe,
+  unidadesQueNoAlcanzan,
 } from "@/core/catalogo/stock-opcion";
 import { cerradoParaPedidos, mensajeCerrado } from "@/core/engine/fuera-de-horario";
 import {
@@ -186,6 +189,9 @@ function buildAgentInput(
       ...(otrosPreciosDe(s, config).length > 0 && { otrosPrecios: otrosPreciosDe(s, config) }),
       ...(opcionesAgotadas(s).length > 0 && { agotadas: opcionesAgotadas(s) }),
       ...(productoAgotado(s) && { agotado: true }),
+      // T-229: cuántas quedan, para que la IA no prometa más de lo que hay.
+      ...(s.stock !== undefined && { quedan: s.stock }),
+      ...(stockPorOpcionDe(s) && { quedanPorOpcion: stockPorOpcionDe(s) }),
     })),
     ...(busqueda && {
       catalogoParcial: {
@@ -509,6 +515,8 @@ export async function runAgentTurn(
   let opcionAgotada: { servicio: Service; opcion: string } | undefined;
   // T-222: producto que se acabó del todo y la IA quiso anotar igual.
   let agotadoPedido: Service | undefined;
+  // T-229: pidió más unidades de las que quedan (en esa talla o en total).
+  let noAlcanza: { servicio: Service; opcion?: string; quedan: number } | undefined;
   for (const accion of acciones) {
     switch (accion.tipo) {
       case "elegir_servicio": {
@@ -619,6 +627,17 @@ export async function runAgentTurn(
               varianteRechazada = { servicio, texto: dichas.map((e) => e.opcion).join(" ") };
               break;
             }
+          }
+          // T-229: no se anota más de lo que queda. El cierre de la tienda no
+          // pasa por el descuento del inventario: si se anotara, el pedido le
+          // llegaría a la dueña sin poder cumplirse.
+          const otrasLineas = (lead.items ?? [])
+            .filter((i) => i.serviceId === servicio.id && i.variante !== variante)
+            .reduce((total, i) => total + i.cantidad, 0);
+          const quedan = unidadesQueNoAlcanzan(servicio, cantidad, variante, otrasLineas);
+          if (quedan !== undefined) {
+            noAlcanza = { servicio, opcion: variante, quedan };
+            break;
           }
           lead.items = fijarCantidad(lead.items, servicio.id, cantidad, variante);
           if (lead.state === "nuevo") lead.state = "interesado";
@@ -873,6 +892,16 @@ export async function runAgentTurn(
     // T-201: la IA anotó una talla agotada; su texto seguramente dice que
     // quedó anotada. Se reemplaza por el dato real y las que sí hay.
     respuestaFinal = respuestaOpcionAgotada(opcionAgotada.servicio, opcionAgotada.opcion, nombreItem(opcionAgotada.servicio), tratoDe(config));
+  } else if (noAlcanza) {
+    // T-229: la IA anotó más de lo que queda; su texto seguramente dice que
+    // quedó anotado. Se reemplaza por lo que hay de verdad.
+    respuestaFinal = respuestaUnidadesNoAlcanzan(
+      noAlcanza.servicio,
+      noAlcanza.opcion,
+      noAlcanza.quedan,
+      nombreItem(noAlcanza.servicio),
+      tratoDe(config),
+    );
   } else if (varianteRechazada) {
     // T-104: la IA anotó una talla que no existe; su texto seguramente la da
     // por buena. Se reemplaza por las opciones reales.
