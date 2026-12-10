@@ -90,6 +90,11 @@ import {
   mensajeDeCierre,
   RESPUESTA_CIERRE_RECIBIDO,
   RESPUESTA_CIERRE_RECIBIDO_TU,
+  afirmaQuePasoElPedido,
+  conMensajeDeCierre,
+  recordatorioDatosCierre,
+  sinPreguntasDeDatos,
+  yaSeMandoMensajeCierre,
   type DatosCierre,
 } from "@/core/engine/cierre-tienda";
 import {
@@ -205,6 +210,7 @@ function buildAgentInput(
       ? { fotoCitada: { id: citado, nombre: nombreItem(config.services.find((s) => s.id === citado)!) } }
       : {}),
     cierreTienda: !!config.pedidos?.mensajeCierre?.trim(),
+    ...(config.pedidos?.mensajeCierre?.trim() && { mensajeCierre: config.pedidos.mensajeCierre.trim() }),
     tieneAgenda: disponibles.some((s) => modoDelItem(s, config.catalogo) !== "pedido"),
     tieneFotos: disponibles.some((s) => !!s.foto),
     ...(cerradoParaPedidos(config, now) && { cerradoHasta: cerradoParaPedidos(config, now)! }),
@@ -290,6 +296,18 @@ function resumenParaConfirmar(lead: Lead, config: BusinessConfig): string {
 export const RESPUESTA_DATO_NO_CARGADO = "Ese dato no lo tengo a la mano: se lo consulto a la tienda y le cuento 🙏";
 const respuestaDatoNoCargado = (trato: Trato) =>
   segunTrato(trato, RESPUESTA_DATO_NO_CARGADO, "Ese dato no lo tengo a la mano: lo consulto con la tienda y te cuento 🙏");
+
+/**
+ * T-232: cuando la IA nombró un medio de pago que el negocio no recibe. Con
+ * mensaje de cierre y algo en el carrito, ese mensaje (trae las formas de pago
+ * de la tienda y pide los datos); si no, que se confirman al cerrar.
+ */
+function respuestaFormasDePago(lead: Lead, config: BusinessConfig): string {
+  if (config.pedidos?.mensajeCierre?.trim() && (lead.items?.length ?? 0) > 0 && !faltaVariante(lead.items ?? [], config.services)) {
+    return mensajeDeCierre(config, lead.items ?? []);
+  }
+  return segunTrato(tratoDe(config), "Las formas de pago se las confirmamos al cerrar su pedido 🙌", "Las formas de pago te las confirmamos al cerrar tu pedido 🙌");
+}
 
 /** T-214: la respuesta cuando el código habla por la IA y el cliente ya mandó todos sus datos de cierre. */
 // T-223: el texto vive en `cierre-tienda.ts` porque el motor sin IA también lo usa.
@@ -866,6 +884,9 @@ export async function runAgentTurn(
   // preguntó por colores y la tienda no los cargó, así que se le consulta a ella.
   const consultaPorDatoAjeno =
     !revision.ok && revision.motivos.every((m) => m === "dato_de_otro_producto" || m === "color_inventado");
+  // T-232: nombró un medio de pago que el negocio no recibe. Las formas de
+  // pago reales están en el mensaje de cierre de la dueña: va ese.
+  const pagoInventado = !revision.ok && revision.motivos.includes("pago_inventado");
   if (!revision.ok) {
     console.error(`[Agent] respuesta de la IA descartada (${revision.motivos.join(", ")}); se manda una segura`);
   }
@@ -883,6 +904,8 @@ export async function runAgentTurn(
       ? respuestaCierreRecibido(tratoDe(config))
       : consultaPorDatoAjeno
       ? respuestaDatoNoCargado(tratoDe(config))
+      : pagoInventado
+      ? respuestaFormasDePago(lead, config)
       : mostrarResumen
       ? resumenParaConfirmar(lead, config)
       : esPedido && !listoParaConfirmar
@@ -1022,7 +1045,31 @@ export async function runAgentTurn(
     (lead.items?.length ?? 0) > 0 &&
     !faltaVariante(lead.items ?? [], config.services)
   ) {
-    respuestaFinal = `${respuestaFinal}\n\n${mensajeDeCierre(config, lead.items ?? [])}`;
+    respuestaFinal = conMensajeDeCierre(respuestaFinal, config, lead.items ?? []);
+  } else if (
+    // T-232: la IA pidió los datos con sus palabras ("¿A qué nombre te
+    // anotamos el pedido?") en vez de declarar pedir_datos_cierre. En el
+    // ensayo de la demo siguió así dato por dato y el mensaje de la dueña
+    // nunca salió. Mientras ese mensaje no haya llegado, los datos los pide
+    // él: se quita la pregunta de la IA y va el mensaje de la tienda.
+    cierreTienda &&
+    abreA === null &&
+    !cierreCompleto &&
+    respuestaFinal === aiResult.respuesta &&
+    (lead.items?.length ?? 0) > 0 &&
+    !faltaVariante(lead.items ?? [], config.services) &&
+    !yaSeMandoMensajeCierre(
+      config,
+      history.filter((t) => t.role === "assistant").map((t) => t.text),
+    )
+  ) {
+    if (sinPreguntasDeDatos(aiResult.respuesta) !== null || datosDeCierre || afirmaQuePasoElPedido(aiResult.respuesta)) {
+      respuestaFinal = conMensajeDeCierre(aiResult.respuesta, config, lead.items ?? []);
+    }
+  } else if (cierreTienda && !cierreCompleto && respuestaFinal === aiResult.respuesta && afirmaQuePasoElPedido(respuestaFinal)) {
+    // T-232: el mensaje de la dueña ya salió y faltan datos, pero la IA dice
+    // que ya pasó el pedido: no es cierto. Se le recuerda qué mandar.
+    respuestaFinal = recordatorioDatosCierre(tratoDe(config));
   }
 
   // T-199: lo que la IA no supo responder se le avisa a la dueña (en `handle.ts`).

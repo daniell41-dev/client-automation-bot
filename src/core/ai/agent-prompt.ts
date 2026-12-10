@@ -217,7 +217,13 @@ function buildPedidosBlock(input: AgentTurnInput): string {
   // T-205: con cierre de la tienda no se pregunta modalidad ni se confirma con
   // resumen: se piden los datos con el mensaje de la dueña y ella sigue.
   if (input.cierreTienda) {
-    return `\n\nCómo se cierra un pedido en este negocio: cuando el cliente ya eligió (producto y talla, si tiene) y quiere comprar, confírmale en una frase lo que eligió con su precio (el envío se cotiza aparte según la ciudad) y declara "pedir_datos_cierre": el sistema agrega el mensaje de la tienda que le pide nombre completo, teléfono, dirección y forma de pago. No preguntes la modalidad de entrega ni muestres un resumen con total. Cuando el cliente mande sus datos (aunque sea días después y todo en un mensaje), declara "datos_cierre" con TODOS los que ya dio en la conversación y respóndele que ya le pasas su pedido a la asesora para cotizar el envío y despacharlo, sin repetirle su teléfono ni otros números (el sistema descarta respuestas con números que no son del negocio). Si falta alguno (nombre, dirección o forma de pago), pídele solo ese.`;
+    return `\n\nCómo se cierra un pedido en este negocio: cuando el cliente ya eligió (producto y talla, si tiene) y quiere comprar, confírmale en una frase lo que eligió con su precio (el envío se cotiza aparte según la ciudad) y declara "pedir_datos_cierre": el sistema agrega el mensaje de la tienda que le pide nombre completo, teléfono, dirección y forma de pago. No preguntes la modalidad de entrega ni muestres un resumen con total. Cuando el cliente mande sus datos (aunque sea días después y todo en un mensaje), declara "datos_cierre" con TODOS los que ya dio en la conversación y respóndele que ya le pasas su pedido a la asesora para cotizar el envío y despacharlo, sin repetirle su teléfono ni otros números (el sistema descarta respuestas con números que no son del negocio). Si falta alguno (nombre, dirección o forma de pago), pídele solo ese.${
+      // T-232: la IA no veía este mensaje: a "¿qué formas de pago hay?" se
+      // inventó Nequi y Daviplata, y pidió el nombre con sus palabras.
+      input.mensajeCierre
+        ? ` El mensaje de la tienda dice: «${input.mensajeCierre}». Los datos y las formas de pago que acepta este negocio son SOLO los que nombra ese mensaje (o la información del negocio): si el cliente pregunta cómo puede pagar, dile esas y ninguna otra. Antes de que el cliente haya recibido ese mensaje, no pidas nombre, teléfono, dirección, ciudad ni forma de pago con tus palabras: declara "pedir_datos_cierre".`
+        : ""
+    }`;
   }
   if (!input.pedidos) return "";
   return `\n\nEste negocio pregunta la modalidad de entrega antes de confirmar (también en los pedidos [SE VENDE]): "${input.pedidos.pregunta}" — opciones EXACTAS: ${input.pedidos.opciones.join(", ")}. Si el cliente elige una entrega a domicilio, pídele la dirección (con barrio y una referencia) antes de confirmar.${

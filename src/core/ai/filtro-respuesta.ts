@@ -25,7 +25,7 @@ import type { BusinessConfig } from "@/core/types";
 import { preciosMayorDe } from "@/core/engine/precios-mayor";
 import { otrosPreciosDe } from "@/core/moneda";
 
-export type MotivoBloqueo = "precio_inventado" | "descuento_inventado" | "dato_de_otro_producto" | "color_inventado" | "filtra_instrucciones";
+export type MotivoBloqueo = "precio_inventado" | "descuento_inventado" | "dato_de_otro_producto" | "color_inventado" | "pago_inventado" | "filtra_instrucciones";
 
 export type RevisionRespuesta = { ok: true } | { ok: false; motivos: MotivoBloqueo[] };
 
@@ -175,6 +175,44 @@ function colorInventado(texto: string, config: BusinessConfig, conocimiento: str
   );
 }
 
+/**
+ * T-232: medios de pago. En el ensayo de la demo, a "¿qué formas de pago
+ * hay?" la IA contestó "Nequi, Daviplata o bancarias": la tienda recibe
+ * contraentrega, anticipado, Addi o Sistecrédito (lo dice su mensaje de
+ * cierre). El cliente elige cómo pagar con lo que lee: un medio que la tienda
+ * no recibe termina en un pedido que no se puede cobrar.
+ */
+const MEDIOS_PAGO: RegExp[] = [
+  /\bnequi\b/, /\bdaviplata\b/, /\bbancolombia\b/, /\bdavivienda\b/, /\bbbva\b/, /\bbanco de bogota\b/, /\bnu ?bank\b/,
+  /\bpse\b/, /\baddi\b/, /\bsistecredito\b/, /\bcontra ?entrega\b/, /\befecty\b/, /\bbaloto\b/, /\bpaypal\b/, /\bzelle\b/,
+  /\bpago movil\b/, /\bbinance\b/, /\bwompi\b/, /\bdatafono\b/, /\bmercado ?pago\b/, /\bbre-?b\b/,
+];
+/** Palabras que también se usan fuera de un pago ("la tarjeta de medidas"): solo cuentan si la respuesta habla de pagar. */
+const MEDIOS_PAGO_AMBIGUOS: RegExp[] = [/\btarjetas?\b/, /\befectivo\b/, /\btransferencias?\b/, /\bconsignacion(es)?\b/];
+const HABLA_DE_PAGO = /\bpag(o|os|ar|as|a|an|ue|uen)\b/;
+
+function pagoInventado(texto: string, config: BusinessConfig, conocimiento: string, textoCliente: string): boolean {
+  const textoNorm = normalizar(texto);
+  const medios = HABLA_DE_PAGO.test(textoNorm) ? [...MEDIOS_PAGO, ...MEDIOS_PAGO_AMBIGUOS] : MEDIOS_PAGO;
+  const pagos = config.pagos;
+  const cuentas = pagos?.cuentas ?? [];
+  const fuente = normalizar(
+    [
+      conocimiento,
+      textoCliente,
+      config.pedidos?.mensajeCierre ?? "",
+      ...cuentas.map((c) => `${c.entidad} ${c.tipo === "pago_movil" ? "pago movil" : ""} ${c.tipo === "llave" ? "bre-b" : ""}`),
+      pagos?.datosPago?.nequi ? "nequi" : "",
+      // Con cuentas cargadas, transferir o consignar a ellas es real.
+      cuentas.length > 0 || pagos?.datosPago?.nequi ? "transferencia consignacion" : "",
+      // Contraentrega se paga en efectivo al recibir.
+      /contra ?entrega/i.test(normalizar(config.pedidos?.mensajeCierre ?? "") + normalizar(conocimiento)) ? "efectivo" : "",
+      pagos?.wompi?.enabled ? "wompi tarjeta pse" : "",
+    ].join("\n"),
+  );
+  return medios.some((medio) => medio.test(textoNorm) && !medio.test(fuente));
+}
+
 const DESCUENTO =
   /\b(descuento|rebaja)\s+(de|del)\s+\$?\s?\d|\b(le|te|les|se\s+lo|se\s+la)\s+(hago|hacemos|damos|doy|dejo|dejamos|aplico|aplicamos)\s+(un|una|el|la)?\s*(descuento|rebaja)|\b(con|tiene|lleva)\s+(un|una)?\s*(descuento|rebaja)\b/i;
 
@@ -260,6 +298,9 @@ export function revisarRespuestaIA(
 
   // T-231: un color que no sale de ninguna ficha de lo que se habla.
   if (colorInventado(texto, config, conocimiento, textoCliente)) motivos.push("color_inventado");
+
+  // T-232: un medio de pago que el negocio no recibe.
+  if (pagoInventado(texto, config, conocimiento, textoCliente)) motivos.push("pago_inventado");
 
   // 3. Instrucciones internas a la vista.
   if (MARCAS_INTERNAS.some((r) => r.test(texto))) motivos.push("filtra_instrucciones");
