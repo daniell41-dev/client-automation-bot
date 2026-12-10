@@ -174,6 +174,8 @@ export interface AgentTurnInput {
   pedidos?: { pregunta: string; opciones: string[]; costoDomicilio?: number };
   /** T-205: el negocio cierra los pedidos con su propio mensaje y el paso a la dueña. */
   cierreTienda?: boolean;
+  /** T-232: el texto del mensaje de cierre de la dueña: la IA tiene que saber qué formas de pago nombra. */
+  mensajeCierre?: string;
   /**
    * T-208: el negocio tiene algo que se agenda con fecha (en TODO el
    * catálogo, no solo lo que ve la IA). Sin agenda, las instrucciones de

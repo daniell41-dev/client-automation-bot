@@ -134,3 +134,96 @@ export function textoCierreDuena(
     "Cotice el envío y confirme el pedido con el cliente. El asistente no le responde por unas horas, o hasta que lo reactive en Conversaciones.",
   ].join("\n");
 }
+
+/**
+ * T-232: ¿ya le llegó al cliente el mensaje de cierre de la dueña en esta
+ * conversación? Se busca el pedazo fijo más largo de la plantilla (lo que no
+ * es `{producto}`) en lo que dijo el asistente. Sin esto el sistema no sabe si
+ * la IA está pidiendo los datos por primera vez o pidiendo uno que faltó.
+ */
+export function yaSeMandoMensajeCierre(config: BusinessConfig, textosAsistente: string[]): boolean {
+  const plantilla = config.pedidos?.mensajeCierre?.trim() ?? "";
+  const fijo = plantilla
+    .split("{producto}")
+    .map((p) => p.trim())
+    .sort((a, b) => b.length - a.length)[0]
+    ?.slice(0, 40);
+  if (!fijo) return false;
+  return textosAsistente.some((t) => t.includes(fijo));
+}
+
+/** Palabras con que se piden los datos de cierre: nombre, teléfono, dirección, ciudad o forma de pago. */
+const PIDE_DATO =
+  /\b(nombre|tel[eé]fono|celular|n[uú]mero de contacto|direcci[oó]n|ciudad|forma de pago|formas de pago|m[eé]todo de pago|medio de pago|c[oó]mo (deseas?|quieres?|prefieres?|va a|vas a) pagar)\b/i;
+
+/**
+ * T-232: la IA dice que ya le pasó el pedido a la asesora ("Ya le paso tu
+ * pedido a la asesora… ¡Gracias por tu compra!") cuando el cliente solo dio su
+ * nombre. Eso solo es verdad cuando el sistema de verdad pasa el pedido (con
+ * los datos completos); antes, al cliente le queda la idea de que ya compró.
+ */
+const AFIRMA_PASO =
+  /\b(le|te|les) (paso|pasamos|pas[eé]|envi[oó]|enviamos|mando|mandamos) (su|tu) pedido\b|\bgracias por (su|tu) compra\b|\b(su|tu) pedido (ya )?(qued[oó]|est[aá]) (listo|confirmado|registrado)\b/i;
+
+/** ¿La IA dice que el pedido ya pasó a la tienda? */
+export function afirmaQuePasoElPedido(texto: string): boolean {
+  return AFIRMA_PASO.test(texto);
+}
+
+/** Las frases de un texto; una pregunta empieza en su "¿" aunque antes no haya punto ("…c/u 👖✨ ¿Aceptas…?"), salvo que venga pegada con coma ("Para completar tus datos, ¿me…?"). */
+const frases = (texto: string) => texto.split(/(?<=[.!?…])\s+|(?<![,:;])\s+(?=¿)/);
+
+/** "regálame la dirección", "me compartes tu teléfono": pedir sin signo de pregunta. */
+const PIDE_IMPERATIVO =
+  /\b(reg[aá]lame|env[ií]ame|m[aá]ndame|d[aá]me|comp[aá]rteme|ind[ií]came|escr[ií]beme|conf[ií]rmame|me (das|regalas|env[ií]as|mandas|compartes|confirmas|indicas|escribes))\b/i;
+
+/**
+ * T-232: la IA pidió por su cuenta un dato de cierre ("¿A qué nombre te
+ * anotamos el pedido?"). En el ensayo de la demo pasó así: no declaró
+ * `pedir_datos_cierre`, preguntó el nombre, después la dirección, después el
+ * teléfono y la forma de pago, y el mensaje de la dueña nunca salió. Devuelve
+ * el texto sin esas preguntas (lo demás, como "ya te agrego las 10", sigue
+ * valiendo) o `null` si no pidió ningún dato.
+ */
+export function sinPreguntasDeDatos(texto: string): string | null {
+  const partes = frases(texto);
+  let pidio = false;
+  const quedan: string[] = [];
+  for (const parte of partes) {
+    if ((/[?¿]/.test(parte) || PIDE_IMPERATIVO.test(parte)) && PIDE_DATO.test(parte)) {
+      pidio = true;
+      continue;
+    }
+    // Un emoji suelto después de la pregunta quitada ("…el pedido? 😊") se va con ella.
+    if (pidio && !/[\p{L}\p{N}]/u.test(parte)) continue;
+    quedan.push(parte);
+  }
+  return pidio ? quedan.join(" ").trim() : null;
+}
+
+/**
+ * T-232: el texto de la IA sin ninguna pregunta (ni "regálame tu dirección"), para ir antes del mensaje de
+ * cierre. Ese mensaje ya es la pregunta; en el ensayo la IA agregaba otra
+ * ("¿Aceptas que te enviemos el total con los datos de pago?") y el cliente
+ * quedaba con dos preguntas distintas en el mismo mensaje.
+ */
+export function sinPreguntas(texto: string): string {
+  const quedan: string[] = [];
+  let quito = false;
+  for (const parte of frases(texto)) {
+    if (/[?¿]/.test(parte) || (PIDE_IMPERATIVO.test(parte) && PIDE_DATO.test(parte)) || AFIRMA_PASO.test(parte)) {
+      quito = true;
+      continue;
+    }
+    if (quito && !/[\p{L}\p{N}]/u.test(parte)) continue;
+    quito = false;
+    quedan.push(parte);
+  }
+  return quedan.join(" ").trim();
+}
+
+/** T-232: lo que dijo la IA (sin sus preguntas) y debajo el mensaje de cierre de la dueña. */
+export function conMensajeDeCierre(textoIA: string, config: BusinessConfig, items: CartItem[]): string {
+  const antes = sinPreguntas(textoIA);
+  return `${antes ? `${antes}\n\n` : ""}${mensajeDeCierre(config, items)}`;
+}
