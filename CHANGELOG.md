@@ -6,6 +6,8 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.31.3] — 2026-12-10
+
 ### Asistente
 - **El asistente no inventa colores (T-231).** En el ensayo de la demo preguntaron "Necesito vermudas talla 12, ¿qué más colores hay?" y la IA contestó "azul claro, azul medio, azul oscuro, blanco o negro": las bermudas no tienen color en su ficha. Tenía tres causas y las tres se arreglaron:
   - El buscador no encontraba "vermudas" con v, y solo recordaba el último mensaje del cliente. Ahora entiende palabras escritas como suenan (b/v, s/z/c, y/ll, la h muda) y recuerda de qué producto se habla aunque el cliente no lo repita.
