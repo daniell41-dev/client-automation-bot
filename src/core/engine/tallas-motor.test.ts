@@ -114,6 +114,13 @@ describe("T-219: el motor sin IA pide la talla", () => {
     expect(lead.items?.some((i) => i.variante === "16")).toBe(false);
   });
 
+  it("T-229: no anota más unidades de las que quedan en la talla: dice cuántas hay", () => {
+    const { lead, texto } = conversar(["Hola", "Bermuda con rotos", "Ana", "5", "8"]);
+    expect(texto).toContain("De la talla 8 del Bermuda con rotos Ref R0134 solo nos quedan 2 unidades.");
+    expect(lead.stage).toBe("esperando_detalle");
+    expect(lead.items?.some((i) => i.variante === "8")).toBe(false);
+  });
+
   it("una talla que no existe se vuelve a preguntar", () => {
     const { lead, texto } = conversar(["Hola", "Bermuda con rotos", "Ana", "2", "la 40"]);
     expect(texto).toContain("No tenemos esa talla");

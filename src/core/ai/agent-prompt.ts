@@ -22,12 +22,19 @@ import type { VariantesItem } from "@/core/types";
  * carrito) aunque la 8 tenía unidades: lo midió el examen con un catálogo
  * grande, igual que en la prueba real.
  */
-export function opcionesConUnidades(detalle: VariantesItem, agotadas: string[] = []): string {
-  if (agotadas.length === 0) return detallesParaPrompt([detalle]);
-  const hay = detalle.opciones.filter((o) => !agotadas.includes(o));
+export function opcionesConUnidades(
+  detalle: VariantesItem,
+  agotadas: string[] = [],
+  quedan?: Record<string, number>,
+): string {
+  if (agotadas.length === 0 && !quedan) return detallesParaPrompt([detalle]);
+  const hay = detalle.opciones.filter((o) => !agotadas.includes(o) && (quedan?.[o] ?? 1) > 0);
+  // T-229: con unidades por talla, cuántas quedan de cada una. Sin el número,
+  // la IA anotaba "2 en talla 12" con 1 unidad y prometía un pedido imposible.
+  const conCuantas = hay.map((o) => (quedan?.[o] !== undefined ? `${o} (quedan ${quedan[o]})` : o));
   return hay.length === 0
     ? `${detalle.nombre} (con unidades): ninguna, todas agotadas.`
-    : `${detalle.nombre} (con unidades): ${hay.join(", ")}.`;
+    : `${detalle.nombre} (con unidades): ${conCuantas.join(", ")}.`;
 }
 
 /**
@@ -80,12 +87,14 @@ function buildCatalogBlock(input: AgentTurnInput): string {
         detalles.length > 1
           ? ` ${detallesParaPrompt(detalles)} [TIENE VARIOS DETALLES, ej. variante "${detalles.map((d) => d.opciones[0]).join(" ")}"]`
           : detalles.length === 1
-            ? ` ${opcionesConUnidades(detalles[0], s.agotadas)} [TIENE OPCIONES]`
+            ? ` ${opcionesConUnidades(detalles[0], s.agotadas, s.quedanPorOpcion)} [TIENE OPCIONES]`
             : "";
       // T-179: las tallas en 0 según el catálogo. Es una guía para no
       // ofrecerlas: lo que manda es el descuento al confirmar, que mira las
       // unidades reales y frena el pedido si una talla ya no alcanza.
       const agotadas = s.agotado ? " [AGOTADO]" : s.agotadas?.length ? ` [AGOTADAS: ${s.agotadas.join(", ")}]` : "";
+      // T-229: sin tallas, el total que queda (con tallas va en cada una, arriba).
+      const quedan = !s.agotado && s.quedan !== undefined && !s.quedanPorOpcion ? ` Quedan: ${s.quedan} und.` : "";
       // T-142: el mayor va marcado como reservado: el negocio solo lo da a quien lo pregunta.
       const mayor = s.preciosMayor?.length ? ` Al mayor: ${escalonesMayor(input, s.preciosMayor)}.`
         : "";
@@ -100,7 +109,7 @@ function buildCatalogBlock(input: AgentTurnInput): string {
         : "";
       // T-200: sin descripción no se escribe ": ." (la IA lo leía como un dato vacío).
       const descripcion = s.description.trim() ? `: ${s.description.trim().replace(/\.+$/, "")}.` : ".";
-      return `- id="${s.id}" | ${s.name}${categoria}${descripcion} Precio: ${formatPrice(input, s.price)}.${otros}${mayor}${duracion}${ref}${color}${opciones}${foto}${agotadas}${camino}`;
+      return `- id="${s.id}" | ${s.name}${categoria}${descripcion} Precio: ${formatPrice(input, s.price)}.${otros}${mayor}${duracion}${ref}${color}${opciones}${quedan}${foto}${agotadas}${camino}`;
     })
     .join("\n");
 }
@@ -129,6 +138,9 @@ function buildLeyendaCatalogo(input: AgentTurnInput): string {
       : "",
     hay((s) => s.agotadas?.length)
       ? "(con unidades) = las ÚNICAS opciones que hay: ofrece y anota solo esas. [AGOTADAS: …] = esas opciones no hay: no las ofrezcas ni las anotes; si el cliente pide una, dile que está agotada y ofrécele las que tienen unidades. Lo que el cliente ya tiene en el carrito no dice qué se acabó: si pide otra opción con unidades, anótala."
+      : "",
+    hay((s) => s.quedan !== undefined || s.quedanPorOpcion)
+      ? "(quedan N) en una opción y \"Quedan: N und.\" en un producto = las unidades que hay ahora: es lo máximo que puedes anotar. Si el cliente pide más, no anotes nada: dile cuántas quedan y pregúntale si quiere esas."
       : "",
     hay((s) => s.agotado)
       ? "[AGOTADO] = se acabó por ahora: no lo ofrezcas, no lo muestres ni lo anotes. Si el cliente lo pide, dile que se agotó y ofrécele otro de lo que sí hay."

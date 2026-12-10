@@ -59,6 +59,8 @@ import {
   productoAgotado,
   respuestaOpcionAgotada,
   respuestaProductoAgotado,
+  respuestaUnidadesNoAlcanzan,
+  unidadesQueNoAlcanzan,
 } from "@/core/catalogo/stock-opcion";
 import { segunTrato, tratoDe } from "@/core/ai/trato";
 import { cerradoParaPedidos, mensajeCerrado } from "@/core/engine/fuera-de-horario";
@@ -416,6 +418,14 @@ export function respond(
     }
     const actuales = lead.items ?? [];
     const pendiente = actuales.find((i) => i.serviceId === service.id && i.variante === undefined);
+    // T-229: lo mismo que con IA: no se anota más de lo que queda en esa talla.
+    const yaEnLaTalla = actuales.find((i) => i.serviceId === service.id && i.variante === variante)?.cantidad ?? 0;
+    const quedan = unidadesQueNoAlcanzan(service, yaEnLaTalla + (pendiente?.cantidad ?? 1), variante, 0);
+    if (quedan !== undefined) {
+      lead.stage = "esperando_detalle";
+      lead.serviceId = service.id;
+      return { text: respuestaUnidadesNoAlcanzan(service, variante, quedan, nombreItem(service), trato) };
+    }
     // Se suma (no se reemplaza): si ya pidió 2 en talla 12 y ahora "1 más" en
     // la 12, son 3; reemplazar dejaría 1.
     lead.items = agregarAlCarrito(

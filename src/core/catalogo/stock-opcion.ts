@@ -306,3 +306,48 @@ export function productoAgotado(service: Service): boolean {
 export function respuestaProductoAgotado(nombreProducto: string, trato: Trato = "usted"): string {
   return `Uy, ${nombreProducto} se nos agotó por ahora 🙏 ${segunTrato(trato, "¿Le ofrezco otra cosa?", "¿Te ofrezco otra cosa?")}`;
 }
+
+/**
+ * T-229: cuántas unidades quedan para lo que el cliente quiere anotar, o
+ * `undefined` si alcanza (o si la dueña no controla unidades de ese producto).
+ *
+ * Por qué hace falta: la IA ve qué tallas tienen unidades, no cuántas, y en
+ * una tienda con mensaje de cierre el pedido pasa a la dueña sin pasar por el
+ * descuento del inventario. En el ensayo de la demo pidieron 2 de una talla
+ * con 1 unidad y el pedido habría llegado así. Con talla elegida se mira esa
+ * talla; sin talla (o sin unidades por talla), el total del producto, sumando
+ * las otras líneas del mismo producto que ya están en el carrito.
+ */
+export function unidadesQueNoAlcanzan(
+  service: Service,
+  cantidad: number,
+  opcion: string | undefined,
+  otrasLineas: number,
+): number | undefined {
+  const mapa = stockPorOpcionDe(service);
+  if (mapa && opcion !== undefined && mapa[opcion] !== undefined) {
+    return cantidad > mapa[opcion] ? mapa[opcion] : undefined;
+  }
+  if (service.stock === undefined) return undefined;
+  const quedan = Math.max(0, service.stock - otrasLineas);
+  return cantidad > quedan ? quedan : undefined;
+}
+
+/**
+ * T-229: "De la talla 12 del Jean recto solo nos queda 1 unidad. ¿Te la anoto?".
+ * Ofrece lo que hay en vez de rechazar a secas: el cliente responde "sí" y la
+ * IA anota esa cantidad (lee el número en este mensaje del historial).
+ */
+export function respuestaUnidadesNoAlcanzan(
+  servicio: Service,
+  opcion: string | undefined,
+  quedan: number,
+  nombreProducto: string,
+  trato: Trato = "usted",
+): string {
+  const detalle = detallesDe(servicio)[0]?.nombre.toLowerCase() ?? "opción";
+  const de = opcion !== undefined ? `De la ${detalle} ${opcion} del ${nombreProducto}` : `Del ${nombreProducto}`;
+  if (quedan <= 0) return `${de} no nos quedan unidades por ahora. ${segunTrato(trato, "¿Le ofrezco otra cosa?", "¿Te ofrezco otra cosa?")}`;
+  if (quedan === 1) return `${de} solo nos queda 1 unidad. ${segunTrato(trato, "¿Se la anoto?", "¿Te la anoto?")}`;
+  return `${de} solo nos quedan ${quedan} unidades. ${segunTrato(trato, `¿Le anoto las ${quedan}?`, `¿Te anoto las ${quedan}?`)}`;
+}

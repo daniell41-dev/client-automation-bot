@@ -82,6 +82,10 @@ export interface AgentServiceSummary {
   agotadas?: string[];
   /** T-222: el producto se acabó del todo (sin unidades, o todas sus tallas en 0). */
   agotado?: boolean;
+  /** T-229: unidades que quedan en total (solo si la dueña las controla). */
+  quedan?: number;
+  /** T-229: unidades que quedan por opción (talla), si se controlan por talla. */
+  quedanPorOpcion?: Record<string, number>;
 }
 
 /** Lo que el motor ya sabe del cliente antes de este turno. */

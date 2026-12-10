@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Asistente
+- **El asistente no anota más unidades de las que quedan (T-229).** La IA veía qué tallas tenían unidades pero no cuántas: en el ensayo de la demo pidieron 2 en talla 12 de una referencia con 1 unidad y las anotó. Ahora ve cuántas quedan de cada talla (y de cada producto sin tallas), y si el cliente pide más, el sistema no lo anota y le responde "De la talla 12 del Jean Recto solo nos queda 1 unidad. ¿Te la anoto?". El motor sin IA hace lo mismo.
+
 ## [1.31.1] — 2026-12-09
 
 ### Asistente
