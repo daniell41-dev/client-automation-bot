@@ -4,7 +4,7 @@
  * "B203", tallas 6 a 16 en todos) con datos inventados.
  */
 import { describe, expect, it } from "vitest";
-import { buscarProductos, recortarDescripcion, UMBRAL_CATALOGO_GRANDE } from "@/core/catalogo/buscar";
+import { buscarProductos, claveFonetica, recortarDescripcion, UMBRAL_CATALOGO_GRANDE } from "@/core/catalogo/buscar";
 import { runAgentTurn } from "@/core/ai/agent";
 import { buildAgentSystemPrompt } from "@/core/ai/agent-prompt";
 import type { AgentTurnInput } from "@/core/ai/provider";
@@ -181,5 +181,66 @@ describe("T-203: el color del producto", () => {
     ] as Service[];
     const r = buscarProductos(conColor, { mensaje: "tienen la bermuda celeste?" });
     expect(r.productos[0].id).toBe("b-hielo");
+  });
+});
+
+describe("T-231: el cliente escribe como suena y no repite el tema", () => {
+  // Como en la tienda real: bermudas sin color en la ficha entre muchos jeans.
+  const conBermudas = [
+    ...catalogo,
+    ...["R0112", "R0133", "R0099"].map((ref, i) => ({
+      id: `ref-${ref.toLowerCase()}`,
+      name: `Bermuda ${i < 2 ? "Baggy" : "Torero"} Dama Rigido Tiro alto 2 Pinzas Basico`,
+      description: "composicion: 100% Algodón",
+      price: 75000,
+      categoria: `Bermuda>${i < 2 ? "Baggy" : "Torero"}`,
+      referencia: ref,
+      detalles: [TALLAS],
+    })),
+  ] as Service[];
+  const ids = (r: ReturnType<typeof buscarProductos>) => r.productos.map((p) => p.referencia);
+
+  it("la clave fonética iguala b/v, s/z/c, ll/y, la h muda y las letras dobles", () => {
+    expect(claveFonetica("vermuda")).toBe(claveFonetica("bermuda"));
+    expect(claveFonetica("presio")).toBe(claveFonetica("precio"));
+    expect(claveFonetica("asen")).toBe(claveFonetica("hacen"));
+    expect(claveFonetica("cayo")).toBe(claveFonetica("callo"));
+    expect(claveFonetica("kaki")).toBe(claveFonetica("caqui"));
+    expect(claveFonetica("rosso")).toBe(claveFonetica("roso"));
+    // Las cifras no se juntan: la talla 100 no es la 10.
+    expect(claveFonetica("100")).toBe("100");
+    // La "ch" no pierde la h.
+    expect(claveFonetica("chaqueta")).toBe("chaketa");
+  });
+
+  it("«vermudas» encuentra las bermudas (antes: sin resultados y la IA contestó sin fichas)", () => {
+    const r = buscarProductos(conBermudas, { mensaje: "Necesito vermudas talla 12 q mas colores hay" });
+    expect(ids(r)).toEqual(["R0112", "R0133", "R0099"]);
+    expect(r.sinResultados).toBe(false);
+  });
+
+  it("las referencias se siguen comparando exactas (la letra no se cambia)", () => {
+    expect(ids(buscarProductos(conBermudas, { mensaje: "la B203" }))).toEqual(["B203"]);
+    expect(buscarProductos(conBermudas, { mensaje: "la V203" }).productos.map((p) => p.referencia)).not.toContain("B205");
+  });
+
+  it("recuerda el tema aunque los últimos mensajes no lo nombren (la conversación real)", () => {
+    const r = buscarProductos(conBermudas, {
+      mensaje: "Pf asta q talla viene",
+      anterioresCliente: ["dame 2 en talla 12 de la B203", "Me interesan las bermudas cuanto cuestan asen domicilios", "Cual es el presio"],
+    });
+    expect(ids(r)).toEqual(["R0112", "R0133", "R0099"]);
+  });
+
+  it("el tema es el último que se nombró: si cambió a los overoles, no vuelven las bermudas", () => {
+    const r = buscarProductos(conBermudas, {
+      mensaje: "y en que tallas?",
+      anterioresCliente: ["Me interesan las bermudas", "mejor muéstrame un overol"],
+    });
+    expect(r.productos.every((p) => p.categoria === "Overol Mono")).toBe(true);
+  });
+
+  it("«hasta» y «viene» no buscan nada por sí solas", () => {
+    expect(buscarProductos(conBermudas, { mensaje: "hasta que talla viene" }).productos).toEqual([]);
   });
 });

@@ -25,7 +25,7 @@ import type { BusinessConfig } from "@/core/types";
 import { preciosMayorDe } from "@/core/engine/precios-mayor";
 import { otrosPreciosDe } from "@/core/moneda";
 
-export type MotivoBloqueo = "precio_inventado" | "descuento_inventado" | "dato_de_otro_producto" | "filtra_instrucciones";
+export type MotivoBloqueo = "precio_inventado" | "descuento_inventado" | "dato_de_otro_producto" | "color_inventado" | "filtra_instrucciones";
 
 export type RevisionRespuesta = { ok: true } | { ok: false; motivos: MotivoBloqueo[] };
 
@@ -106,6 +106,75 @@ function porcentajesPermitidos(texto: string, config: BusinessConfig, conocimien
   };
 }
 
+/**
+ * T-231: colores. En la demo del mayorista el cliente preguntó "¿qué más
+ * colores hay?" por las bermudas, que no tienen color en su ficha, y la IA
+ * contestó "azul claro, azul medio, azul oscuro, blanco o negro": lo típico de
+ * un jean, no lo que la tienda tiene. El prompt ya lo prohíbe (T-218), pero
+ * un color inventado le promete al cliente una prenda que quizá no existe, y
+ * eso lo garantiza el código, no el prompt.
+ *
+ * Solo se revisa cuando la conversación es SOBRE colores (el cliente o la
+ * respuesta hablan de color o tono): "café", "crema" o "vino tinto" son
+ * colores en una tienda de ropa y productos en un restaurante, y fuera de una
+ * pregunta por colores el filtro no tiene por qué meterse.
+ */
+const HABLA_DE_COLOR = /\b(colou?r(es)?|tonos?|tonalidad(es)?)\b/;
+const COLORES = [
+  "azul", "negro", "negra", "blanco", "blanca", "gris", "beige", "rojo", "roja", "rosado", "rosada", "rosa", "fucsia",
+  "verde", "cafe", "marron", "morado", "morada", "lila", "amarillo", "amarilla", "naranja", "celeste", "crema",
+  "vinotinto", "vino tinto", "mostaza", "camel", "caqui", "kaki", "hueso", "plateado", "plateada", "dorado", "dorada",
+  "turquesa", "coral", "terracota", "ocre", "indigo", "nude", "marfil", "perla", "arena", "khaki",
+];
+/** "azul claro": el matiz también tiene que estar en la ficha, no solo "azul" (una ficha "Azul Medio" no dice que haya azul claro). */
+const MATICES = ["claro", "clara", "oscuro", "oscura", "medio", "media", "cielo", "hielo", "marino", "rey", "pastel", "bebe"];
+const COLOR_RE = new RegExp(String.raw`\b(${COLORES.join("|")})(?:e?s)?\b(?:\s+(${MATICES.join("|")})s?\b)?`, "g");
+
+/** Los colores (con su matiz, si lo tiene) que nombra un texto ya normalizado. */
+function coloresDe(textoNorm: string): { color: string; matiz?: string }[] {
+  return [...textoNorm.matchAll(COLOR_RE)].map((m) => ({ color: m[1], ...(m[2] && { matiz: m[2].replace(/a$/, "o") }) }));
+}
+
+/**
+ * Los productos de los que habla la respuesta: los que nombra por referencia
+ * o nombre y, además, los de una categoría que nombra ("en bermudas
+ * manejamos…"). Sin esto último, "azul" pasaba en las bermudas porque algún
+ * jean de la tienda dice "Azul Medio".
+ */
+function productosAludidos(textoNorm: string, disponibles: NonNullable<BusinessConfig["services"]>) {
+  const normal = textoNorm.replace(/[^a-z0-9]/g, "");
+  const nombra = (frase: string) => {
+    const f = normalizar(frase).trim();
+    return f.length >= 3 && new RegExp(String.raw`\b${f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(e?s)?\b`).test(textoNorm);
+  };
+  return disponibles.filter(
+    (s) =>
+      (s.referencia && refNormal(s.referencia).length >= 3 && normal.includes(refNormal(s.referencia))) ||
+      textoNorm.includes(normalizar(s.name)) ||
+      (s.categoria ?? "").split(">").some((parte) => nombra(parte)),
+  );
+}
+
+function colorInventado(texto: string, config: BusinessConfig, conocimiento: string, textoCliente: string): boolean {
+  const textoNorm = normalizar(texto);
+  const clienteNorm = normalizar(textoCliente);
+  if (!HABLA_DE_COLOR.test(textoNorm) && !HABLA_DE_COLOR.test(clienteNorm)) return false;
+  const dichos = coloresDe(textoNorm);
+  if (dichos.length === 0) return false;
+  const disponibles = (config.services ?? []).filter((s) => s.disponible !== false);
+  const aludidos = productosAludidos(textoNorm, disponibles);
+  // La ficha completa: nombre, descripción, campo color y las opciones (una
+  // opción "Negro" en el detalle Color también es un color de verdad).
+  const ficha = (s: (typeof disponibles)[number]) =>
+    [s.name, s.description, s.color ?? "", ...(s.detalles ?? []).flatMap((d) => d.opciones), ...(s.variantes?.opciones ?? [])].join(" ");
+  const fuente = normalizar([conocimiento, textoCliente, ...(aludidos.length > 0 ? aludidos : disponibles).map(ficha)].join("\n"));
+  const enFuente = new Set(coloresDe(fuente).map((c) => c.color.replace(/a$/, "o")));
+  const palabrasFuente = new Set(fuente.match(/[a-z]+/g) ?? []);
+  return dichos.some(
+    (c) => !enFuente.has(c.color.replace(/a$/, "o")) || (c.matiz !== undefined && !palabrasFuente.has(c.matiz) && !palabrasFuente.has(c.matiz.replace(/o$/, "a"))),
+  );
+}
+
 const DESCUENTO =
   /\b(descuento|rebaja)\s+(de|del)\s+\$?\s?\d|\b(le|te|les|se\s+lo|se\s+la)\s+(hago|hacemos|damos|doy|dejo|dejamos|aplico|aplicamos)\s+(un|una|el|la)?\s*(descuento|rebaja)|\b(con|tiene|lleva)\s+(un|una)?\s*(descuento|rebaja)\b/i;
 
@@ -145,6 +214,8 @@ export function revisarRespuestaIA(
   cantidades: number[] = [],
   /** T-218: porcentajes que escribió el cliente: valen como dato de la prenda que nombra, no como descuento. */
   porcentajesCliente: string[] = [],
+  /** T-231: lo que escribió el cliente: repetir el color que él pidió ("¿la tiene en negro?") no es inventarlo. */
+  textoCliente = "",
 ): RevisionRespuesta {
   const motivos: MotivoBloqueo[] = [];
   const conocimiento = `${config.ai?.knowledge ?? ""}\n${permitidoExtra}`;
@@ -186,6 +257,9 @@ export function revisarRespuestaIA(
   else if (permitidos100.deLosNombrados && porcentajes.some((p) => !permitidos100.deLosNombrados!.has(p) && !porcentajesCliente.includes(p))) {
     motivos.push("dato_de_otro_producto");
   }
+
+  // T-231: un color que no sale de ninguna ficha de lo que se habla.
+  if (colorInventado(texto, config, conocimiento, textoCliente)) motivos.push("color_inventado");
 
   // 3. Instrucciones internas a la vista.
   if (MARCAS_INTERNAS.some((r) => r.test(texto))) motivos.push("filtra_instrucciones");

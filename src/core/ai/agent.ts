@@ -856,11 +856,16 @@ export async function runAgentTurn(
   // pueden repetir como dato de la prenda, nunca como descuento.
   const porcentajesCliente = [message.text, ...history.filter((t) => t.role === "user").slice(-4).map((t) => t.text)]
     .flatMap((t) => (t.match(/\d{1,3}\s?%/g) ?? []).map((p) => p.replace(/\D/g, "")));
-  const revision = revisarRespuestaIA(aiResult.respuesta, config, "", cantidadesDichas, porcentajesCliente);
+  // T-231: lo que dijo el cliente, para que repetir el color que él pidió no cuente como inventado.
+  const textoCliente = [message.text, ...history.filter((t) => t.role === "user").slice(-4).map((t) => t.text)].join("\n");
+  const revision = revisarRespuestaIA(aiResult.respuesta, config, "", cantidadesDichas, porcentajesCliente, textoCliente);
   // T-218: le atribuyó a un producto un dato de otro (o uno que no está en su
   // ficha). El cliente preguntó algo y la respuesta honesta es "no lo sé, lo
   // consulto": se le dice eso y la pregunta le llega a la dueña.
-  const consultaPorDatoAjeno = !revision.ok && revision.motivos.length === 1 && revision.motivos[0] === "dato_de_otro_producto";
+  // T-231: un color que no está en ninguna ficha es el mismo caso: el cliente
+  // preguntó por colores y la tienda no los cargó, así que se le consulta a ella.
+  const consultaPorDatoAjeno =
+    !revision.ok && revision.motivos.every((m) => m === "dato_de_otro_producto" || m === "color_inventado");
   if (!revision.ok) {
     console.error(`[Agent] respuesta de la IA descartada (${revision.motivos.join(", ")}); se manda una segura`);
   }
