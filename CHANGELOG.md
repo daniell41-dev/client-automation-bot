@@ -6,6 +6,8 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.31.4] — 2026-12-10
+
 ### Asistente
 - **El cierre de la tienda siempre pide los datos con el mensaje de la dueña, y el asistente no inventa formas de pago (T-232).** En el ensayo de la demo la IA preguntó "¿A qué nombre te anotamos el pedido?", después la dirección y después el pago, y el mensaje de cierre nunca salió; a "¿qué formas de pago hay?" contestó "Nequi, Daviplata". Ahora:
   - Mientras el mensaje de cierre no haya llegado al cliente, si la IA pide un dato con sus palabras, el sistema quita esa pregunta y manda el mensaje de la dueña. Antes de ese mensaje no va ninguna otra pregunta de la IA.
