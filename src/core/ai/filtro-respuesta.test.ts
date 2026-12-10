@@ -310,3 +310,39 @@ describe("T-231: un color que no sale de ninguna ficha", () => {
     pasa("Los colores de las bermudas no los tengo a la mano, ya se los consulto a la tienda 🙏", "¿qué colores hay?");
   });
 });
+
+describe("T-232: un medio de pago que el negocio no recibe", () => {
+  const tienda = {
+    slug: "jeans",
+    name: "Jeans",
+    currency: "COP",
+    services: [{ id: "jp", name: "jean de prueba", description: "", price: 10 }],
+    pedidos: { enabled: true, pregunta: "", opciones: [], mensajeCierre: "Bella, regálame tus datos. ¿Qué forma de pago deseas? Contraentrega, anticipado, Addi o Sistecrédito." },
+    pagos: { cuentas: [{ entidad: "Bancolombia", tipo: "ahorros", numero: "123" }] },
+    ai: { enabled: true, knowledge: "Somos fabricantes." },
+  } as unknown as BusinessConfig;
+  const revisar = (texto: string, cliente = "") => revisarRespuestaIA(texto, tienda, "", [], [], cliente);
+
+  it("la respuesta real del ensayo se frena", () => {
+    expect(revisar("Manejamos transferencia o consignación bancaria (por Nequi, Daviplata o bancarias) 💳✨. ¿Cuál forma de pago prefieres?")).toEqual({
+      ok: false,
+      motivos: ["pago_inventado"],
+    });
+  });
+
+  it("las del mensaje de cierre y las cuentas cargadas pasan", () => {
+    expect(revisar("Puedes pagar contra entrega, anticipado, con Addi o con Sistecrédito")).toEqual({ ok: true });
+    expect(revisar("El pago anticipado es por transferencia a Bancolombia")).toEqual({ ok: true });
+    expect(revisar("Contraentrega: pagas en efectivo al recibir")).toEqual({ ok: true });
+  });
+
+  it("lo que nombró el cliente se puede repetir", () => {
+    expect(revisar("Déjame consultar si podemos recibir el pago por Nequi 🙏", "¿puedo pagar por Nequi?")).toEqual({ ok: true });
+  });
+
+  it("una marca de pago se revisa siempre; las palabras comunes, solo si se habla de pagar", () => {
+    expect(revisar("Manejamos Nequi y Daviplata 💳")).toEqual({ ok: false, motivos: ["pago_inventado"] });
+    expect(revisar("La tarjeta con las medidas viene dentro de la bolsa")).toEqual({ ok: true });
+    expect(revisar("Puedes pagar con tarjeta")).toEqual({ ok: false, motivos: ["pago_inventado"] });
+  });
+});
