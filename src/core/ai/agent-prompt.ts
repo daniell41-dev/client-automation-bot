@@ -126,6 +126,10 @@ function buildLeyendaCatalogo(input: AgentTurnInput): string {
     // T-218: en el examen dijo que la R0002 es "100% algodón", dato de la
     // descripción de las bermudas: generalizó la ficha de un producto a otro.
     "Cada línea es la ficha de UN producto: su tela, material, composición, medidas o color son SOLO lo que dicen su nombre y su descripción. Lo que dice la ficha de otro producto no aplica a este, y tampoco completes con lo que sabes de prendas en general (que una tela rígida sea 100% algodón, que una stretch lleve elastano): si su ficha no lo dice, no lo sabes (consultar_tienda). Lo que sí dice su ficha, respóndelo tal cual.",
+    // T-231: en la demo preguntaron "¿qué colores hay?" por las bermudas (sin
+    // color en su ficha) y la IA contestó la paleta típica de un jean; un
+    // mensaje antes dio tallas "de caballero" sacadas de la información general.
+    "Lo mismo para una categoría (\"¿qué colores hay en bermudas?\", \"¿hasta qué talla vienen?\"): sus colores, tallas y para quién son salen SOLO de las fichas de esos productos que tienes abajo, nunca de lo que sabes de ropa en general ni de lo que la información del negocio dice de la tienda entera. Si ninguna de esas fichas dice el color, no lo sabes: dilo, ofrécele ver los productos y consultar_tienda.",
     "[SE VENDE] = se pide con cantidad, nunca con fecha. [SE AGENDA] = se pide con fecha.",
     hay((s) => (s.detalles?.length ?? 0) === 1 || (!s.detalles?.length && s.variantes))
       ? '[TIENE OPCIONES] = pregunta cuál quiere y manda "variante" en guardar_cantidad, una acción por cada opción.'

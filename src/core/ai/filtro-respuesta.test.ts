@@ -246,3 +246,67 @@ describe("T-218: lo que escribió el cliente", () => {
     expect(revisarRespuestaIA("Listo, le dejo el 20% en la R0018.", tienda, "", [], ["20"])).toMatchObject({ ok: false, motivos: ["descuento_inventado"] });
   });
 });
+
+describe("T-231: un color que no sale de ninguna ficha", () => {
+  // Como la tienda de la demo: bermudas sin color, jeans con el color en la descripción.
+  const tienda = {
+    slug: "jeans",
+    name: "Jeans",
+    currency: "COP",
+    services: [
+      { id: "b1", name: "Bermuda Baggy Dama Rigido", description: "composicion: 100% Algodón", price: 75000, categoria: "Bermuda>Baggy", referencia: "R0112" },
+      { id: "b2", name: "Bermuda Torero Dama Rigido", description: "composicion: 100% Algodón", price: 70000, categoria: "Bermuda>Torero", referencia: "R0099" },
+      { id: "j1", name: "Jeans Skinny Dama", description: "Jean skinny en tono Azul Medio. composicion: 98% Algodón", price: 75000, categoria: "Jeans>Skinny", referencia: "R0038" },
+      { id: "j2", name: "Jeans Recto Dama", description: "Lavado Oscuro, tiro alto.", price: 75000, categoria: "Jeans>Recto", referencia: "R0024" },
+      { id: "p", name: "jean de prueba", description: "", color: "Azul cielo", price: 10 },
+      {
+        id: "c",
+        name: "Short Dama",
+        description: "",
+        price: 50000,
+        categoria: "Shorts>Short",
+        referencia: "R0200",
+        detalles: [{ nombre: "Color", opciones: ["Negro", "Blanco"] }],
+      },
+    ],
+    ai: { enabled: true, knowledge: "Somos fabricantes de jeans. Si el cliente duda, pregúntale el estilo o el color." },
+  } as unknown as BusinessConfig;
+  const revisar = (texto: string, cliente = "") => revisarRespuestaIA(texto, tienda, "", [], [], cliente);
+  const pasa = (texto: string, cliente = "") => expect(revisar(texto, cliente), texto).toEqual({ ok: true });
+  const frena = (texto: string, cliente = "") => expect(revisar(texto, cliente), texto).toEqual({ ok: false, motivos: ["color_inventado"] });
+
+  it("la respuesta real de la demo se frena: las bermudas no tienen color en su ficha", () => {
+    frena(
+      "¡Hola! 💕 En bermudas de dama manejamos varios tonos preciosos 👖✨:\n\n• Tono azul claro\n• Tono azul medio\n• Tono azul oscuro\n• Blanco o negro\n\n¿Qué estilo o tono te gustaría ver?",
+      "Necesito vermudas talla 12 q mas colores hay",
+    );
+  });
+
+  it("un color de los jeans no vale para las bermudas, aunque la tienda lo tenga", () => {
+    frena("Las bermudas vienen en azul 👖", "¿de qué color son las bermudas?");
+    frena("La R0112 viene en color azul medio");
+  });
+
+  it("el color de la ficha del producto que se nombra sí pasa", () => {
+    pasa("La R0038 viene en tono azul medio 💙", "¿de qué color es?");
+    pasa("El jean de prueba viene en color azul cielo ✨");
+    pasa("En shorts tenemos el R0200 en negro o blanco", "¿qué colores hay en shorts?");
+  });
+
+  it("el matiz también cuenta: una ficha «Azul Medio» no dice que haya azul claro", () => {
+    frena("La R0038 viene en tono azul claro");
+  });
+
+  it("repetir el color que pidió el cliente no es inventarlo", () => {
+    pasa("Déjame consultar si la R0112 la tenemos en negro 🙏", "¿la R0112 la tienen en color negro?");
+  });
+
+  it("sin hablar de colores no se revisa (en un restaurante «café» o «crema» son productos)", () => {
+    pasa("La R0112 cuesta $75.000 y combina con una blusa blanca");
+    ok("Le recomiendo la hamburguesa con un café negro");
+  });
+
+  it("decir que lo consulta, sin nombrar colores, pasa", () => {
+    pasa("Los colores de las bermudas no los tengo a la mano, ya se los consulto a la tienda 🙏", "¿qué colores hay?");
+  });
+});

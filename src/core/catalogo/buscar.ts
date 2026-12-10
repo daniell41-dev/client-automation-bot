@@ -25,6 +25,9 @@ export const UMBRAL_CATALOGO_GRANDE = 40;
 /** Cuántos productos ve la IA como máximo por mensaje (además del carrito y lo recién mostrado). */
 export const MAX_RESULTADOS = 12;
 
+/** T-231: cuántos mensajes anteriores del cliente se miran para saber de qué producto se sigue hablando. */
+const MENSAJES_DE_TEMA = 4;
+
 /** Palabras que no dicen qué producto se busca. Lo genérico del rubro ("jean", "dama") lo baja solo el peso por rareza. */
 const VACIAS = new Set(
   (
@@ -32,7 +35,9 @@ const VACIAS = new Set(
     "tiene tienen tienes hay manejan venden me mandas mandame mande mandeme envie enviame regalame dame deme " +
     "de del la el los las un una unos unas en y o u a al con sin para que cual cuales como cuanto cuanta vale valen " +
     "precio precios cuesta cuestan es son esta estan este ese esa eso esto ya si no mas otro otra otros otras " +
-    "talla tallas color colores ref referencia modelo modelos producto productos algo tambien muy mi su sus lo le les"
+    "talla tallas color colores ref referencia modelo modelos producto productos algo tambien muy mi su sus lo le les " +
+    // T-231: lo que no busca nada en una pregunta de seguimiento ("hasta qué talla viene").
+    "hasta desde viene vienen q pf"
   ).split(" "),
 );
 
@@ -41,9 +46,32 @@ const normalizar = (t: string) => foldAccents(t).toLowerCase();
 /** Palabras con sentido de un texto, en singular aproximado ("shorts" → "short", "colores" queda vacía). */
 function terminos(texto: string): string[] {
   return (normalizar(texto).match(/[a-z0-9ñ]+/g) ?? [])
-    .filter((p) => !VACIAS.has(p) && (p.length > 1 || /\d/.test(p)))
+    .filter((p) => !VACIAS.has(p) && !VACIAS_FONETICAS.has(claveFonetica(p)) && (p.length > 1 || /\d/.test(p)))
     .map(singular);
 }
+
+/**
+ * T-231: clave fonética para comparar palabras escritas "como suenan". En
+ * WhatsApp el cliente escribe "vermudas", "presio", "asen": con la palabra
+ * exacta, "vermudas" no encontraba ninguna bermuda y la IA contestó sin las
+ * fichas (inventó colores). Se igualan los sonidos que el español de
+ * Colombia no distingue: b/v, s/z/c(e,i), y/ll, k/qu/c(a,o,u), la h muda y
+ * las letras dobles (no las cifras: "100" no es "10"). Solo para comparar términos con el catálogo: las
+ * referencias se siguen comparando exactas (una "V100" no es una "B100").
+ */
+export function claveFonetica(p: string): string {
+  return p
+    .replace(/v/g, "b")
+    .replace(/z/g, "s")
+    .replace(/c([ei])/g, "s$1")
+    .replace(/qu([ei])/g, "k$1")
+    .replace(/c([aou]|$|[^aeiouh])/g, "k$1")
+    .replace(/ll/g, "y")
+    .replace(/(^|[^c])h/g, "$1")
+    .replace(/([a-zñ])\1+/g, "$1");
+}
+
+const VACIAS_FONETICAS = new Set([...VACIAS].map(claveFonetica));
 
 function singular(p: string): string {
   if (p.length > 4 && p.endsWith("es") && !/[aeiou]es$/.test(p.slice(-3))) return p.slice(0, -2);
@@ -86,8 +114,9 @@ function camposDe(s: Service) {
   const opciones = (s.detalles ?? (s.variantes ? [s.variantes] : [])).flatMap((d) => d.opciones);
   return {
     // T-203: el color pesa como el nombre ("azul clarita" encuentra "Azul hielo (azul claro)").
-    fuerte: new Set(terminos(`${s.name} ${s.categoria ?? ""} ${s.color ?? ""}`)),
-    debil: new Set(terminos(s.description)),
+    // T-231: por clave fonética, para que "vermuda" encuentre "bermuda".
+    fuerte: new Set(terminos(`${s.name} ${s.categoria ?? ""} ${s.color ?? ""}`).map(claveFonetica)),
+    debil: new Set(terminos(s.description).map(claveFonetica)),
     opciones: new Set(opciones.map((o) => singular(normalizar(o)))),
     ref: s.referencia ? refNormal(s.referencia) : "",
   };
@@ -110,22 +139,34 @@ export function buscarProductos(catalogo: Service[], consulta: ConsultaCatalogo)
   // Una palabra que está en más de la mitad del catálogo ("jean" en una
   // tienda de jeans) no elige nada: "¿qué jeans tienen?" es una pregunta
   // general, y se responde con las categorías, no con 12 jeans al azar.
-  const generica = (t: string) => (df.get(t) ?? 0) > catalogo.length / 2;
+  const generica = (t: string) => (df.get(claveFonetica(t)) ?? 0) > catalogo.length / 2;
   const utiles = (texto: string) => terminos(texto).filter((t) => !generica(t));
-
-  const actuales = utiles(consulta.mensaje);
-  // El mensaje anterior del cliente pesa la mitad: "skinny" … "¿y en azul claro?".
-  const previos = (consulta.anterioresCliente ?? []).slice(-1).flatMap(utiles);
 
   const puntaje = (c: ReturnType<typeof camposDe>, lista: string[]) => {
     let p = 0;
     for (const t of lista) {
+      const k = claveFonetica(t);
       if (esReferencia(t, c.ref)) p += 100;
-      else if (c.fuerte.has(t)) p += 3 * rareza(t);
-      else if (c.debil.has(t)) p += rareza(t);
+      else if (c.fuerte.has(k)) p += 3 * rareza(k);
+      else if (c.debil.has(k)) p += rareza(k);
     }
     return p;
   };
+
+  const actuales = utiles(consulta.mensaje);
+  // El mensaje anterior del cliente pesa la mitad: "skinny" … "¿y en azul claro?".
+  // T-231: el más reciente de los últimos que SÍ nombró algo del catálogo, no
+  // solo el último. En la conversación real: "Me interesan las bermudas" →
+  // "Cual es el presio" → "Pf asta q talla viene": el tercero ya no veía las
+  // bermudas (el anterior no las nombraba) y la IA contestó tallas "de dama y
+  // de caballero" que no son de las bermudas. El cliente no repite el tema en
+  // cada mensaje; mientras no cambie a otro, el tema sigue siendo ese.
+  const previos =
+    (consulta.anterioresCliente ?? [])
+      .slice(-MENSAJES_DE_TEMA)
+      .reverse()
+      .map(utiles)
+      .find((lista) => lista.length > 0 && indexados.some(({ c }) => puntaje(c, lista) > 0)) ?? [];
 
   const puntuados = indexados
     .map(({ s, c }) => ({ s, p: puntaje(c, actuales) + 0.5 * puntaje(c, previos) }))
