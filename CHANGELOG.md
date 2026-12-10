@@ -8,6 +8,7 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ### Asistente
 - **El asistente no anota más unidades de las que quedan (T-229).** La IA veía qué tallas tenían unidades pero no cuántas: en el ensayo de la demo pidieron 2 en talla 12 de una referencia con 1 unidad y las anotó. Ahora ve cuántas quedan de cada talla (y de cada producto sin tallas), y si el cliente pide más, el sistema no lo anota y le responde "De la talla 12 del Jean Recto solo nos queda 1 unidad. ¿Te la anoto?". El motor sin IA hace lo mismo.
+- **El cierre de la tienda descuenta las unidades y deja el pedido en el panel (T-230).** En una tienda con "Mensaje para cerrar la venta", el pedido pasaba a la dueña por WhatsApp sin tocar el inventario: las ventas del asistente nunca descontaban unidades y dos clientas podían cerrar la misma última prenda. Ahora, cuando la clienta manda sus datos, se reservan las unidades (cada talla y el total) y el pedido aparece en Pedidos con su número, que también va en el aviso a la dueña. Si mientras tanto se acabó algo, el asistente le dice a la clienta qué se acabó y no pasa el pedido. Si al final no se concreta, la dueña lo rechaza en Pedidos y las unidades vuelven al inventario.
 
 ## [1.31.1] — 2026-12-09
 

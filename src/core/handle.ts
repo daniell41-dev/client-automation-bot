@@ -64,6 +64,7 @@ import { buscarProductos } from "@/core/catalogo/buscar";
 import { describirOrigen, registrarOrigen } from "@/core/engine/origen";
 import { nombreItem, resumenCarrito, totalPedido } from "@/core/engine/flows/pedido";
 import { conStockReal, esClaveDeOpcion, lineasDeStock, nombresDeFaltantes } from "@/core/catalogo/stock-opcion";
+import { segunTrato, tratoDe } from "@/core/ai/trato";
 import { registrarFallaInventario } from "@/core/storage/salud-inventario";
 import { BOTON_APROBAR, BOTON_RECHAZAR, BOTON_RESTO, interpretarDecisionDueña } from "@/core/engine/approval";
 import { transition } from "@/core/engine/lead-state";
@@ -882,20 +883,76 @@ export async function handleIncoming(
   // queda en el registro y el asistente sigue atendiendo.
   if (result.cierreTienda) {
     console.log(`[Cierre] ${config.slug}: datos de cierre completos de un cliente`);
-    if (notifier && config.notifyPhoneNumber) {
-      result.lead.atencionHumanaDesde = now.toISOString();
+    const negocioStock = negocioParaStock ?? config.slug;
+    const itemsCierre = result.lead.items ?? [];
+    // T-230: el cierre de la tienda reserva las unidades, igual que el cierre
+    // con "¿confirma?" (T-21). Antes el pedido pasaba a la dueña sin tocar el
+    // inventario: las ventas del asistente nunca descontaban nada y dos
+    // clientas podían cerrar la misma última unidad. Es UNA llamada atómica
+    // (total y cada talla): si algo no alcanza, no se descuenta nada.
+    let alcanza = true;
+    let restante: { serviceId: string; stock: number }[] | undefined;
+    if (inventory && itemsCierre.length > 0) {
       try {
-        await notifier.send(
-          avisoDuena(
-            config,
-            textoCierreDuena(config, result.lead, result.cierreTienda),
-            { ...result.lead, name: result.cierreTienda.nombre ?? result.lead.name },
-            motivoCierreDuena(config, result.lead.items ?? [], result.cierreTienda),
-          )!,
-        );
+        const reserva = await inventory.decrementCart(negocioStock, lineasDeStock(itemsCierre, config.services));
+        if (reserva.ok) {
+          restante = reserva.restante;
+        } else {
+          alcanza = false;
+          // Se le dice al cliente qué se acabó y la venta sigue con él: no se
+          // le pasa a la dueña un pedido que no se puede cumplir.
+          const nombres = nombresDeFaltantes(reserva.faltantes ?? [], config.services).join(", ");
+          result.lead.stage = "carrito_abierto";
+          result.messages = [
+            {
+              to: message.from,
+              text: segunTrato(
+                tratoDe(config),
+                `Uy, mientras tanto se nos acabó: ${nombres}. ¿Ajustamos la cantidad o le muestro otra opción? 🙏`,
+                `Uy, mientras tanto se nos acabó: ${nombres}. ¿Ajustamos la cantidad o te muestro otra opción? 🙏`,
+              ),
+            },
+          ];
+        }
       } catch (err) {
-        console.error("[Cierre] no se pudo avisar a la dueña:", err);
+        // Si el inventario no responde, el pedido pasa igual: perder la venta
+        // es peor que una unidad de más, y el monitor de T-226 avisa la falla.
+        registrarFallaInventario("reservar las unidades del cierre de la tienda", err);
       }
+    }
+    if (alcanza) {
+      // T-230: el pedido queda en el panel (Pedidos) con las unidades
+      // reservadas. Si al final no se concreta, la dueña lo rechaza ahí y las
+      // unidades vuelven al inventario (T-32).
+      const pedido = await crearPedidoDelCarrito(
+        pedidos,
+        result.lead,
+        config,
+        negocioStock,
+        "por_verificar",
+        inventory !== undefined && itemsCierre.length > 0,
+      );
+      if (notifier && config.notifyPhoneNumber) {
+        result.lead.atencionHumanaDesde = now.toISOString();
+        try {
+          const alertas = inventory ? await alertasDeStockBajo(inventory, negocioStock, config, restante) : [];
+          const texto = textoCierreDuena(config, result.lead, result.cierreTienda);
+          await notifier.send(
+            avisoDuena(
+              config,
+              [pedido ? `Pedido #${pedido.numero}` : "", texto, ...alertas].filter(Boolean).join("\n"),
+              { ...result.lead, name: result.cierreTienda.nombre ?? result.lead.name },
+              motivoCierreDuena(config, itemsCierre, result.cierreTienda),
+            )!,
+          );
+        } catch (err) {
+          console.error("[Cierre] no se pudo avisar a la dueña:", err);
+        }
+      }
+      // T-230: el carrito ya es el pedido. Si quedara en la conversación, un
+      // segundo cierre (el cliente vuelve a mandar sus datos) reservaría las
+      // mismas unidades otra vez.
+      if (pedido || inventory) result.lead.items = undefined;
     }
   }
 
