@@ -15,6 +15,8 @@ import { createUserClient } from "@/lib/supabase/server";
 import { parseBusinessConfig } from "@/core/config-schema";
 import { eliminarNegocio, toggleBotActivoNegocio } from "@/app/backoffice/actions";
 import { EditarNegocioForm } from "@/app/backoffice/negocios/[id]/editar-negocio-form";
+import { ConectarCoexistencia } from "@/app/backoffice/negocios/[id]/conectar-coexistencia";
+import { VERSION_GRAPH_COEXISTENCIA } from "@/core/channels/whatsapp/coexistencia";
 import { ConfirmDeleteButton } from "@/components/confirm-delete-button";
 import { Card, Pill } from "@/components/ui";
 import { RubroTile, camposDelNegocio, tipoCitas } from "@/components/rubro-visual";
@@ -141,6 +143,19 @@ export default async function DetalleNegocioPage({
           plan={plan}
           moneda={config.currency}
           clientes={clientes ?? []}
+        />
+      </Card>
+
+      {/* T-234: el id de la app y de la configuración de Embedded Signup no
+          son secretos (Meta los pone en la página), pero se leen en el
+          servidor para no exigir un build nuevo al cambiarlos. */}
+      <Card title={textos.backoffice.coexistencia.titulo} subtitle={textos.backoffice.coexistencia.subtitulo}>
+        <ConectarCoexistencia
+          negocioId={negocio.id}
+          appId={process.env.META_APP_ID}
+          configId={process.env.META_ES_CONFIG_ID}
+          version={process.env.META_GRAPH_VERSION || VERSION_GRAPH_COEXISTENCIA}
+          numeroActual={negocio.whatsapp_phone_number_id ?? undefined}
         />
       </Card>
 
