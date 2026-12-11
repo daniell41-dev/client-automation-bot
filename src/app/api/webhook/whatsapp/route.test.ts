@@ -260,4 +260,33 @@ describe("processWebhookPayload — idempotencia por message.id", () => {
 
     expect(resolveMock).toHaveBeenCalledTimes(2);
   });
+
+  it("T-233: si la dueña ya le escribió desde la app, el asistente no le responde a ese cliente", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const ecoPayload = {
+      entry: [
+        {
+          changes: [
+            {
+              field: "smb_message_echoes",
+              value: {
+                messaging_product: "whatsapp",
+                metadata: { phone_number_id: "111111111111111" },
+                message_echoes: [
+                  { from: "573001112233", to: "573009998877", id: "wamid.ECO-1", timestamp: "1750500000", type: "text", text: { body: "Hola Laura, ya te atiendo" } },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    };
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    await processWebhookPayload(ecoPayload);
+    expect(log.mock.calls.some((c) => String(c[0]).includes("desde la app"))).toBe(true);
+    log.mockRestore();
+
+    const leads = JSON.parse(await readFile(join(dir, "leads.json"), "utf8")) as { contact: string; atencionHumanaDesde?: string }[];
+    expect(leads.find((l) => l.contact === "573009998877")?.atencionHumanaDesde).toBeTruthy();
+  });
 });

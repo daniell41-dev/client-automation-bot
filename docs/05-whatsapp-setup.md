@@ -437,3 +437,39 @@ Sin la variable, va como texto libre y solo llega si la dueña le escribió al
 número del negocio en las últimas 24 horas. Necesita la migración
 `0028_resumenes_diarios.sql` (evita mandar el mismo resumen varias veces).
 
+
+## 10. Coexistencia: el mismo número en la app WhatsApp Business y en el asistente
+
+Con la **coexistencia** de Meta, la dueña sigue usando su app WhatsApp Business en el
+celular y el asistente responde por la API **en el mismo número**. Condiciones de Meta:
+
+- Tiene que ser la app **WhatsApp Business** (no WhatsApp normal), versión 2.24.17 o más.
+- La dueña tiene que **abrir la app al menos cada 13 días**: si el celular pasa ~14 días
+  sin abrirla, Meta desconecta el número de la API (evento `PARTNER_REMOVED`) y hay que
+  volver a conectarlo.
+- Al conectarse se pueden traer **hasta 6 meses de historial** de chats.
+- Lo que deja de funcionar en la app: listas de difusión (quedan de solo lectura),
+  mensajes temporales y de ver una vez, ubicación en tiempo real, y los dispositivos
+  vinculados se desvinculan (se pueden volver a vincular hasta 4; WhatsApp para Windows
+  no). Los grupos no pasan por la API. Throughput fijo de 20 mensajes por segundo.
+- Los mensajes que la dueña manda desde la app **son gratis** y no abren ni alargan la
+  ventana de 24 h de la API.
+- El **número de avisos** de la dueña (`Configuración → Aviso por WhatsApp`) tiene que
+  seguir siendo **otro número** (su WhatsApp personal), no el del negocio.
+
+### Que el asistente no le conteste encima a la dueña (T-233)
+
+Cada mensaje que la dueña manda desde la app llega al webhook como un **eco**
+(`smb_message_echoes`). El asistente lo usa para **pausarse en ese chat por 12 horas**,
+igual que "Tomar chat" en Conversaciones del portal: la pausa se renueva con cada mensaje
+de ella y se puede devolver antes desde el portal. Lo que ella escribió queda en el
+historial de esa conversación.
+
+Para que Meta mande los ecos: **App de Meta → WhatsApp → Configuración → Campos de
+webhook** → suscribir, además de `messages`:
+
+- `smb_message_echoes` (los ecos: **sin este campo el asistente le contesta encima a la
+  dueña**)
+- `account_update` (avisa si Meta desconecta el número)
+- `history` y `smb_app_state_sync` (historial y contactos de la app; hoy el asistente
+  solo los recibe y los ignora)
