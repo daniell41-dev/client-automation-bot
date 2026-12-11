@@ -7,8 +7,10 @@
  * clientes sigue atendido).
  *
  * Por qué callarse y no seguir en paralelo: la dueña le escribe desde su
- * propio WhatsApp y Meta no le avisa al sistema lo que ella dice. Si el
- * asistente siguiera, el cliente recibiría dos respuestas distintas.
+ * propio WhatsApp y el asistente no ve lo que ella dice. Si el asistente
+ * siguiera, el cliente recibiría dos respuestas distintas. (Con coexistencia,
+ * T-233, Meta sí manda un eco de lo que ella escribe desde la app WhatsApp
+ * Business del negocio, y ese eco activa esta misma pausa: ver `eco-app.ts`.)
  *
  * La pausa vence sola a las 12 horas: si la dueña olvida reactivarlo, ese
  * cliente no debe quedar sin atención para siempre.

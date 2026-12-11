@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### WhatsApp
+- **Coexistencia: si la dueña le escribe a un cliente desde la app WhatsApp Business, el asistente se calla en ese chat (T-233).** Con la coexistencia de Meta el mismo número funciona en la app de la dueña y en el asistente. Antes el asistente no se enteraba de lo que ella escribía desde el celular y le respondía al cliente encima, con dos respuestas distintas en el mismo chat. Ahora Meta avisa cada mensaje suyo (`smb_message_echoes`) y el asistente se pausa en esa conversación por 12 horas, igual que con "Tomar chat" del portal: la pausa se renueva con cada mensaje de ella y se puede devolver antes desde Conversaciones. Si le escribe a alguien que nunca le había escrito al asistente (un proveedor, una clienta de siempre), también queda en pausa, para que el asistente no lo salude como cliente nuevo cuando conteste. Lo que ella escribió queda en el historial, así el asistente tiene el contexto cuando vuelve. En Meta hay que suscribir el campo `smb_message_echoes` del webhook (ver `docs/05-whatsapp-setup.md`).
+
 ## [1.31.4] — 2026-12-10
 
 ### Asistente
