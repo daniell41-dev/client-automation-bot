@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   esVentanaCerradaEnEstado,
   origenDeReferral,
+  parseEcosApp,
   parseEnviosFallidos,
   parseInbound,
 } from "@/core/channels/whatsapp/parse";
@@ -365,5 +366,64 @@ describe("referral → origen (T-120)", () => {
     const [msg] = parseInbound(payloadConMensaje({ type: "text", text: { body: "Hola" }, referral: 42 }));
     expect(msg.text).toBe("Hola");
     expect(msg.origen).toBeUndefined();
+  });
+});
+
+describe("parseEcosApp — coexistencia (T-233)", () => {
+  // Forma del webhook `smb_message_echoes` según la referencia de Meta.
+  const eco = (mensaje: Record<string, unknown>) => ({
+    object: "whatsapp_business_account",
+    entry: [
+      {
+        id: "WABA_ID",
+        changes: [
+          {
+            field: "smb_message_echoes",
+            value: {
+              messaging_product: "whatsapp",
+              metadata: { display_phone_number: "573001112233", phone_number_id: "111111111111111" },
+              message_echoes: [{ from: "573001112233", id: "wamid.ECO", timestamp: "1739321024", ...mensaje }],
+            },
+          },
+        ],
+      },
+    ],
+  });
+
+  it("extrae a quién le escribió la dueña, el texto y el número del negocio", () => {
+    const [e] = parseEcosApp(eco({ to: "573009998877", type: "text", text: { body: "Ya te la separo" } }));
+    expect(e).toEqual({
+      phoneNumberId: "111111111111111",
+      para: "573009998877",
+      texto: "Ya te la separo",
+      timestamp: new Date(1739321024 * 1000).toISOString(),
+      messageId: "wamid.ECO",
+    });
+  });
+
+  it("una foto queda marcada como foto, con su pie si lo trae", () => {
+    const [conPie] = parseEcosApp(eco({ to: "573009998877", type: "image", image: { caption: "Esta es" } }));
+    const [sinPie] = parseEcosApp(eco({ to: "573009998877", type: "image", image: {} }));
+    expect(conPie.texto).toBe("[foto] Esta es");
+    expect(sinPie.texto).toBe("[foto]");
+  });
+
+  it("un tipo que no conocemos igual cuenta como mensaje de la dueña", () => {
+    const [e] = parseEcosApp(eco({ to: "573009998877", type: "reaction" }));
+    expect(e.texto).toBe("[mensaje]");
+  });
+
+  it("un eco sin destinatario se descarta: no dice a quién pausar", () => {
+    expect(parseEcosApp(eco({ type: "text", text: { body: "hola" } }))).toEqual([]);
+  });
+
+  it("los mensajes entrantes normales no son ecos, y los ecos no son mensajes entrantes", () => {
+    expect(parseEcosApp(samplePayload)).toEqual([]);
+    expect(parseInbound(eco({ to: "573009998877", type: "text", text: { body: "hola" } }))).toEqual([]);
+  });
+
+  it("tolera payloads vacíos o inválidos", () => {
+    expect(parseEcosApp(undefined)).toEqual([]);
+    expect(parseEcosApp({ entry: [{ changes: [{ value: { message_echoes: [{ to: "1" }] } }] }] })).toEqual([]);
   });
 });

@@ -25,6 +25,24 @@ interface MetaValue {
   statuses?: MetaStatus[];
   contacts?: { wa_id?: string; profile?: { name?: string } }[];
   messages?: MetaMessage[];
+  /**
+   * T-233: con la coexistencia de Meta, lo que la dueña escribe desde la app
+   * WhatsApp Business llega como eco (campo `smb_message_echoes`).
+   */
+  message_echoes?: MetaEcho[];
+}
+interface MetaEcho {
+  id?: string;
+  /** El número del negocio (quien escribió). */
+  from?: string;
+  /** El cliente al que le escribió la dueña. */
+  to?: string;
+  timestamp?: string;
+  type?: string;
+  text?: { body?: string };
+  image?: { caption?: string };
+  video?: { caption?: string };
+  document?: { caption?: string; filename?: string };
 }
 interface MetaStatus {
   id?: string;
@@ -270,4 +288,63 @@ export function parseEnviosFallidos(payload: unknown): EnvioFallido[] {
 /** T-58: Meta no entregó porque el destinatario no escribió en las últimas 24h. */
 export function esVentanaCerradaEnEstado(codigo: number | undefined): boolean {
   return codigo === 131047 || codigo === 470;
+}
+
+/** T-233: un mensaje que la dueña le mandó a un cliente desde la app WhatsApp Business. */
+export interface EcoDeLaApp {
+  phoneNumberId: string;
+  /** El cliente que recibió el mensaje (mismo formato que `from` de un mensaje entrante). */
+  para: string;
+  /** Lo que escribió, o una marca como "[foto]" si no fue texto. */
+  texto: string;
+  timestamp: string; // ISO 8601
+  messageId?: string;
+}
+
+/**
+ * T-233: los ecos de la coexistencia (app WhatsApp Business + API en el mismo
+ * número). Sin leerlos, el asistente no sabe que la dueña ya está atendiendo a
+ * ese cliente desde su celular y le contesta encima, con dos respuestas
+ * distintas en el mismo chat.
+ *
+ * Se lee con la misma desconfianza que el resto del payload: un eco sin `to`
+ * no dice a quién pausar y se descarta (no hay nada útil que hacer con él).
+ */
+export function parseEcosApp(payload: unknown): EcoDeLaApp[] {
+  const data = (payload ?? {}) as MetaPayload;
+  const ecos: EcoDeLaApp[] = [];
+  for (const entry of data.entry ?? []) {
+    for (const change of entry.changes ?? []) {
+      const phoneNumberId = change.value?.metadata?.phone_number_id;
+      if (!phoneNumberId) continue;
+      for (const eco of change.value?.message_echoes ?? []) {
+        if (!eco.to) continue;
+        ecos.push({
+          phoneNumberId,
+          para: eco.to,
+          texto: textoDelEco(eco),
+          timestamp: toIso(eco.timestamp),
+          messageId: eco.id,
+        });
+      }
+    }
+  }
+  return ecos;
+}
+
+/** Lo que queda en el historial: el texto si lo hay; si no, qué tipo de mensaje fue. */
+function textoDelEco(eco: MetaEcho): string {
+  if (eco.type === "text" && eco.text?.body) return eco.text.body;
+  const pie = eco.image?.caption ?? eco.video?.caption ?? eco.document?.caption;
+  const marca: Record<string, string> = {
+    image: "[foto]",
+    video: "[video]",
+    audio: "[audio]",
+    document: "[documento]",
+    sticker: "[sticker]",
+    location: "[ubicación]",
+    contacts: "[contacto]",
+  };
+  const tipo = marca[eco.type ?? ""] ?? "[mensaje]";
+  return pie ? `${tipo} ${pie}` : tipo;
 }

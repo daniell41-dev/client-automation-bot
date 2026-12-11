@@ -1052,6 +1052,31 @@
       "rubro": "Rubro",
       "rubros": "Rubros",
       "usuarios": "Usuarios"
+    },
+    "coexistencia": {
+      "titulo": "Conectar WhatsApp con coexistencia",
+      "subtitulo": "La dueña sigue usando su app WhatsApp Business y el asistente responde en el mismo número.",
+      "explicacion": "Se abre una ventana de Meta. Ahí se elige el portafolio y se escribe el número del negocio; después la dueña escanea con la app WhatsApp Business de su celular el código QR que muestra Meta y elige si comparte el historial de chats. Tenga el celular de la dueña a la mano.",
+      "requisitos": "Requisitos: app WhatsApp Business 2.24.17 o más, y que la dueña la abra al menos cada 13 días. El número de avisos de la dueña debe ser otro número.",
+      "boton": "Conectar con Meta",
+      "conectando": "Terminando la conexión con Meta…",
+      "cargandoMeta": "Cargando Meta…",
+      "faltaConfig": "Falta configurar META_APP_ID y META_ES_CONFIG_ID en el servidor (docs/05 §10).",
+      "yaConectado": "Este negocio ya tiene el número {numero}. Conectar otro lo reemplaza.",
+      "cancelado": "Se cerró la ventana de Meta antes de terminar. No se conectó nada.",
+      "sinCodigo": "Meta no devolvió el permiso. Intente de nuevo.",
+      "errorMeta": "Meta avisó un error: {detalle}",
+      "conectado": "Listo: el número {numero} quedó conectado a este negocio.",
+      "avisos": "Para revisar:",
+      "noAutorizado": "No autorizado.",
+      "datosInvalidos": "Los datos que devolvió Meta no son válidos.",
+      "negocioNoEncontrado": "No se encontró el negocio.",
+      "numeroEnOtroNegocio": "Ese número ya está conectado a otro negocio.",
+      "noSePudoGuardar": "Meta conectó el número {numero}, pero no se pudo guardar en el negocio: {message}. Cárguelo a mano en Datos del negocio.",
+      "pasoCanje": "Meta no aceptó el permiso (puede haber vencido: vuelva a conectar): {detalle}",
+      "pasoNumero": "No se pudo saber qué número conectar: {detalle}",
+      "pasoSuscripcion": "El número no quedó suscrito a la app, así que el asistente no recibiría mensajes: {detalle}",
+      "errorInesperado": "No se pudo terminar la conexión: {detalle}"
     }
   },
   "login": {

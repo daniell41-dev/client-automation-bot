@@ -17,7 +17,7 @@ import {
   verifyChallenge,
   verifySignature,
 } from "@/core/channels/whatsapp/verify";
-import { esVentanaCerradaEnEstado, parseEnviosFallidos, parseInbound } from "@/core/channels/whatsapp/parse";
+import { esVentanaCerradaEnEstado, parseEcosApp, parseEnviosFallidos, parseInbound } from "@/core/channels/whatsapp/parse";
 import { WhatsAppChannel } from "@/core/channels/whatsapp/send";
 import { downloadWhatsAppMedia } from "@/core/channels/whatsapp/media";
 import { resolveBusinessByPhoneNumberId } from "@/businesses/resolve";
@@ -42,6 +42,8 @@ import { handleIncoming, handleOwnerApproval } from "@/core/handle";
 import type { ConversationTurn, IncomingMessage } from "@/core/types";
 import { anotarFotos } from "@/core/engine/fotos-enviadas";
 import { esLaDuena } from "@/core/engine/telefono-duena";
+import { registrarEcoDeLaApp } from "@/core/engine/eco-app";
+import { HORAS_ATENCION_HUMANA } from "@/core/engine/atencion-humana";
 import { LimitadorMensajes, MENSAJE_LIMITE } from "@/core/engine/limite-mensajes";
 
 // T-99: un solo limitador por proceso (memoria compartida entre requests).
@@ -161,6 +163,35 @@ export async function processWebhookPayload(payload: unknown): Promise<void> {
           ? " → esa persona no le escribió al número del negocio en las últimas 24h. Hace falta que escriba primero, o la plantilla aprobada (docs/05 §7)."
           : ""),
     );
+  }
+
+  // T-233: coexistencia. Lo que la dueña escribe desde la app WhatsApp
+  // Business llega como eco: se pausa el asistente en ese chat ANTES de mirar
+  // los mensajes entrantes, para que si el mismo payload trae la respuesta
+  // del cliente el asistente ya no le conteste encima a la dueña.
+  for (const eco of parseEcosApp(payload)) {
+    try {
+      if (eco.messageId && !(await dedupe.claim(eco.messageId))) continue;
+      const resolved = await resolveBusinessByPhoneNumberId(eco.phoneNumberId);
+      if (!resolved) continue;
+      const business = resolved.config;
+      const resultado = await registrarEcoDeLaApp(
+        eco,
+        business,
+        createLeadRepository(business, resolved.negocioId),
+        new Date(),
+        createSessionRepository(business, resolved.negocioId),
+      );
+      if (resultado === "pausado") {
+        console.log(
+          `[WhatsApp] ${business.slug}: la dueña le escribió a un cliente desde la app; el asistente no le responde en ese chat por ${HORAS_ATENCION_HUMANA} h`,
+        );
+      }
+    } catch (err) {
+      // Un eco que falla no debe hacer perder los mensajes de clientes del
+      // mismo payload: se deja el rastro y se sigue.
+      console.error("[WhatsApp] no se pudo registrar un mensaje de la dueña desde la app:", err);
+    }
   }
 
   try {
