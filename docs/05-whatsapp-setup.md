@@ -473,3 +473,52 @@ webhook** → suscribir, además de `messages`:
 - `account_update` (avisa si Meta desconecta el número)
 - `history` y `smb_app_state_sync` (historial y contactos de la app; hoy el asistente
   solo los recibe y los ignora)
+
+### Conectar el número desde el back office (T-234)
+
+Meta solo deja conectar un número de la app WhatsApp Business con su flujo **Embedded
+Signup** (la ventana de Facebook que se abre desde nuestra página). El back office lo
+trae: **Back office → Negocios → el negocio → "Conectar WhatsApp con coexistencia" →
+Conectar con Meta**. Al terminar, Aurela canjea el permiso, suscribe la app a la cuenta
+de WhatsApp (el `subscribed_apps` del §8 ya no se hace a mano), pide a Meta los contactos
+y el historial (Meta da **24 horas y una sola vez**), y guarda el `phone_number_id` en el
+negocio. **No** registra el número (`/register`): en coexistencia ya está registrado.
+
+**Lo que pide Meta antes (una sola vez):**
+
+1. **Tech Provider.** Meta exige que la app sea Tech Provider (o Solution Partner):
+   portafolio **verificado** (business.facebook.com → Centro de seguridad) y **acceso
+   avanzado** a `whatsapp_business_messaging` y `whatsapp_business_management` (revisión
+   de la app; Meta pide un video del flujo funcionando). Mientras la app esté en modo
+   desarrollo, el flujo solo lo puede completar alguien con **rol en la app**
+   (administrador, desarrollador o probador): en la práctica, Valero haciendo la
+   conexión con el celular de la dueña al lado.
+2. **Facebook Login para empresas.** En la app de Meta → **Añadir producto → Facebook
+   Login para empresas** → **Configuraciones → Crear configuración** → variación
+   **WhatsApp Embedded Signup**; activos: cuentas de WhatsApp; permisos:
+   `whatsapp_business_management` y `whatsapp_business_messaging`. El id de esa
+   configuración va en `META_ES_CONFIG_ID`.
+3. En **Facebook Login para empresas → Configuración**: activar **"Iniciar sesión con el
+   SDK de JavaScript"** y agregar el dominio (`https://soyaurela.com`) en **"Dominios
+   permitidos para el SDK de JavaScript"**. Sin esto la ventana de Meta no abre.
+4. Variables en el servidor: `META_APP_ID` (Configuración → Información básica →
+   Identificador de la app) y `META_ES_CONFIG_ID`. El secreto es el mismo
+   `WHATSAPP_APP_SECRET`. Sin las dos, el back office muestra qué falta en vez del botón.
+5. Campos del webhook: los cuatro de la sección anterior.
+
+**Con cada cliente:**
+
+1. La dueña actualiza la app WhatsApp Business y tiene el celular a la mano.
+2. Back office → el negocio → **Conectar con Meta**. En la ventana: elegir el portafolio,
+   elegir **conectar la app WhatsApp Business existente**, escribir el número; la dueña
+   escanea el QR con la app y elige si comparte el historial.
+3. Si el back office avisa que **el token del asistente no tiene acceso**: en
+   business.facebook.com → Configuración → **Cuentas de WhatsApp** → la cuenta nueva →
+   **Asignar personas** → el usuario del sistema del §9 → **control total**. El asistente
+   responde con ese token (`WHATSAPP_ACCESS_TOKEN`), no con el del canje.
+4. **Método de pago** en la cuenta de WhatsApp nueva (WhatsApp Manager → Configuración de
+   pagos): sin él no salen las plantillas (avisos a la dueña fuera de 24 h).
+5. En el portal del negocio: número de avisos = el WhatsApp **personal** de la dueña.
+   Activar el asistente cuando ella esté lista (el negocio nace en pausa).
+6. Prueba: escribir desde otro celular (responde el asistente); la dueña contesta desde
+   la app y el cliente vuelve a escribir (el asistente ya no contesta: T-233).
