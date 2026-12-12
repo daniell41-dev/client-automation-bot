@@ -6,6 +6,8 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.33.0] — 2026-12-12
+
 ### Asistente
 - **Los datos que se piden después del pago dependen de lo que se compró (T-235).** En la tienda de cuentas de streaming, el perfil y el código de 4 números son de Netflix y Disney; para iCloud, Canva o YouTube lo que se necesita es el correo del cliente. Antes las preguntas eran de todo el negocio y a quien compraba iCloud se le pedía un perfil que no existe. Ahora, en Configuración → "Datos que pide después del pago", cada dato tiene:
   - **"Se pide en":** "Todo lo que vende" (como antes, así nada cambia para quien ya los tenía) o "Solo en estos", con la lista del catálogo y buscador. Al aprobar, el asistente pregunta solo lo que toca a los productos de ese pedido; si no toca nada, termina en el mensaje de pedido aceptado.
