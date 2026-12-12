@@ -10,6 +10,7 @@
  */
 
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { PreguntaPostPago } from "@/core/types";
 
 /** Fila de la tabla `leads` (snake_case, como en la migración). */
 export interface LeadRow {
@@ -45,7 +46,7 @@ export interface LeadRow {
   /** T-164 (migración 0035). */
   moneda_pago?: string | null;
   /** T-154 (migración 0037). */
-  datos_post_pago?: { pedido?: number; desde: string; respuestas: string[] } | null;
+  datos_post_pago?: { pedido?: number; desde: string; respuestas: string[]; preguntas?: PreguntaPostPago[] } | null;
   /**
    * FK de conveniencia a `negocios.id` (T-08): `business_slug` sigue siendo
    * lo que usan el motor y las políticas de RLS. `null`/ausente cuando el
