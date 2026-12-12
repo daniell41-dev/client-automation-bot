@@ -1,5 +1,11 @@
 # 04 - Agregar un negocio nuevo
 
+> **Para dar de alta un cliente real, usa [`24-alta-de-clientes.md`](./24-alta-de-clientes.md).**
+> Hoy los negocios se crean en el **back office** (Negocios → Nuevo negocio) y el WhatsApp
+> se conecta con el botón **Conectar con Meta** (coexistencia); esa guía lo cuenta paso a
+> paso. Lo de abajo (`config.ts` + `registry.ts`) es el método original, sin base de datos:
+> solo sirve para los negocios de ejemplo del simulador (`pnpm sim`) y la prueba local.
+
 Cuando cierras una venta con un negocio, lo configuras **sin tocar `core/`**. Solo creas
 un archivo de config y registras su slug. Esto demuestra el eje de personalización por
 **rubro**.

@@ -92,6 +92,7 @@ adaptador de Instagram, almacenamiento en Google Sheets/Airtable y despliegue re
 | [`03-team-guide.md`](./03-team-guide.md) | Cómo trabajar en el repo |
 | [`04-add-new-business.md`](./04-add-new-business.md) | Agregar un negocio nuevo |
 | [`05-whatsapp-setup.md`](./05-whatsapp-setup.md) | Conectar WhatsApp Cloud API |
+| [`24-alta-de-clientes.md`](./24-alta-de-clientes.md) | Alta de un cliente nuevo: negocio + WhatsApp con coexistencia, paso a paso |
 | [`06-testing-guide.md`](./06-testing-guide.md) | Probar el bot con el simulador (`pnpm sim`) |
 | [`07-google-sheets.md`](./07-google-sheets.md) | Persistencia en Google Sheets por negocio |
 | [`08-supabase-saas.md`](./08-supabase-saas.md) | Supabase, portal, back office y deploy gratis en Vercel |

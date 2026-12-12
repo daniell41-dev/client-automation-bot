@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Documentación
+- **Guía de alta de clientes (`docs/24-alta-de-clientes.md`).** Paso a paso para dar de alta a una dueña nueva: crear su usuario y su negocio en el back office, conectar su WhatsApp Business con coexistencia desde "Conectar con Meta", dar acceso al usuario del sistema, asociar la tarjeta y crear las plantillas en la cuenta de WhatsApp nueva, la prueba final y los problemas comunes, con los comandos del servidor listos para copiar. Incluye los cobros de Meta vigentes: desde el 1-oct-2026 las respuestas dentro de 24 h se cobran (1.000 gratis al mes por número).
+
 ## [1.32.0] — 2026-12-10
 
 ### WhatsApp
