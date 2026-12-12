@@ -11,7 +11,7 @@
 import { useActionState, useState, useTransition } from "react";
 import type { FormEvent } from "react";
 import { Sparkles } from "lucide-react";
-import type { BotAIConfig, BusinessConfig, CuentaPago, PersonaConfig, TipoCuentaPago, Trato } from "@/core/types";
+import type { BotAIConfig, BusinessConfig, CuentaPago, DatoPostPago, PersonaConfig, TipoCuentaPago, Trato } from "@/core/types";
 import { cuentasDeConfig } from "@/core/engine/datos-pago";
 import { personaSchema } from "@/core/config-schema";
 import {
@@ -270,6 +270,7 @@ export function ConfiguracionEditor({
   initialModoVenta,
   initialResumenDiario,
   initialDatosPostPago,
+  productos,
   candidatosSeguimiento,
 }: {
   slug: string;
@@ -300,18 +301,31 @@ export function ConfiguracionEditor({
   initialResumenDiario: BusinessConfig["resumenDiario"];
   /** T-154: lo que se le pide al cliente después de aprobar el pago. */
   initialDatosPostPago: BusinessConfig["datosPostPago"];
+  /** T-235: los productos del catálogo, para elegir en cuáles se pide cada dato. */
+  productos: { valor: string; etiqueta: string }[];
   /** T-114: clientes con un pedido a medias a los que se les puede escribir ya. */
   candidatosSeguimiento: { id: string; etiqueta: string }[];
 }) {
   // T-110: el rubro decide si se ven la referencia y los detalles en el
   // menú; la dueña los puede cambiar aquí (una heladería con sabores).
   const [resumenDiario, setResumenDiario] = useState(initialResumenDiario?.activo === true);
-  const [datosPostPago, setDatosPostPago] = useState(initialDatosPostPago ?? []);
+  // T-235: `servicios` vacío es "Solo en estos" sin nada elegido todavía;
+  // ausente es "Todo lo que vende". Un producto que ya no está en el
+  // catálogo se quita al abrir, para que no quede una píldora sin nombre.
+  const [datosPostPago, setDatosPostPago] = useState<DatoPostPago[]>(() =>
+    (initialDatosPostPago ?? []).map((d) =>
+      d.servicios ? { ...d, servicios: d.servicios.filter((id) => productos.some((p) => p.valor === id)) } : d,
+    ),
+  );
+  const cambiarDato = (i: number, cambio: Partial<DatoPostPago>) =>
+    setDatosPostPago((xs) => xs.map((x, j) => (j === i ? { ...x, ...cambio } : x)));
   // Solo se guardan las filas con etiqueta y pregunta: una fila a medio
-  // escribir no debe tumbar el guardado de toda la Configuración.
+  // escribir no debe tumbar el guardado de toda la Configuración. Tampoco
+  // una con "Solo en estos" sin productos: guardarla como "todos" le pediría
+  // el perfil de Netflix a quien compró iCloud.
   const datosPostPagoCompletos = datosPostPago
     .map((d) => ({ ...d, etiqueta: d.etiqueta.trim(), pregunta: d.pregunta.trim() }))
-    .filter((d) => d.etiqueta && d.pregunta);
+    .filter((d) => d.etiqueta && d.pregunta && (d.servicios === undefined || d.servicios.length > 0));
   const [modoVenta, setModoVenta] = useState(initialModoVenta);
   const [campoReferencia, setCampoReferencia] = useState(initialCatalogo?.campos?.referencia === true);
   const [campoDetalles, setCampoDetalles] = useState(initialCatalogo?.campos?.detalles === true);
@@ -617,13 +631,47 @@ export function ConfiguracionEditor({
                   className={inputCls}
                 />
               </div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm text-ink">{tc.datosPostPago.codigo4}</span>
-                <Toggle
-                  checked={d.codigo4 === true}
-                  onChange={(on) => setDatosPostPago((xs) => xs.map((x, j) => (j === i ? { ...x, codigo4: on || undefined } : x)))}
-                  label={tc.datosPostPago.codigo4}
+              <div>
+                <span className={labelCls}>{tc.datosPostPago.formato}</span>
+                {/* T-235: código y correo se validan; el resto pasa tal cual. */}
+                <Segmented<"libre" | "codigo4" | "correo">
+                  options={[
+                    { value: "libre", label: tc.datosPostPago.formatoLibre },
+                    { value: "codigo4", label: tc.datosPostPago.formatoCodigo4 },
+                    { value: "correo", label: tc.datosPostPago.formatoCorreo },
+                  ]}
+                  value={d.codigo4 ? "codigo4" : d.correo ? "correo" : "libre"}
+                  onChange={(f) => cambiarDato(i, { codigo4: f === "codigo4" || undefined, correo: f === "correo" || undefined })}
                 />
+              </div>
+              <div>
+                <span className={labelCls}>{tc.datosPostPago.sePideEn}</span>
+                <Segmented<"todos" | "algunos">
+                  options={[
+                    { value: "todos", label: tc.datosPostPago.enTodos },
+                    { value: "algunos", label: tc.datosPostPago.enAlgunos },
+                  ]}
+                  value={d.servicios === undefined ? "todos" : "algunos"}
+                  onChange={(a) => cambiarDato(i, { servicios: a === "todos" ? undefined : (d.servicios ?? []) })}
+                />
+                {d.servicios !== undefined && (
+                  <div className="mt-2 space-y-1.5">
+                    <Multiselect
+                      opciones={productos}
+                      seleccionadas={d.servicios}
+                      onChange={(servicios) => cambiarDato(i, { servicios })}
+                      placeholder={tc.datosPostPago.buscarProducto}
+                      sinResultados={tc.datosPostPago.sinProductos}
+                      quitar={tc.datosPostPago.quitarProducto}
+                      ninguna={tc.datosPostPago.ningunProducto}
+                    />
+                    {d.servicios.length === 0 ? (
+                      <p className="rounded-[10px] bg-warn-bg px-3 py-2 text-xs text-warn-ink">{tc.datosPostPago.ningunProducto}</p>
+                    ) : (
+                      <p className="text-xs text-ink-soft">{tc.datosPostPago.ayudaAlgunos}</p>
+                    )}
+                  </div>
+                )}
               </div>
               <button
                 type="button"

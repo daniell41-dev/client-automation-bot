@@ -113,7 +113,7 @@ describe("T-154: datos después del pago", () => {
     expect((await cliente("no sé, 12")).messages[0].text).toContain("4 números");
     expect(avisos).toHaveLength(0);
 
-    expect((await cliente("4821")).messages[0].text).toBe("¡Listo! Ya le pasé sus datos a Tienda virtual 🙌");
+    expect((await cliente("4821")).messages[0].text).toBe("¡Listo, recibido! 🙌 Ya tengo sus datos.");
     expect(avisos).toEqual([
       expect.objectContaining({
         to: DUENA,
@@ -136,5 +136,31 @@ describe("T-154: datos después del pago", () => {
     const { aprobacion, repo } = await pedidoAprobado({ ...tienda, datosPostPago: undefined } as BusinessConfig);
     expect(aprobacion.customerReply?.text).not.toContain("perfil");
     expect(repo.leads[0].datosPostPago).toBeUndefined();
+  });
+});
+
+// T-235: los datos dicen en qué productos se piden. El pedido de estas
+// pruebas es de Netflix.
+describe("T-235: datos después del pago según el producto", () => {
+  const conDatos = (datosPostPago: unknown) => ({ ...tienda, datosPostPago }) as BusinessConfig;
+
+  it("si los datos son de otro producto (iCloud), al aprobar Netflix no se pregunta nada", async () => {
+    const { aprobacion, repo } = await pedidoAprobado(
+      conDatos([{ etiqueta: "Correo", pregunta: "Envíeme el correo de su cuenta.", correo: true, servicios: ["icloud"] }]),
+    );
+    expect(aprobacion.customerReply?.text).not.toContain("correo");
+    expect(repo.leads[0].datosPostPago).toBeUndefined();
+  });
+
+  it("si son de Netflix, se preguntan y el aviso dice de qué producto es cada respuesta", async () => {
+    const { aprobacion, avisos, cliente } = await pedidoAprobado(
+      conDatos([
+        { etiqueta: "Perfil", pregunta: "Envíeme el nombre para su perfil.", servicios: ["netflix"] },
+        { etiqueta: "Correo", pregunta: "Envíeme el correo de su cuenta.", correo: true, servicios: ["icloud"] },
+      ]),
+    );
+    expect(aprobacion.customerReply?.text.trim().endsWith("Envíeme el nombre para su perfil.")).toBe(true);
+    expect((await cliente("Carla")).messages[0].text).toBe("¡Listo, recibido! 🙌 Ya tengo sus datos.");
+    expect(avisos[0].text).toBe("📲 Tienda virtual: el pedido #1 de Carla mandó sus datos:\n• Netflix · Perfil: Carla");
   });
 });

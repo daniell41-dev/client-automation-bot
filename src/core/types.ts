@@ -71,6 +71,28 @@ export interface DatoPostPago {
   pregunta: string;
   /** Solo se acepta un código de 4 números (se vuelve a pedir si no). */
   codigo4?: boolean;
+  /** T-235: solo se acepta un correo (se vuelve a pedir si no parece uno). */
+  correo?: boolean;
+  /**
+   * T-235: los productos (`Service.id`) en los que se pide. Sin esto, en
+   * todos (como antes). Una tienda de streaming pide perfil y código para
+   * Netflix, pero para iCloud o Canva lo que necesita es el correo.
+   */
+  servicios?: string[];
+}
+
+/**
+ * T-235: una pregunta ya decidida para UN pedido: la de la dueña y, si es de
+ * un producto en particular, cuál. Se guarda en el lead al aprobar para que
+ * un cambio de la configuración a mitad de camino no corra las respuestas.
+ */
+export interface PreguntaPostPago {
+  etiqueta: string;
+  pregunta: string;
+  codigo4?: boolean;
+  correo?: boolean;
+  /** Nombre del producto, cuando la pregunta es de uno solo (va en el aviso). */
+  producto?: string;
 }
 
 /** Un ítem del carrito de un pedido (T-21): qué producto y cuántas unidades. */
@@ -828,7 +850,7 @@ export interface Lead {
    * aprobó: pasadas 48 h ya no se espera la respuesta. `null` = se cortó
    * ("empezar de nuevo"), para que el adaptador lo borre en la base.
    */
-  datosPostPago?: { pedido?: number; desde: string; respuestas: string[] } | null;
+  datosPostPago?: { pedido?: number; desde: string; respuestas: string[]; preguntas?: PreguntaPostPago[] } | null;
   notes?: string;
   /**
    * T-120: el primer anuncio/publicación por el que llegó. No lo borra el
