@@ -6,6 +6,16 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.33.0] — 2026-12-12
+
+### Asistente
+- **Los datos que se piden después del pago dependen de lo que se compró (T-235).** En la tienda de cuentas de streaming, el perfil y el código de 4 números son de Netflix y Disney; para iCloud, Canva o YouTube lo que se necesita es el correo del cliente. Antes las preguntas eran de todo el negocio y a quien compraba iCloud se le pedía un perfil que no existe. Ahora, en Configuración → "Datos que pide después del pago", cada dato tiene:
+  - **"Se pide en":** "Todo lo que vende" (como antes, así nada cambia para quien ya los tenía) o "Solo en estos", con la lista del catálogo y buscador. Al aprobar, el asistente pregunta solo lo que toca a los productos de ese pedido; si no toca nada, termina en el mensaje de pedido aceptado.
+  - **"Qué respuesta acepta":** cualquier texto, código de 4 números o correo. Un correo que no lo es se vuelve a pedir, y de "es carla@gmail.com, gracias" llega solo el correo.
+  - Si el pedido trae dos productos que piden datos (Netflix y Disney), se pregunta por cada uno ("Para Netflix: …") y el aviso a la dueña dice de qué producto es cada respuesta ("• Netflix · Perfil: Carla").
+  - Las preguntas de un pedido quedan guardadas al aprobarlo: si la dueña cambia la configuración mientras el cliente contesta, las respuestas no se corren.
+- **El cierre de esas preguntas habla como la dueña.** Decía "¡Listo! Ya le pasé sus datos a Tienda virtual 🙌", como un intermediario hablando de una tienda; ahora dice "¡Listo, recibido! 🙌 Ya tengo sus datos." (o "tus datos", según el trato).
+
 ### Documentación
 - **Guía de alta de clientes (`docs/24-alta-de-clientes.md`).** Paso a paso para dar de alta a una dueña nueva: crear su usuario y su negocio en el back office, conectar su WhatsApp Business con coexistencia desde "Conectar con Meta", dar acceso al usuario del sistema, asociar la tarjeta y crear las plantillas en la cuenta de WhatsApp nueva, la prueba final y los problemas comunes, con los comandos del servidor listos para copiar. Incluye los cobros de Meta vigentes: desde el 1-oct-2026 las respuestas dentro de 24 h se cobran (1.000 gratis al mes por número).
 

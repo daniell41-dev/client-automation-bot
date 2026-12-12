@@ -415,3 +415,27 @@ describe("T-163: precios en otras monedas", () => {
     expect(serviceSchema.safeParse({ ...base, preciosMoneda: { USD: 0 } }).success).toBe(false);
   });
 });
+
+describe("T-235: datos después del pago por producto", () => {
+  const conDatos = (datosPostPago: unknown) => ({ ...JSON.parse(JSON.stringify(esteticaBella)), datosPostPago });
+
+  it("acepta un dato de algunos productos y uno de correo; sin productos sigue valiendo para todos", () => {
+    const parsed = parseBusinessConfig(
+      conDatos([
+        { etiqueta: "Perfil", pregunta: "Su perfil", servicios: ["netflix"] },
+        { etiqueta: "Correo", pregunta: "Su correo", correo: true, servicios: ["icloud", "canva"] },
+        { etiqueta: "Teléfono", pregunta: "Su teléfono" },
+      ]),
+    );
+    expect(parsed?.datosPostPago?.map((d) => d.servicios)).toEqual([["netflix"], ["icloud", "canva"], undefined]);
+    expect(parsed?.datosPostPago?.[1].correo).toBe(true);
+  });
+
+  it("rechaza una lista de productos vacía: se confundiría con «todos»", () => {
+    expect(parseBusinessConfig(conDatos([{ etiqueta: "Perfil", pregunta: "Su perfil", servicios: [] }]))).toBeNull();
+  });
+
+  it("rechaza un dato que es código de 4 números y correo a la vez", () => {
+    expect(parseBusinessConfig(conDatos([{ etiqueta: "X", pregunta: "X", codigo4: true, correo: true }]))).toBeNull();
+  });
+});

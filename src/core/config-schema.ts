@@ -287,7 +287,14 @@ export const businessConfigSchema = z.object({
         etiqueta: z.string().trim().min(1).max(40),
         pregunta: z.string().trim().min(1).max(300),
         codigo4: z.boolean().optional(),
-      }),
+        // T-235: correo y código son formas excluyentes de validar la respuesta.
+        correo: z.boolean().optional(),
+        // T-235: en qué productos se pide. Ausente = en todos. Vacío no se
+        // acepta: el portal lo trataría como "todos" y le pediría el perfil
+        // de Netflix a quien compró iCloud.
+        servicios: z.array(z.string().min(1)).min(1).max(100).optional(),
+      })
+      .refine((d) => !(d.codigo4 && d.correo), { message: "un dato es código de 4 números o correo, no los dos" }),
     )
     .max(4)
     .optional(),

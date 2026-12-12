@@ -75,6 +75,7 @@ export default async function ConfiguracionPage({
       initialModoVenta={modoDeVenta(config)}
       initialResumenDiario={config.resumenDiario}
       initialDatosPostPago={config.datosPostPago}
+      productos={config.services.map((s) => ({ valor: s.id, etiqueta: s.name }))}
       candidatosSeguimiento={candidatos}
     />
   );
