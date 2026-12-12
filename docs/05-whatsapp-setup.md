@@ -476,6 +476,10 @@ webhook** → suscribir, además de `messages`:
 
 ### Conectar el número desde el back office (T-234)
 
+> **Guía paso a paso para cada cliente nuevo:** [`24-alta-de-clientes.md`](./24-alta-de-clientes.md)
+> (crear el usuario y el negocio, conectar con la dueña presente, token, pago, plantillas,
+> prueba final y problemas comunes). Esta sección queda como referencia técnica.
+
 Meta solo deja conectar un número de la app WhatsApp Business con su flujo **Embedded
 Signup** (la ventana de Facebook que se abre desde nuestra página). El back office lo
 trae: **Back office → Negocios → el negocio → "Conectar WhatsApp con coexistencia" →
