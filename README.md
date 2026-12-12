@@ -111,6 +111,7 @@ Ver [`docs/05-whatsapp-setup.md`](./docs/05-whatsapp-setup.md).
 | [`docs/03-team-guide.md`](./docs/03-team-guide.md) | Cómo trabajar en el repo |
 | [`docs/04-add-new-business.md`](./docs/04-add-new-business.md) | Agregar un negocio nuevo |
 | [`docs/05-whatsapp-setup.md`](./docs/05-whatsapp-setup.md) | Conectar WhatsApp Cloud API |
+| [`docs/24-alta-de-clientes.md`](./docs/24-alta-de-clientes.md) | Alta de un cliente nuevo, paso a paso |
 | [`docs/06-testing-guide.md`](./docs/06-testing-guide.md) | Probar el bot con el simulador y los tests de integración |
 | [`docs/07-google-sheets.md`](./docs/07-google-sheets.md) | Persistencia en Google Sheets por negocio |
 | [`docs/08-supabase-saas.md`](./docs/08-supabase-saas.md) | Supabase, portal, back office y deploy gratis en Vercel |
