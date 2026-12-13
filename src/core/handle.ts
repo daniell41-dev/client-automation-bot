@@ -717,7 +717,7 @@ export async function handleIncoming(
       if (resultado.tipo === "completo" && notifier && config.notifyPhoneNumber) {
         try {
           await notifier.send(
-            avisoDuena(config, resultado.aviso, lead, "ya mandó los datos que se le piden después del pago")!,
+            avisoDuena(config, resultado.aviso, lead, resultado.motivo)!,
           );
         } catch (err) {
           console.error("[Pedidos] no se pudo mandar a la dueña los datos después del pago:", err);

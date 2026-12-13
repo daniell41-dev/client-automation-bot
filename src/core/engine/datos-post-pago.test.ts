@@ -179,6 +179,32 @@ describe("datos después del pago según el producto (T-235)", () => {
     );
   });
 
+  // T-239: la plantilla de Meta (dueña sin escribir en 24h) solo lleva el
+  // motivo; los datos tienen que ir ahí, con el producto una vez por grupo.
+  it("el motivo de la plantilla trae los datos en una línea, agrupados por producto", () => {
+    const conGeneral = {
+      ...tienda,
+      datosPostPago: [{ etiqueta: "Teléfono", pregunta: "¿Su número?" }, ...tienda.datosPostPago!],
+    } as BusinessConfig;
+    const l = lead("netflix", "icloud");
+    iniciarDatosPostPago(l, conGeneral, 9, ahora);
+    for (const r of ["3001234567", "Carla", "4821"]) registrarDatoPostPago(l, conGeneral, r);
+    const fin = registrarDatoPostPago(l, conGeneral, "carla@gmail.com");
+    expect(fin.tipo).toBe("completo");
+    if (fin.tipo !== "completo") return;
+    expect(fin.motivo).toBe(
+      "ya mandó sus datos del pedido #9: Teléfono: 3001234567 | Netflix · Perfil: Carla · Código: 4821 | iCloud · Correo: carla@gmail.com",
+    );
+    expect(fin.motivo).not.toContain("\n");
+  });
+
+  it("sin número de pedido el motivo no lo menciona", () => {
+    const l = { ...lead(), datosPostPago: { desde: ahora.toISOString(), respuestas: [] } } as Lead;
+    registrarDatoPostPago(l, config, "Carla");
+    const fin = registrarDatoPostPago(l, config, "4821");
+    expect(fin.tipo === "completo" && fin.motivo).toBe("ya mandó sus datos: Perfil: Carla · Código: 4821");
+  });
+
   it("si la dueña cambia la configuración a mitad de camino, siguen las preguntas con que arrancó", () => {
     const l = lead("netflix");
     iniciarDatosPostPago(l, tienda, 9, ahora);

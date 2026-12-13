@@ -108,7 +108,7 @@ export function esperandoDatosPostPago(lead: Lead | null, config: Pick<BusinessC
 
 export type ResultadoDatoPostPago =
   | { tipo: "siguiente" | "invalida"; texto: string }
-  | { tipo: "completo"; texto: string; aviso: string };
+  | { tipo: "completo"; texto: string; aviso: string; motivo: string };
 
 /** Anota la respuesta del cliente a la pregunta en curso. Solo se llama si `esperandoDatosPostPago`. */
 export function registrarDatoPostPago(
@@ -144,10 +144,24 @@ export function registrarDatoPostPago(
     `📲 ${config.name}: ${datos.pedido !== undefined ? `el pedido #${datos.pedido} de ${quien}` : quien} mandó sus datos:`,
     ...preguntas.map((p, i) => `• ${p.producto ? `${p.producto} · ` : ""}${p.etiqueta}: ${datos.respuestas[i]}`),
   ].join("\n");
+  // T-239: el mismo contenido en una línea, para el "Motivo" de la plantilla.
+  // Si la dueña no escribió en las últimas 24 horas, Meta solo entrega la
+  // plantilla y no el texto de arriba: con un motivo fijo ("ya mandó los
+  // datos…") le llegaba el aviso sin el perfil ni el código, justo lo que
+  // necesita para activar la cuenta, y tenía que abrir el portal a buscarlos.
+  // El producto va una vez por grupo y no en cada dato, porque el parámetro
+  // tiene un largo máximo y "Netflix · Perfil … Netflix · Código …" lo gasta.
+  const grupos: string[] = [];
+  preguntas.forEach((p, i) => {
+    const dato = `${p.etiqueta}: ${datos.respuestas[i]}`;
+    if (i > 0 && p.producto === preguntas[i - 1].producto) grupos[grupos.length - 1] += ` · ${dato}`;
+    else grupos.push(p.producto ? `${p.producto} · ${dato}` : dato);
+  });
+  const motivo = `ya mandó sus datos${datos.pedido !== undefined ? ` del pedido #${datos.pedido}` : ""}: ${grupos.join(" | ")}`;
   // T-235: en primera persona, como responde la dueña ("Recibido"). "Ya le
   // pasé sus datos a Tienda virtual" sonaba a un intermediario hablando de
   // una tienda, y quien vende cuentas es una persona que sus clientes ya
   // conocen.
   const cierre = `¡Listo, recibido! 🙌 Ya tengo ${segunTrato(tratoDe(config), "sus", "tus")} datos.`;
-  return { tipo: "completo", texto: cierre, aviso };
+  return { tipo: "completo", texto: cierre, aviso, motivo };
 }
