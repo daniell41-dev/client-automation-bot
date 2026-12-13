@@ -75,6 +75,13 @@ export class JsonPedidoRepository implements PedidoRepository {
     return abiertos[0] ?? null;
   }
 
+  async ultimosDeLead(leadId: string, limite: number): Promise<Pedido[]> {
+    return (await this.readAll())
+      .filter((p) => p.leadId === leadId)
+      .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn))
+      .slice(0, limite);
+  }
+
   async obtener(id: string): Promise<Pedido | null> {
     return (await this.readAll()).find((p) => p.id === id) ?? null;
   }

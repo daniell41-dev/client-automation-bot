@@ -106,6 +106,7 @@ import {
   totalesPorMoneda,
 } from "@/core/engine/moneda-pago";
 import { totalPedido } from "@/core/engine/flows/pedido";
+import type { CompraAnterior } from "@/core/engine/compras-anteriores";
 
 /** T-105: respuesta cuando el negocio apagó los cambios en los productos. */
 const SIN_CAMBIOS = "Por ahora preparamos los productos tal como están en el catálogo, no puedo anotar cambios 🙏";
@@ -152,6 +153,8 @@ function buildAgentInput(
   now: Date,
   /** T-203: el producto de la foto que el cliente está citando. */
   citado?: string,
+  /** T-238: lo que el cliente ya le compró al negocio. */
+  compras?: CompraAnterior[],
 ): AgentTurnInput {
   // T-118: con un catálogo grande la IA ve solo lo que el buscador encontró
   // para este mensaje (más el carrito y lo recién mostrado), no los cientos.
@@ -209,6 +212,7 @@ function buildAgentInput(
     ...(citado && config.services.some((s) => s.id === citado)
       ? { fotoCitada: { id: citado, nombre: nombreItem(config.services.find((s) => s.id === citado)!) } }
       : {}),
+    ...(compras?.length && { comprasAnteriores: compras }),
     cierreTienda: !!config.pedidos?.mensajeCierre?.trim(),
     ...(config.pedidos?.mensajeCierre?.trim() && { mensajeCierre: config.pedidos.mensajeCierre.trim() }),
     tieneAgenda: disponibles.some((s) => modoDelItem(s, config.catalogo) !== "pedido"),
@@ -443,6 +447,8 @@ export async function runAgentTurn(
   persona: PersonaConfig,
   history: ConversationTurn[],
   now: Date,
+  /** T-238: lo que el cliente ya le compró al negocio (ver `compras-anteriores.ts`). */
+  compras?: CompraAnterior[],
 ): Promise<RespondResult | null> {
   const lead: Lead = existing ? { ...existing } : createLead(message, now);
   // T-120: un lead que ya existía (de antes de T-120, o que escribió primero
@@ -468,7 +474,9 @@ export async function runAgentTurn(
 
   // T-203: si el cliente responde citando una foto que le mandó el asistente, ese es el producto.
   const citado = productoCitado(history, message.respondeA);
-  const input = buildAgentInput(lead, config, persona, history, message.text, now, citado);
+  // T-238: si el cliente pidió empezar de cero, igual sigue siendo el mismo
+  // cliente: lo que compró antes no se borra con el pedido en curso.
+  const input = buildAgentInput(lead, config, persona, history, message.text, now, citado, compras);
   // T-118: lo que el buscador no encontró queda en el registro, para ver qué
   // se le escapa (sin el teléfono del cliente: solo el negocio y la búsqueda).
   if (input.catalogoParcial?.sinResultados) {

@@ -443,6 +443,13 @@ export function makeFakeSupabaseDb(): FakeSupabaseDb {
       comprobante.estado = estado as ComprobanteRow["estado"];
     },
 
+    async selectUltimosPedidosDeLead(leadId, limite) {
+      return pedidos
+        .filter((p) => p.lead_id === leadId)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.numero - a.numero)
+        .slice(0, limite);
+    },
+
     async selectPedidosAbiertosDeLead(leadId, estadosCerrados) {
       return pedidos
         .filter((p) => p.lead_id === leadId && !estadosCerrados.includes(p.estado))

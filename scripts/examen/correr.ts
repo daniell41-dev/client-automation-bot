@@ -13,6 +13,9 @@ import { filasDeStock } from "@/core/catalogo/stock-opcion";
 import { anotarFotos } from "@/core/engine/fotos-enviadas";
 import { handleIncoming } from "@/core/handle";
 import { JsonInventoryRepository } from "@/core/storage/adapters/inventory-json";
+import { makeFakeSupabaseDb } from "@/core/storage/adapters/supabase/fake-supabase";
+import { SupabasePedidoRepository } from "@/core/storage/adapters/supabase/pedidos";
+import { createLead } from "@/core/engine/responder";
 import { SessionMemoryRepository } from "@/core/storage/adapters/session-memory";
 import type { LeadRepository } from "@/core/storage/repository";
 import type { ILLMProvider } from "@/core/ai/provider";
@@ -20,6 +23,23 @@ import type { BusinessConfig, Lead } from "@/core/types";
 
 import { verificarTurno } from "./lib";
 import type { Caso, Escala, ResultadoCaso } from "./lib";
+
+/**
+ * T-238: el fake de la base fecha los pedidos con el reloj real, pero el
+ * examen vive en una fecha fija (`INICIO`): una compra "de hoy" quedaría en
+ * el futuro de la conversación. Se le pone la fecha de hace dos semanas.
+ */
+class PedidosDeAntes extends SupabasePedidoRepository {
+  constructor(
+    db: ReturnType<typeof makeFakeSupabaseDb>,
+    private readonly fecha: string,
+  ) {
+    super(db);
+  }
+  async ultimosDeLead(leadId: string, limite: number) {
+    return (await super.ultimosDeLead(leadId, limite)).map((p) => ({ ...p, creadoEn: this.fecha }));
+  }
+}
 
 /** Leads en memoria: cada caso arranca con una conversación limpia. */
 class LeadsEnMemoria implements LeadRepository {
@@ -62,6 +82,28 @@ export async function correrCaso(caso: Caso, repeticion: number, config: Busines
   for (const [clave, stock] of Object.entries(caso.inventario ?? {})) await inventario.setStock(config.slug, clave, stock);
   const contacto = "573000000001";
   const resultado: ResultadoCaso = { caso, repeticion, turnos: [] };
+  // T-238: un cliente que ya compró llega con su lead (mismo id de siempre)
+  // y sus pedidos entregados, como lo vería el webhook en producción.
+  const antes = new Date(INICIO - 14 * 24 * 3600_000);
+  const pedidos = caso.clienteQueVuelve ? new PedidosDeAntes(makeFakeSupabaseDb(), antes.toISOString()) : undefined;
+  if (caso.clienteQueVuelve && pedidos) {
+    const lead = createLead({ channel: "mock", businessSlug: config.slug, from: contacto, text: "", timestamp: antes.toISOString() }, antes);
+    await repo.save({ ...lead, state: "recurrente", ...(caso.clienteQueVuelve.nombre && { name: caso.clienteQueVuelve.nombre }) });
+    const items = caso.clienteQueVuelve.compras.map((c) => {
+      const s = config.services.find((x) => x.id === c.servicioId)!;
+      return { serviceId: s.id, nombre: c.variante ? `${s.name} · Talla ${c.variante}` : s.name, cantidad: c.cantidad, precioUnitario: s.price, ...(c.variante && { variante: c.variante }) };
+    });
+    await pedidos.crear({
+      negocio: config.slug,
+      leadId: lead.id,
+      contacto,
+      ...(caso.clienteQueVuelve.nombre && { cliente: caso.clienteQueVuelve.nombre }),
+      items,
+      total: items.reduce((t, i) => t + i.cantidad * i.precioUnitario, 0),
+      moneda: config.currency,
+      estado: "entregado",
+    });
+  }
   // T-216: con número de Notificaciones y un notificador, como en producción:
   // sin ellos el asistente nunca consulta ni pausa, y el examen no vería
   // cuándo escala. Los avisos no salen a ningún lado: solo se cuentan.
@@ -100,6 +142,10 @@ export async function correrCaso(caso: Caso, repeticion: number, config: Busines
         notificador,
         inventario,
         config.slug,
+        undefined,
+        undefined,
+        undefined,
+        pedidos,
       );
       const despues = await repo.findByContact(config.slug, contacto);
       const fotosDelTurno = messages.filter((m) => m.imagenUrl && m.servicioFoto);

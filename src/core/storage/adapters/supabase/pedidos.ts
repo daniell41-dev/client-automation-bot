@@ -80,6 +80,10 @@ export class SupabasePedidoRepository implements PedidoRepository {
     return rows[0] ? toPedido(rows[0]) : null;
   }
 
+  async ultimosDeLead(leadId: string, limite: number): Promise<Pedido[]> {
+    return (await this.db.selectUltimosPedidosDeLead(leadId, limite)).map(toPedido);
+  }
+
   async obtener(id: string): Promise<Pedido | null> {
     const row = await this.db.selectPedidoById(id);
     return row ? toPedido(row) : null;
