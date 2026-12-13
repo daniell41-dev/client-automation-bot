@@ -197,3 +197,21 @@ describe("SupabaseLeadRepository — carrito de pedido (T-21)", () => {
     expect(found?.origen).toBeUndefined();
   });
 });
+
+describe("SupabaseLeadRepository — pausa corta de la app (T-240)", () => {
+  it("guarda y recupera el fin de la pausa", async () => {
+    const db = makeFakeSupabaseDb();
+    const repo = new SupabaseLeadRepository(db);
+    await repo.save(makeLead({ atencionHumanaDesde: "2026-12-13T15:00:00.000Z", atencionHumanaHasta: "2026-12-13T16:00:00.000Z" }));
+    expect(db.leads[0].atencion_humana_hasta).toBe("2026-12-13T16:00:00.000Z");
+    expect((await repo.getById("lead-1"))?.atencionHumanaHasta).toBe("2026-12-13T16:00:00.000Z");
+  });
+
+  it("sin pausa no manda las columnas: un turno no pisa la pausa que la dueña ponga mientras tanto (ni rompe antes de la 0042)", async () => {
+    const db = makeFakeSupabaseDb();
+    const repo = new SupabaseLeadRepository(db);
+    await repo.save(makeLead());
+    expect("atencion_humana_hasta" in db.leads[0]).toBe(false);
+    expect("atencion_humana_desde" in db.leads[0]).toBe(false);
+  });
+});

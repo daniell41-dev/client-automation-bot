@@ -5,6 +5,7 @@ import {
   parseEcosApp,
   parseEnviosFallidos,
   parseInbound,
+  payloadDeTexto,
 } from "@/core/channels/whatsapp/parse";
 
 // Payload de ejemplo con la forma real de un webhook de mensajes de Meta.
@@ -425,5 +426,28 @@ describe("parseEcosApp — coexistencia (T-233)", () => {
   it("tolera payloads vacíos o inválidos", () => {
     expect(parseEcosApp(undefined)).toEqual([]);
     expect(parseEcosApp({ entry: [{ changes: [{ value: { message_echoes: [{ to: "1" }] } }] }] })).toEqual([]);
+  });
+});
+
+describe("payloadDeTexto (T-240)", () => {
+  it("es lo que parseInbound lee como un mensaje de texto del cliente", () => {
+    const payload = payloadDeTexto({
+      phoneNumberId: "111111111111111",
+      from: "573009998877",
+      text: "¿Llega mañana?",
+      timestamp: "2026-12-13T15:22:00.000Z",
+      messageId: "relevo:l1:2026-12-13T15:22:00.000Z",
+    });
+    expect(parseInbound(payload)).toEqual([
+      expect.objectContaining({
+        phoneNumberId: "111111111111111",
+        from: "573009998877",
+        text: "¿Llega mañana?",
+        timestamp: "2026-12-13T15:22:00.000Z",
+        messageId: "relevo:l1:2026-12-13T15:22:00.000Z",
+      }),
+    ]);
+    // No es un eco: no pausa a nadie.
+    expect(parseEcosApp(payload)).toEqual([]);
   });
 });

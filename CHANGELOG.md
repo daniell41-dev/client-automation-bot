@@ -6,6 +6,19 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.35.0] — 2026-12-13
+
+### Asistente
+- **El asistente vuelve a atender cuando la dueña deja de escribir desde la app (T-240).** Con la app WhatsApp Business conectada, cada mensaje de la dueña a un cliente callaba al asistente en ese chat por 12 horas. Si ella mandaba un "ya te confirmo" y se olvidaba, el cliente quedaba medio día sin respuesta, y al vencer la pausa el asistente tampoco contestaba lo que el cliente había escrito mientras tanto. Ahora:
+  - La pausa dura mientras ella siga escribiendo y vence cuando lleva **1 hora** sin escribir. Cada negocio lo cambia en Configuración → Asistente (15 min, 30 min, 1 h, 2 h o 12 h).
+  - Si al vencer el cliente quedó esperando, el asistente le contesta (en 15 minutos como mucho), todo lo que dejó en una sola respuesta, sin volver a saludar y siguiendo lo que ella le dijo. No contesta un "gracias", un "ok" o un 👍, ni una foto sola.
+  - Lo que ella escribe queda marcado como suyo: la IA lo ve como dicho por una persona del negocio y respeta lo que prometió (un precio, una fecha). En Conversaciones aparece como "Usted, desde la app".
+  - Si ella escribe mientras la IA está pensando, la respuesta del asistente ya no sale encima de la suya.
+  - "Tomar chat" en el portal y "quiero hablar con una persona" siguen siendo de 12 horas; un chat que empezó ella (un proveedor) también, y ahí el asistente no entra solo.
+  - El Inicio del portal ya no muestra como "cliente que quiere hablar con una persona" un chat que ella está atendiendo desde la app.
+  - Hay que apagar el mensaje de bienvenida y el de ausencia de la app: llegan como si ella escribiera y callarían al asistente con cada cliente nuevo.
+  Necesita la migración `0042_atencion_humana_hasta.sql`.
+
 ## [1.34.1] — 2026-12-13
 
 ### Asistente

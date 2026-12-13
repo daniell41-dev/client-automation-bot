@@ -105,7 +105,7 @@ export default async function PortalHome() {
         // T-155: clientes que pidieron una persona (los vencidos los descarta armarPendientes).
         supabase
           .from("leads")
-          .select("business_slug, contact, name, atencion_humana_desde")
+          .select("business_slug, contact, name, atencion_humana_desde, atencion_humana_hasta")
           .in("business_slug", slugs)
           .gte("atencion_humana_desde", inicioPausasVigentes(new Date())),
       ])

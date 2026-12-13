@@ -348,3 +348,47 @@ function textoDelEco(eco: MetaEcho): string {
   const tipo = marca[eco.type ?? ""] ?? "[mensaje]";
   return pie ? `${tipo} ${pie}` : tipo;
 }
+
+/**
+ * T-240: el payload de Meta de un mensaje de texto, al revés de `parseInbound`.
+ * Lo usa el cron del relevo para contestarle al cliente que quedó esperando
+ * cuando la dueña dejó de escribir: se pasa por el mismo camino que un mensaje
+ * recién llegado (negocio, tope de IA, handle, envío, registro) en vez de
+ * copiar ese camino, y el `messageId` hace que la deduplicación lo cuente una
+ * sola vez.
+ */
+export function payloadDeTexto(m: {
+  phoneNumberId: string;
+  from: string;
+  text: string;
+  /** ISO 8601. */
+  timestamp: string;
+  messageId: string;
+}): unknown {
+  const segundos = Math.floor(Date.parse(m.timestamp) / 1000);
+  return {
+    object: "whatsapp_business_account",
+    entry: [
+      {
+        changes: [
+          {
+            field: "messages",
+            value: {
+              messaging_product: "whatsapp",
+              metadata: { phone_number_id: m.phoneNumberId },
+              messages: [
+                {
+                  id: m.messageId,
+                  from: m.from,
+                  timestamp: String(Number.isFinite(segundos) ? segundos : Math.floor(Date.now() / 1000)),
+                  type: "text",
+                  text: { body: m.text },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  };
+}

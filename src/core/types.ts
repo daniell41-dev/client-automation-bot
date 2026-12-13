@@ -570,6 +570,12 @@ export interface BusinessConfig {
   direccion?: string;
   /** Si es `false`, el bot está en pausa y no responde mensajes. Default `true`. */
   botActivo?: boolean;
+  /**
+   * T-240: cuántos minutos sin que la dueña escriba desde la app WhatsApp
+   * Business hasta que el asistente retoma ese chat (15, 30, 60, 120 o 720).
+   * Default 60. Ver `engine/relevo.ts`.
+   */
+  relevoMinutos?: number;
   /** Horarios de atención (los usa el bot y la sección Citas del portal). */
   horarios?: DiaAtencion[];
   /** Cerebro del bot: IA (knowledge) + reglas rápidas + fallback/derivación. */
@@ -839,6 +845,12 @@ export interface Lead {
    */
   atencionHumanaDesde?: string;
   /**
+   * T-240: fin de una pausa corta, la que pone la dueña al escribirle desde la
+   * app WhatsApp Business (coexistencia). Sin esto, la pausa es la larga de
+   * 12 horas. Ver `finDeLaPausa` en `engine/atencion-humana.ts`.
+   */
+  atencionHumanaHasta?: string;
+  /**
    * T-164: en qué moneda paga el pedido en curso (solo en negocios con varias
    * monedas). `null` = se borró al terminar el pedido: así el siguiente
    * vuelve a preguntar (ver el adaptador de Supabase).
@@ -872,6 +884,12 @@ export interface ConversationTurn {
    */
   fotoId?: string;
   servicioFoto?: string;
+  /**
+   * T-240: lo escribió la dueña desde la app WhatsApp Business (coexistencia),
+   * no el asistente. La IA lo ve como dicho por una persona del negocio: lo
+   * que ella prometió vale y no se contradice.
+   */
+  autor?: "duena";
 }
 
 /** Memoria de sesión de un contacto (historial de los últimos N mensajes). */

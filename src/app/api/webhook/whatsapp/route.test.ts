@@ -289,4 +289,22 @@ describe("processWebhookPayload — idempotencia por message.id", () => {
     const leads = JSON.parse(await readFile(join(dir, "leads.json"), "utf8")) as { contact: string; atencionHumanaDesde?: string }[];
     expect(leads.find((l) => l.contact === "573009998877")?.atencionHumanaDesde).toBeTruthy();
   });
+
+  it("T-240: el mensaje del relevo (cron) pasa por el mismo camino, una sola vez por pendiente", async () => {
+    const { payloadDeTexto } = await import("@/core/channels/whatsapp/parse");
+    const payload = payloadDeTexto({
+      phoneNumberId: "111111111111111",
+      from: "573009998877",
+      text: "¿Llega mañana?",
+      timestamp: "2026-12-13T15:22:00.000Z",
+      messageId: "relevo:l1:2026-12-13T15:22:00.000Z",
+    });
+    await processWebhookPayload(payload, { relevo: true });
+    await processWebhookPayload(payload, { relevo: true });
+    expect(resolveMock).toHaveBeenCalledTimes(1);
+
+    const { readFile } = await import("node:fs/promises");
+    const leads = JSON.parse(await readFile(join(dir, "leads.json"), "utf8")) as { contact: string; lastInboundAt: string }[];
+    expect(leads.find((l) => l.contact === "573009998877")?.lastInboundAt).toBe("2026-12-13T15:22:00.000Z");
+  });
 });

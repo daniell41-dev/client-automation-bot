@@ -286,6 +286,10 @@ configura **una sola vez**:
 Las reglas (máximo 2 por silencio del cliente, solo en horario, solo dentro de las 24 h de
 WhatsApp, nunca a quien pidió "no me escriban") viven en `src/core/engine/seguimientos.ts`.
 
+El mismo cron también **retoma los chats que la dueña dejó de atender desde la app** (T-240,
+para todos los negocios con WhatsApp, tengan o no el seguimiento encendido): la respuesta
+trae `"retomados"`. Las reglas viven en `src/core/engine/relevo.ts`.
+
 ### Monitor con alertas al celular (T-65, obligatorio antes de vender)
 
 La app expone `https://100-23-146-236.sslip.io/api/health`: responde **200** si la app y la

@@ -58,6 +58,23 @@ describe("armarPendientes — T-155: clientes que pidieron una persona", () => {
     expect(pendientes).toHaveLength(1);
     expect(pendientes[0].titulo).toBe("2 clientes quieren hablar con una persona");
   });
+
+  it("T-240: un chat que ella atiende desde la app no es un cliente pidiendo una persona", () => {
+    const pendientes = armarPendientes(
+      [],
+      [parrilla],
+      [
+        {
+          business_slug: "la-parrilla",
+          contact: "1",
+          atencion_humana_desde: "2026-11-27T19:30:00.000Z",
+          atencion_humana_hasta: "2026-11-27T20:30:00.000Z",
+        },
+      ],
+      ahora,
+    );
+    expect(pendientes).toHaveLength(0);
+  });
 });
 
 describe("armarPendientes", () => {

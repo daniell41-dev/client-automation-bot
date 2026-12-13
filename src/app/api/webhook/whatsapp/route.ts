@@ -45,7 +45,8 @@ import type { ConversationTurn, IncomingMessage } from "@/core/types";
 import { anotarFotos } from "@/core/engine/fotos-enviadas";
 import { esLaDuena } from "@/core/engine/telefono-duena";
 import { registrarEcoDeLaApp } from "@/core/engine/eco-app";
-import { HORAS_ATENCION_HUMANA } from "@/core/engine/atencion-humana";
+import { pausaNuevaDuranteElTurno } from "@/core/engine/atencion-humana";
+import { RELEVO_MIN_DEFAULT } from "@/core/engine/relevo-opciones";
 import { LimitadorMensajes, MENSAJE_LIMITE } from "@/core/engine/limite-mensajes";
 
 // T-99: un solo limitador por proceso (memoria compartida entre requests).
@@ -134,7 +135,18 @@ export async function POST(request: Request): Promise<Response> {
  * aparte para poder testearla directamente, sin depender del runtime de
  * `after()` de Next (que solo existe dentro de una request real).
  */
-export async function processWebhookPayload(payload: unknown): Promise<void> {
+export async function processWebhookPayload(
+  payload: unknown,
+  opciones: {
+    /**
+     * T-240: el mensaje lo arma el cron del relevo con lo que el cliente
+     * escribió mientras atendía la dueña (`core/engine/relevo.ts`). Esos
+     * mensajes ya se contaron al llegar: no se vuelven a contar como
+     * recibidos ni pasan por el límite por número.
+     */
+    relevo?: boolean;
+  } = {},
+): Promise<void> {
   const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
   const dedupe = createMessageDedupeRepository();
 
@@ -186,7 +198,7 @@ export async function processWebhookPayload(payload: unknown): Promise<void> {
       );
       if (resultado === "pausado") {
         console.log(
-          `[WhatsApp] ${business.slug}: la dueña le escribió a un cliente desde la app; el asistente no le responde en ese chat por ${HORAS_ATENCION_HUMANA} h`,
+          `[WhatsApp] ${business.slug}: la dueña le escribió a un cliente desde la app; el asistente se calla en ese chat hasta que ella lleve ${business.relevoMinutos ?? RELEVO_MIN_DEFAULT} min sin escribir (o 12 h si ella había tomado el chat)`,
         );
       }
     } catch (err) {
@@ -226,9 +238,11 @@ export async function processWebhookPayload(payload: unknown): Promise<void> {
       // factura de Meta. Nunca rompe el mensaje si la medición falla.
       const negocioUso = resolved.negocioId ?? business.slug;
       const usoWhatsapp = createWhatsAppUsageRepository();
-      await usoWhatsapp.registrar({ negocio: negocioUso, recibidos: 1 }).catch((err) => {
-        console.error("[WhatsApp] no se pudo registrar el uso en uso_whatsapp:", err);
-      });
+      if (!opciones.relevo) {
+        await usoWhatsapp.registrar({ negocio: negocioUso, recibidos: 1 }).catch((err) => {
+          console.error("[WhatsApp] no se pudo registrar el uso en uso_whatsapp:", err);
+        });
+      }
 
       // Un payload puede traer mensajes de negocios distintos (batch de
       // Meta) — el provider se arma POR MENSAJE para que T-07 atribuya el
@@ -325,7 +339,7 @@ export async function processWebhookPayload(payload: unknown): Promise<void> {
         limitador.limpiar(ahoraLimite);
         ultimaLimpieza = ahoraLimite.getTime();
       }
-      const decisionLimite = limitador.registrar(business.slug, parsed.from, ahoraLimite);
+      const decisionLimite = opciones.relevo ? "ok" : limitador.registrar(business.slug, parsed.from, ahoraLimite);
       if (decisionLimite !== "ok") {
         console.warn(`[WhatsApp] ${business.slug}: límite de mensajes alcanzado por un contacto (${decisionLimite})`);
         if (decisionLimite === "avisar") await channel?.send({ to: parsed.from, text: MENSAJE_LIMITE });
@@ -372,11 +386,15 @@ export async function processWebhookPayload(payload: unknown): Promise<void> {
           : channel;
 
       const inicioTurno = Date.now();
+      // T-240: la misma hora para el turno y para la revisión de abajo: una
+      // pausa que pone este turno (el cliente pidió una persona) empieza
+      // exactamente aquí y no debe confundirse con una de la dueña.
+      const ahoraTurno = new Date(inicioTurno);
       const resultado = await handleIncoming(
         message,
         business,
         repo,
-        new Date(),
+        ahoraTurno,
         llm ?? undefined,
         sessionRepo,
         calendar,
@@ -388,8 +406,20 @@ export async function processWebhookPayload(payload: unknown): Promise<void> {
         paymentGateway,
         pedidos,
       );
-      const { messages: replies, consultasTienda } = resultado;
+      const { messages: respuestas, consultasTienda } = resultado;
       const msTurno = Date.now() - inicioTurno;
+
+      // T-240: mientras la IA pensaba (unos segundos), la dueña pudo escribirle
+      // a este cliente desde la app. Si su eco ya pausó el chat, la respuesta
+      // del asistente no sale: el cliente leería dos respuestas distintas.
+      let replies = respuestas;
+      if (replies.length > 0) {
+        const leadAhora = await repo.findByContact(business.slug, message.from).catch(() => null);
+        if (pausaNuevaDuranteElTurno(leadAhora, ahoraTurno, new Date())) {
+          console.log(`[WhatsApp] ${business.slug}: la dueña escribió desde la app mientras el asistente respondía; no se envía la respuesta`);
+          replies = [];
+        }
+      }
 
       // T-199b: lo que el asistente no supo responder queda en Preguntas del
       // portal. Si falla, solo se pierde la lista: la dueña ya recibió el aviso.

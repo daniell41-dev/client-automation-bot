@@ -438,14 +438,22 @@ cd /opt/nexo && sudo docker compose --env-file .env.production logs -f --tail 20
 1. La dueña, **desde la app WhatsApp Business**, le contesta a tu chat: `Hola, soy la dueña`.
 2. En los registros aparece:
    ```
-   [WhatsApp] <slug>: la dueña le escribió a un cliente desde la app; el asistente no le responde en ese chat por 12 h
+   [WhatsApp] <slug>: la dueña le escribió a un cliente desde la app; el asistente se calla en ese chat hasta que ella lleve 60 min sin escribir (o 12 h si ella había tomado el chat)
    ```
 3. Escribe otra vez desde tu celular: `¿Y el precio?`
 4. ✅ El asistente **no** contesta. Le toca a la dueña.
 
+**Prueba 2b (opcional) — el asistente retoma cuando la dueña deja de escribir:** en
+Portal → Configuración → Asistente, poner la espera en **15 minutos** y guardar. Repetir
+la prueba 2 y que la dueña no conteste. Entre 15 y 30 minutos después (el cron corre cada
+15), el asistente te contesta `¿Y el precio?` sin volver a saludar, y en los registros
+aparece `[Relevo] <slug>: la dueña dejó de escribir y el cliente esperaba`. Volver a
+dejar la espera en 1 hora al terminar.
+
 **Devolverle el chat al asistente** (para seguir probando o porque la dueña terminó): en
 el portal → **Conversaciones** → ese chat → **Reactivar asistente**. Si nadie lo devuelve,
-vuelve solo a las 12 horas del último mensaje de la dueña.
+vuelve solo cuando la dueña lleva 1 hora sin escribir (o 12 horas si ella había tomado el
+chat en el portal).
 
 **Prueba 3 (opcional) — aviso a la dueña:** haz un pedido de prueba desde tu celular hasta
 el final. A la dueña le tiene que llegar el aviso a su **WhatsApp personal**.
@@ -459,22 +467,29 @@ Si algo de esto falla, §10.
 Explicárselo al terminar (o mandárselo por escrito):
 
 1. **Sigue usando su app WhatsApp Business normal.** El asistente responde en el mismo
-   número. Cuando ella le escribe a un cliente, el asistente se calla en ese chat por
-   12 horas.
-2. ⚠️ **Tiene que abrir la app WhatsApp Business al menos cada 13 días.** Si el celular
+   número. Cuando ella le escribe a un cliente, el asistente se calla en ese chat
+   mientras ella siga escribiendo. Si pasa **1 hora** sin que ella escriba (lo cambia en
+   Portal → Configuración → Asistente) y el cliente quedó esperando, el asistente le
+   contesta siguiendo lo que ella le dijo. Para atender un chat más tiempo, que lo tome
+   en **Conversaciones → Tomar chat** (12 horas).
+2. **Apagar el mensaje de bienvenida y el de ausencia de la app** (WhatsApp Business →
+   Herramientas para la empresa). El asistente ya saluda y avisa fuera de horario, y esos
+   mensajes automáticos le llegan al asistente como si ella hubiera escrito: lo callarían
+   con cada cliente nuevo.
+3. ⚠️ **Tiene que abrir la app WhatsApp Business al menos cada 13 días.** Si el celular
    pasa unos 14 días sin abrirla, Meta desconecta el número del asistente y hay que volver
    a conectarlo (repetir la parte 4).
-3. **No desinstalar la app ni cambiar de número.** Si cambia de celular, que pase la app
+4. **No desinstalar la app ni cambiar de número.** Si cambia de celular, que pase la app
    con su copia de seguridad normal y avise.
-4. **Lo que cambia en su app** (reglas de Meta para la coexistencia):
+5. **Lo que cambia en su app** (reglas de Meta para la coexistencia):
    - Las **listas de difusión** quedan de solo lectura.
    - Se desactivan los **mensajes temporales**, los de **ver una vez** y la **ubicación en
      tiempo real** en chats individuales.
    - Los **dispositivos vinculados** se desvinculan; puede volver a vincular hasta 4
      (WhatsApp Web y WhatsApp para Mac sí; **WhatsApp para Windows no**).
    - Los **grupos** siguen en la app pero el asistente no los ve ni responde en ellos.
-5. **Los avisos de pedidos le llegan a su WhatsApp personal**, no al del negocio.
-6. **Si quiere desconectar el asistente**: en la app, **Configuración → Cuenta →
+6. **Los avisos de pedidos le llegan a su WhatsApp personal**, no al del negocio.
+7. **Si quiere desconectar el asistente**: en la app, **Configuración → Cuenta →
    Plataforma empresarial → Desconectar**. **No** desinstalar la app.
 
 ---
@@ -557,6 +572,8 @@ Consultado en la documentación de Meta el **12-dic-2026**
 | No aparece **nada** en los registros al escribirle | Meta no está mandando los mensajes | §11.3 (suscripción) y §1.3 (app en modo Activo) |
 | En los registros aparece un error de permisos al responder (código 200, 10 o 190) | El token no alcanza al número | §5.1, y comprobar con §11.2 |
 | El asistente le contesta encima a la dueña | No llegan los ecos | Revisar que el campo **`smb_message_echoes`** del webhook esté suscrito (§1.1) |
+| El asistente no le contesta a ningún cliente nuevo, y en los registros sale `la dueña le escribió a un cliente desde la app` sin que ella escribiera | El mensaje de bienvenida o de ausencia de la app llega como si ella escribiera | Apagarlos en la app WhatsApp Business (§8) |
+| El cliente quedó esperando y el asistente no retomó | ¿Corre el cron cada 15 min? (`/var/log/aurela-seguimientos.log` debe mostrar `"retomados"`) | docs/19-vps.md → Seguimiento automático. No retoma si el cliente solo dijo "gracias"/"ok", si solo mandó una foto o si el chat lo empezó la dueña |
 | A la dueña no le llegan los avisos | Registros: `Meta NO entregó un mensaje … (código 131047)` | Falta la plantilla aprobada en la cuenta nueva (§5.3) o el método de pago (§5.2) |
 | Registros: código **131042** | Problema de pago | Revisar la tarjeta de la cuenta de WhatsApp (§5.2) |
 | De repente el asistente dejó de responder después de semanas | La dueña no abrió la app en ~14 días, o desconectó la plataforma | Repetir la parte 4 con ella |

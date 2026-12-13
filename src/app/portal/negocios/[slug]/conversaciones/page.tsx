@@ -48,15 +48,17 @@ export default async function ConversacionesPage({
   const { data: atenciones } = contactos.length
     ? await supabase
         .from("leads")
-        .select("contact, atencion_humana_desde")
+        .select("contact, atencion_humana_desde, atencion_humana_hasta")
         .eq("business_slug", slug)
         .in("contact", contactos)
         .not("atencion_humana_desde", "is", null)
     : { data: [] };
   const ahora = new Date();
   const atendidos = new Set(
-    ((atenciones ?? []) as { contact: string; atencion_humana_desde: string }[])
-      .filter((a) => enAtencionHumana({ atencionHumanaDesde: a.atencion_humana_desde }, ahora))
+    ((atenciones ?? []) as { contact: string; atencion_humana_desde: string; atencion_humana_hasta: string | null }[])
+      .filter((a) =>
+        enAtencionHumana({ atencionHumanaDesde: a.atencion_humana_desde, atencionHumanaHasta: a.atencion_humana_hasta ?? undefined }, ahora),
+      )
       .map((a) => a.contact),
   );
 

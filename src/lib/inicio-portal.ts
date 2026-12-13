@@ -10,7 +10,7 @@
  */
 
 import { formato, textos } from "@/textos";
-import { enAtencionHumana } from "@/core/engine/atencion-humana";
+import { enAtencionHumana, esPausaDeLaApp } from "@/core/engine/atencion-humana";
 import { formatoPrecio } from "@/core/moneda";
 
 /** T-131: textos de "Le toca a usted" y el saludo, en `src/textos/es.json`. */
@@ -48,6 +48,8 @@ export interface AtencionInicio {
   contact: string;
   name?: string | null;
   atencion_humana_desde: string | null;
+  /** T-240: con fecha, la pausa es de la dueña escribiendo desde la app. */
+  atencion_humana_hasta?: string | null;
 }
 
 export interface Pendiente {
@@ -152,9 +154,12 @@ export function armarPendientes(
   // T-155: primero de todo. Un cliente que pidió una persona está
   // esperando ahora mismo, y el asistente no le va a contestar.
   const personas: Pendiente[] = negocios.flatMap((n) => {
-    const activos = atenciones.filter(
-      (a) => a.business_slug === n.slug && enAtencionHumana({ atencionHumanaDesde: a.atencion_humana_desde ?? undefined }, ahora),
-    );
+    const activos = atenciones.filter((a) => {
+      const pausa = { atencionHumanaDesde: a.atencion_humana_desde ?? undefined, atencionHumanaHasta: a.atencion_humana_hasta ?? undefined };
+      // T-240: si la pausa es de cuando ella escribe desde la app, la que
+      // atiende es ella misma: no es un cliente esperando a una persona.
+      return a.business_slug === n.slug && enAtencionHumana(pausa, ahora) && !esPausaDeLaApp(pausa);
+    });
     if (activos.length === 0) return [];
     const nombres = activos.map((a) => a.name?.trim() || a.contact).join(", ");
     return [
