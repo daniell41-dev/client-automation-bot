@@ -28,3 +28,23 @@ export function esLaDuena(remitente: string, numeroDuena: string | undefined): b
   const sinCero = b.replace(/^0/, "");
   return sinCero.length === 10 && a.length > 10 && a.endsWith(sinCero);
 }
+
+/**
+ * T-236: ¿el número trae el código del país? Meta manda los mensajes al
+ * número tal cual, sin adivinar el país: "3138306315" no es el celular de
+ * nadie, y el aviso con los datos del perfil de un pedido aprobado nunca le
+ * llegó a la dueña (prueba real, dic-2026). Nadie se enteró porque el envío
+ * falla en el servidor, no en el portal.
+ *
+ * Por qué no se le agrega el código solo: no se sabe cuál es. Tienda virtual
+ * cobra en bolívares y su dueña tiene un celular colombiano. Se pide que lo
+ * escriba completo.
+ *
+ * Con código de país, un número de WhatsApp tiene entre 11 y 15 dígitos
+ * (57 + 10 en Colombia, 58 + 10 en Venezuela, 1 + 10 en EE. UU.) y nunca
+ * empieza en 0 (el 0 de "0412…" es el prefijo de llamadas dentro del país).
+ */
+export function tieneCodigoDePais(telefono: string | undefined): boolean {
+  const digitos = limpiarTelefono(telefono);
+  return digitos !== undefined && digitos.length >= 11 && digitos.length <= 15 && !digitos.startsWith("0");
+}

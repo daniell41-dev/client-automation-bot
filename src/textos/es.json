@@ -192,6 +192,7 @@
         "numero": "Su número de WhatsApp",
         "numeroEjemplo": "573001234567",
         "ayudaNumero": "Formato internacional sin espacios ni + (ej. 573001234567). Déjelo vacío para no recibir avisos.",
+        "faltaCodigoPais": "Falta el código del país (57 en Colombia, 58 en Venezuela). Así no le llega ningún aviso: escríbalo, por ejemplo 573001234567.",
         "resumenDiario": "Resumen del día por WhatsApp",
         "ayudaResumenDiario": "Al cierre de su horario le llega cuánto vendió hoy, lo más pedido y lo que espera su respuesta. Los días sin pedidos no le llega nada.",
         "avisosPedidos": "Avisos de pedidos",
@@ -1748,6 +1749,7 @@
       "noSePudoGuardarMotivo": "No se pudo guardar: {motivo}",
       "cambiosNoCumplenForma": "los cambios no cumplen la forma esperada.",
       "monedaNoValida": "Esa moneda no está disponible. Elija pesos, bolívares o dólares.",
+      "numeroSinCodigoDePais": "No se guardó: el número de WhatsApp para los avisos necesita el código del país (57 en Colombia, 58 en Venezuela), por ejemplo 573001234567. Sin él no le llega ningún aviso.",
       "guardadoCatalogoVacio": "Guardado. Su catálogo quedó vacío: el asistente está en pausa hasta que agregue productos y lo vuelva a activar.",
       "elijaQueEliminar": "Elija qué productos eliminar.",
       "eliminados": {
