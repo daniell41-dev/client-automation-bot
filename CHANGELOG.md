@@ -6,7 +6,7 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
-## [1.34.1] — 2026-12-13
+## [1.35.0] — 2026-12-13
 
 ### Asistente
 - **El asistente vuelve a atender cuando la dueña deja de escribir desde la app (T-240).** Con la app WhatsApp Business conectada, cada mensaje de la dueña a un cliente callaba al asistente en ese chat por 12 horas. Si ella mandaba un "ya te confirmo" y se olvidaba, el cliente quedaba medio día sin respuesta, y al vencer la pausa el asistente tampoco contestaba lo que el cliente había escrito mientras tanto. Ahora:
@@ -18,6 +18,10 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
   - El Inicio del portal ya no muestra como "cliente que quiere hablar con una persona" un chat que ella está atendiendo desde la app.
   - Hay que apagar el mensaje de bienvenida y el de ausencia de la app: llegan como si ella escribiera y callarían al asistente con cada cliente nuevo.
   Necesita la migración `0042_atencion_humana_hasta.sql`.
+
+## [1.34.1] — 2026-12-13
+
+### Asistente
 - **El aviso de los datos después del pago trae los datos (T-239).** En la prueba de Tienda virtual, a la dueña le llegó "Motivo: ya mandó los datos que se le piden después del pago", pero sin el perfil ni el código. Como no le había escrito al número del negocio en las últimas 24 horas, Meta solo entrega la plantilla de aviso, y su motivo era un texto fijo: los datos iban en el mensaje completo, que en ese caso no llega. Ahora el motivo los lleva en una línea, con el producto una vez por grupo: "ya mandó sus datos del pedido #4: Netflix · Perfil: Carla · Código: 4821".
 
 ## [1.34.0] — 2026-12-13
