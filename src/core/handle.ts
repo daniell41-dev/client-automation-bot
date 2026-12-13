@@ -26,6 +26,7 @@ import type {
 } from "@/core/types";
 import type { LeadRepository } from "@/core/storage/repository";
 import type { SessionRepository } from "@/core/storage/session-repository";
+import type { DiagnosticoTurno } from "@/core/storage/turno-repository";
 import type { InventoryRepository } from "@/core/storage/inventory-repository";
 import type { ComprobanteRepository } from "@/core/storage/comprobante-repository";
 import type { EstadoPedido, ItemPedido, Pedido, PedidoRepository } from "@/core/storage/pedido-repository";
@@ -121,6 +122,8 @@ export interface HandleResult {
    * esa tabla: lo hace quien llama, igual que con los envíos.
    */
   consultasTienda?: { pregunta: string; contacto: string; cliente?: string }[];
+  /** T-237: lo que hizo la IA en el turno, para el registro (`turnos_ia`). Solo en modo agente. */
+  diagnostico?: DiagnosticoTurno;
 }
 
 /**
@@ -1256,6 +1259,7 @@ export async function handleIncoming(
     return {
       messages,
       modo: "agente",
+      ...(result.diagnostico && { diagnostico: result.diagnostico }),
       ...((result.consultasTienda?.length ?? 0) > 0 && {
         consultasTienda: result.consultasTienda!.map((pregunta) => ({
           pregunta,

@@ -3,7 +3,7 @@
 /**
  * Shell del back office: sidebar oscuro (night #2A0F2E) para distinguirlo del
  * portal + topbar con título por sección. Nav PLATAFORMA: Negocios, Usuarios,
- * Rubros (plantillas), Leads; pie con "Ver portal cliente" y logout.
+ * Rubros (plantillas), Leads, Respuestas; pie con "Ver portal cliente" y logout.
  */
 
 import Link from "next/link";
@@ -13,6 +13,7 @@ import {
   Inbox,
   Layers,
   LogOut,
+  MessagesSquare,
   Store,
   Users,
 } from "lucide-react";
@@ -27,6 +28,8 @@ const NAV = [
   { href: "/backoffice/usuarios", label: tt.secciones.usuarios.titulo, Icon: Users },
   { href: "/backoffice/rubros", label: tt.secciones.rubros.titulo, Icon: Layers },
   { href: "/backoffice/leads", label: tt.secciones.leads.titulo, Icon: Inbox },
+  // T-237: qué respondió el asistente en los chats reales (registro de turnos).
+  { href: "/backoffice/turnos", label: tt.secciones.turnos.titulo, Icon: MessagesSquare },
 ];
 
 const SUBTITLES: Record<string, { title: string; subtitle: string }> = {
@@ -38,6 +41,7 @@ const SUBTITLES: Record<string, { title: string; subtitle: string }> = {
     subtitle: tt.secciones.asignaciones.subtitulo,
   },
   "/backoffice/leads": { title: tt.secciones.leads.titulo, subtitle: tt.secciones.leads.subtitulo },
+  "/backoffice/turnos": { title: tt.secciones.turnos.titulo, subtitle: tt.secciones.turnos.subtitulo },
 };
 
 export function BackofficeShell({

@@ -985,6 +985,10 @@
         "leads": {
           "titulo": "Leads",
           "subtitulo": "Contactos capturados por los asistentes"
+        },
+        "turnos": {
+          "titulo": "Respuestas",
+          "subtitulo": "Qué respondió el asistente en los chats de los últimos 30 días"
         }
       }
     },
@@ -1089,6 +1093,37 @@
       "pasoNumero": "No se pudo saber qué número conectar: {detalle}",
       "pasoSuscripcion": "El número no quedó suscrito a la app, así que el asistente no recibiría mensajes: {detalle}",
       "errorInesperado": "No se pudo terminar la conexión: {detalle}"
+    },
+    "turnos": {
+      "ultimos7Dias": "Últimos 7 días",
+      "turnos": "Mensajes atendidos",
+      "conIa": "Respondió la IA",
+      "fallas": "La IA falló",
+      "frenadas": "Respuestas frenadas",
+      "tokensPromedio": "Tokens por consulta",
+      "demoraPromedio": "Demora de la IA",
+      "todosLosNegocios": "Todos los negocios",
+      "soloProblemas": "Solo los que tuvieron problemas",
+      "todos": "Todos",
+      "filtrar": "Filtrar",
+      "mostrando": "Los {n} más recientes",
+      "encabezados": [
+        "Fecha",
+        "Negocio",
+        "Cliente",
+        "Mensaje",
+        "Respuesta",
+        "Detalle"
+      ],
+      "sinTurnos": "Todavía no hay mensajes registrados.",
+      "sinTabla": "No se pudo leer el registro. Revise que la migración 0041 esté aplicada en Supabase.",
+      "agente": "IA",
+      "guiado": "Motor guiado",
+      "falla": "Falló la IA",
+      "frenada": "Frenada",
+      "cambiada": "Texto cambiado",
+      "acciones": "Acciones",
+      "sinRespuesta": "(no respondió)"
     }
   },
   "login": {

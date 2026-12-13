@@ -981,7 +981,7 @@ describe("handleIncoming — modo agente", () => {
       acciones: [],
     }));
 
-    const { messages: replies, modo, motivoFallback } = await handleIncoming(
+    const { messages: replies, modo, motivoFallback, diagnostico } = await handleIncoming(
       msg("Hola"),
       configConPersona,
       repo,
@@ -995,6 +995,8 @@ describe("handleIncoming — modo agente", () => {
     expect(replies[0].text).toBe("¡Hola! ¿Qué servicio te interesa?");
     expect(modo).toBe("agente");
     expect(motivoFallback).toBeUndefined();
+    // T-237: el diagnóstico del agente llega hasta el canal, para el registro de turnos.
+    expect(diagnostico).toEqual({ acciones: [], bloqueos: [], reemplazada: false });
   });
 
   it("sin sessionRepo, no usa el agente (cae al motor determinista puro, sin reformular)", async () => {
