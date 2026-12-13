@@ -296,6 +296,8 @@ export interface SupabaseDb {
   updatePedidoEstado(id: string, estado: string): Promise<void>;
   /** Pedidos del lead que no están en `estados_cerrados`, el más reciente primero. */
   selectPedidosAbiertosDeLead(leadId: string, estadosCerrados: string[]): Promise<PedidoRow[]>;
+  /** T-238: los últimos pedidos del lead, del más nuevo al más viejo (usa el índice `pedidos_lead`). */
+  selectUltimosPedidosDeLead(leadId: string, limite: number): Promise<PedidoRow[]>;
   /** T-31 */
   selectPedidoById(id: string): Promise<PedidoRow | null>;
   selectPedidoPorNumero(negocioId: string, numero: number): Promise<PedidoRow | null>;
@@ -640,6 +642,17 @@ class RealSupabaseDb implements SupabaseDb {
       .update({ estado, updated_at: new Date().toISOString() })
       .eq("id", id);
     if (error) throw error;
+  }
+
+  async selectUltimosPedidosDeLead(leadId: string, limite: number): Promise<PedidoRow[]> {
+    const { data, error } = await this.client
+      .from("pedidos")
+      .select("*")
+      .eq("lead_id", leadId)
+      .order("created_at", { ascending: false })
+      .limit(limite);
+    if (error) throw error;
+    return (data as PedidoRow[] | null) ?? [];
   }
 
   async selectPedidosAbiertosDeLead(leadId: string, estadosCerrados: string[]): Promise<PedidoRow[]> {

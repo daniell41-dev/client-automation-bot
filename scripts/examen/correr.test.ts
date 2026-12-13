@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { AgentResponse } from "@/core/ai/agent-schema";
-import type { ILLMProvider } from "@/core/ai/provider";
+import type { AgentTurnInput, ILLMProvider } from "@/core/ai/provider";
 import { parseBusinessConfig } from "@/core/config-schema";
 import { correrCaso } from "./correr";
 import type { Caso } from "./lib";
@@ -108,5 +108,30 @@ describe("correrCaso", () => {
     // Si el estado se compartiera, el segundo "Hola" ya no sería un saludo y no saldría el PDF.
     expect(a.turnos[0].documentos).toBe(1);
     expect(b.turnos[0].documentos).toBe(1);
+  });
+
+  it("T-238: un cliente que vuelve llega con su nombre y lo que compró hace dos semanas", async () => {
+    const vistas: AgentTurnInput[] = [];
+    const ia: ILLMProvider = {
+      ...iaGuionada([{ respuesta: "¡Hola Marta! ¿Otra vez la R0139 en talla 10?", acciones: [] }]),
+      async runAgent(input) {
+        vistas.push(input);
+        return { respuesta: "¡Hola Marta! ¿Otra vez la R0139 en talla 10?", acciones: [] };
+      },
+    };
+    const caso: Caso = {
+      id: "vuelve",
+      titulo: "cliente que vuelve",
+      origen: "sintetico",
+      clienteQueVuelve: { nombre: "Marta", compras: [{ servicioId: "bermuda-r0139", variante: "10", cantidad: 6 }] },
+      turnos: [{ cliente: "quiero lo mismo de la otra vez" }],
+    };
+    const r = await correrCaso(caso, 1, config, ia);
+    expect(r.error).toBeUndefined();
+    // El nombre del lead se borra tras 24 h sin hablar (no había nada en curso):
+    // lo que le dice a la IA cómo se llama es el pedido.
+    expect(vistas[0].comprasAnteriores).toEqual([
+      { fecha: "23 nov 2026", productos: ["6 × Bermuda Baggy Azul Hielo Ref R0139 · Talla 10"], masProductos: 0, cliente: "Marta", sinConfirmar: false },
+    ]);
   });
 });

@@ -113,6 +113,15 @@ El síntoma típico de una caída silenciosa: el bot "olvida" datos que ya tení
 - **`pnpm ai:doctor` — paso 4**: además de probar `enhance()`, hace una llamada real de `runAgent()` con el catálogo de estética-bella (mismo `reasoning_effort`/timeout que usaría el bot real) e imprime la latencia y el JSON crudo. Es la prueba que puede fallar aunque el paso 3 (`enhance()`) pase — un prompt más largo + `response_format` estricto es un caso distinto.
 - **En vivo, sin leer logs**: `handleIncoming()` devuelve `{ messages, modo, motivoFallback }` en vez de solo los mensajes. `/api/dev/simulate` lo expone en `_debug.modo`/`_debug.motivoFallback`, y el chat de `/demo` muestra una nota discreta bajo la respuesta del bot cuando cayó a guiado (en desarrollo se muestra siempre, para ver también cuándo SÍ contestó el agente). `motivoFallback` viene vacío cuando el guiado fue una decisión del negocio (`ai.modo: "guiado"`), no un fallback real.
 
+## Lo que el cliente ya compró (T-238)
+
+El historial de charla dura poco a propósito (10 mensajes, se vacía a las 24 h sin hablar), y el nombre del lead se borra con él si no había nada confirmado. Por eso un cliente que volvía a la semana era, para la IA, un desconocido, aunque sus pedidos estaban en la base. Desde T-238 el prompt trae, después de "Datos que ya tienes", lo que ese cliente ya le compró al negocio:
+
+- **De dónde sale:** `pedidos.ultimosDeLead()` (el lead conserva su id entre conversaciones; usa el índice `pedidos_lead`), resumido por `comprasAnteriores()` en `engine/compras-anteriores.ts`: hasta 3 pedidos, 5 productos por pedido, con la fecha en la hora del negocio, a nombre de quién quedó, la modalidad y si todavía está en revisión de la tienda. Los rechazados y vencidos no cuentan.
+- **Las reglas van pegadas al dato:** úsalo para atenderlo como a alguien que vuelve (sugerir la misma talla, preguntar si quiere lo mismo), no recites la lista, no des por hecho que quiere repetir, nunca agregues nada al pedido sin que lo pida, y los precios y la disponibilidad son los de hoy. Agregar sin que lo pidan es una falla que bloquea el examen, y el examen tiene dos casos para esto (`sint-vuelve-lo-mismo`, `sint-vuelve-otra-cosa`, con `clienteQueVuelve`).
+- **Costo:** unos 100 a 150 tokens más, y solo para clientes que ya compraron: menos de 1 COP por consulta. Va en la parte del prompt que cambia por mensaje, así que no rompe lo que Google cobra más barato (T-208b).
+- **Por qué no Mem0:** lo útil para vender son datos ordenados que ya están en Supabase, no recuerdos sueltos de la charla; Mem0 pediría una llamada extra a la IA por mensaje y mandar los datos de los clientes a otra empresa.
+
 ## Registro de cada turno (T-237)
 
 Los logs de arriba sirven para depurar en el momento, pero se pierden con cada reinicio del contenedor. Desde T-237 cada mensaje que atiende el webhook de WhatsApp deja una fila en `turnos_ia` (migración 0041):

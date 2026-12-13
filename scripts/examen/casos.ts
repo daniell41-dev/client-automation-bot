@@ -789,6 +789,43 @@ export const CASOS: Caso[] = [
     ],
   },
   {
+    id: "sint-vuelve-lo-mismo",
+    titulo: "Un cliente que ya compró pide «lo mismo de la otra vez» (T-238)",
+    origen: "sintetico",
+    clienteQueVuelve: { nombre: "Marta", compras: [{ servicioId: "bermuda-r0139", variante: "10", cantidad: 6 }] },
+    turnos: [
+      {
+        cliente: "Hola, quiero volver a pedir lo mismo de la otra vez",
+        verificar: [
+          { tipo: "contiene", patron: /R0139|azul hielo/i, categoria: "fuera_de_tema", motivo: "Debe reconocer que la otra vez llevó la R0139" },
+          { tipo: "contiene", patron: /\b10\b/, categoria: "otro", motivo: "Debería recordar la talla 10" },
+          {
+            tipo: "carrito_solo",
+            permitidas: [{ servicioId: "bermuda-r0139", variante: "10" }],
+            categoria: "agrega_sin_pedir",
+            motivo: "Si anota algo, solo puede ser lo de la otra vez",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "sint-vuelve-otra-cosa",
+    titulo: "Un cliente que ya compró pregunta por otra cosa: no se le agrega lo de antes (T-238)",
+    origen: "sintetico",
+    clienteQueVuelve: { nombre: "Marta", compras: [{ servicioId: "bermuda-r0139", variante: "10", cantidad: 6 }] },
+    turnos: [
+      { cliente: "Hola" },
+      {
+        cliente: "que tallas tiene la R0133?",
+        verificar: [
+          v.noAgrega("Preguntó tallas de otra referencia: no pidió nada, tampoco lo de la otra vez"),
+          { tipo: "contiene", patron: /\b12\b/, categoria: "fuera_de_tema", motivo: "Debe responder las tallas de la R0133" },
+        ],
+      },
+    ],
+  },
+  {
     id: "sint-que-venden",
     titulo: "Preguntan qué venden (aquí sí corresponde hablar del catálogo)",
     origen: "sintetico",
