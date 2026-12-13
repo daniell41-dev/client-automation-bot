@@ -6,6 +6,11 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.34.1] — 2026-12-13
+
+### Asistente
+- **El aviso de los datos después del pago trae los datos (T-239).** En la prueba de Tienda virtual, a la dueña le llegó "Motivo: ya mandó los datos que se le piden después del pago", pero sin el perfil ni el código. Como no le había escrito al número del negocio en las últimas 24 horas, Meta solo entrega la plantilla de aviso, y su motivo era un texto fijo: los datos iban en el mensaje completo, que en ese caso no llega. Ahora el motivo los lleva en una línea, con el producto una vez por grupo: "ya mandó sus datos del pedido #4: Netflix · Perfil: Carla · Código: 4821".
+
 ## [1.34.0] — 2026-12-13
 
 ### Asistente

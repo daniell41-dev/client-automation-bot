@@ -123,6 +123,11 @@ describe("T-154: datos después del pago", () => {
       }),
     ]);
     expect(repo.leads[0].datosPostPago?.respuestas).toEqual(["Carla", "4821"]);
+    // T-239: con la ventana de 24h cerrada solo llega la plantilla; los datos
+    // tienen que ir en ella, no solo en el texto.
+    expect((avisos[0] as OutgoingMessage & { plantillaParams?: string[] }).plantillaParams?.[2]).toBe(
+      "ya mandó sus datos del pedido #1: Perfil: Carla · Código: 4821",
+    );
   });
 
   it("«empezar de nuevo» corta las preguntas y no le llega nada a la dueña", async () => {
