@@ -11,6 +11,7 @@ import type {
   NegocioRow,
   SessionRow,
   SupabaseDb,
+  TurnoRow,
 } from "@/core/storage/adapters/supabase/api";
 
 /** Fila acumulada de `uso_ia`, espejo de la migración 0005. */
@@ -77,6 +78,8 @@ export function makeFakeSupabaseDb(): FakeSupabaseDb {
   const duenaEscribio = new Map<string, string>();
   // T-199b: preguntas sin respuesta guardadas (para las pruebas).
   const preguntas: { negocio_id: string; contacto: string; cliente: string | null; pregunta: string }[] = [];
+  // T-237: turnos guardados, con su fecha (para probar el borrado de los viejos).
+  const turnos: (TurnoRow & { created_at: string })[] = [];
   const wompiCredenciales = new Map<string, WompiCredenciales>();
 
   return {
@@ -385,6 +388,14 @@ export function makeFakeSupabaseDb(): FakeSupabaseDb {
       preguntas.push(row);
     },
 
+    async insertTurno(row) {
+      turnos.push({ ...row, created_at: new Date().toISOString() });
+    },
+
+    async deleteTurnosAntesDe(iso) {
+      for (let i = turnos.length - 1; i >= 0; i--) if (turnos[i].created_at < iso) turnos.splice(i, 1);
+    },
+
     async updatePedidoCodigoRetiro(id, codigo) {
       const pedido = pedidos.find((p) => p.id === id);
       if (!pedido) throw new Error(`No existe el pedido ${id}`);
@@ -430,6 +441,13 @@ export function makeFakeSupabaseDb(): FakeSupabaseDb {
       const comprobante = comprobantes.find((c) => c.id === id);
       if (!comprobante) throw new Error(`No existe el comprobante ${id}`);
       comprobante.estado = estado as ComprobanteRow["estado"];
+    },
+
+    async selectUltimosPedidosDeLead(leadId, limite) {
+      return pedidos
+        .filter((p) => p.lead_id === leadId)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.numero - a.numero)
+        .slice(0, limite);
     },
 
     async selectPedidosAbiertosDeLead(leadId, estadosCerrados) {

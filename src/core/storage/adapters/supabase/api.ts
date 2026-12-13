@@ -56,6 +56,25 @@ export interface LeadRow {
   negocio_id?: string | null;
 }
 
+/** T-237: fila de `turnos_ia` (migración 0041) al insertarla. */
+export interface TurnoRow {
+  negocio_id: string;
+  contacto: string;
+  canal: string;
+  mensaje: string;
+  respuesta: string;
+  modo: "agente" | "guiado";
+  motivo_fallback: string | null;
+  modelo: string | null;
+  acciones: string[];
+  bloqueos: string[];
+  reemplazada: boolean;
+  llamadas: number;
+  tokens_in: number;
+  tokens_out: number;
+  ms: number;
+}
+
 /** Fila de la tabla `sesiones`. */
 export interface SessionRow {
   business_slug: string;
@@ -277,6 +296,8 @@ export interface SupabaseDb {
   updatePedidoEstado(id: string, estado: string): Promise<void>;
   /** Pedidos del lead que no están en `estados_cerrados`, el más reciente primero. */
   selectPedidosAbiertosDeLead(leadId: string, estadosCerrados: string[]): Promise<PedidoRow[]>;
+  /** T-238: los últimos pedidos del lead, del más nuevo al más viejo (usa el índice `pedidos_lead`). */
+  selectUltimosPedidosDeLead(leadId: string, limite: number): Promise<PedidoRow[]>;
   /** T-31 */
   selectPedidoById(id: string): Promise<PedidoRow | null>;
   selectPedidoPorNumero(negocioId: string, numero: number): Promise<PedidoRow | null>;
@@ -299,6 +320,10 @@ export interface SupabaseDb {
   selectDuenaEscribio(negocioId: string): Promise<string | null>;
   /** T-199b: una pregunta que el asistente no supo responder (migración 0039). */
   insertPregunta(row: { negocio_id: string; contacto: string; cliente: string | null; pregunta: string }): Promise<void>;
+  /** T-237: un turno del asistente (migración 0041). */
+  insertTurno(row: TurnoRow): Promise<void>;
+  /** T-237: borra los turnos anteriores a esa fecha (los 30 días de retención). */
+  deleteTurnosAntesDe(iso: string): Promise<void>;
   /** T-39: vía `reclamar_aviso_resumen` (migración 0020). */
   claimAvisoResumen(negocioId: string, minutos: number): Promise<boolean>;
   updateComprobanteEstado(id: string, estado: string): Promise<void>;
@@ -619,6 +644,17 @@ class RealSupabaseDb implements SupabaseDb {
     if (error) throw error;
   }
 
+  async selectUltimosPedidosDeLead(leadId: string, limite: number): Promise<PedidoRow[]> {
+    const { data, error } = await this.client
+      .from("pedidos")
+      .select("*")
+      .eq("lead_id", leadId)
+      .order("created_at", { ascending: false })
+      .limit(limite);
+    if (error) throw error;
+    return (data as PedidoRow[] | null) ?? [];
+  }
+
   async selectPedidosAbiertosDeLead(leadId: string, estadosCerrados: string[]): Promise<PedidoRow[]> {
     const { data, error } = await this.client
       .from("pedidos")
@@ -696,6 +732,16 @@ class RealSupabaseDb implements SupabaseDb {
 
   async insertPregunta(row: { negocio_id: string; contacto: string; cliente: string | null; pregunta: string }): Promise<void> {
     const { error } = await this.client.from("preguntas_sin_respuesta").insert(row);
+    if (error) throw error;
+  }
+
+  async insertTurno(row: TurnoRow): Promise<void> {
+    const { error } = await this.client.from("turnos_ia").insert(row);
+    if (error) throw error;
+  }
+
+  async deleteTurnosAntesDe(iso: string): Promise<void> {
+    const { error } = await this.client.from("turnos_ia").delete().lt("created_at", iso);
     if (error) throw error;
   }
 

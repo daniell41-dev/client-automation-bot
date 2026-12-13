@@ -106,6 +106,13 @@ export interface PedidoRepository {
    */
   abiertoDeLead(leadId: string): Promise<Pedido | null>;
 
+  /**
+   * T-238: los últimos pedidos del lead (en cualquier estado), del más nuevo
+   * al más viejo. El lead conserva su id entre conversaciones, así que esto
+   * es lo que el cliente le compró al negocio (ver `compras-anteriores.ts`).
+   */
+  ultimosDeLead(leadId: string, limite: number): Promise<Pedido[]>;
+
   /** T-31: un pedido por id (el que viaja en el botón del aviso), o `null`. */
   obtener(id: string): Promise<Pedido | null>;
 

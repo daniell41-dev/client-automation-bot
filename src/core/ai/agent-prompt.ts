@@ -305,6 +305,27 @@ function buildDatosConocidos(input: AgentTurnInput): string {
 }
 
 /**
+ * T-238: lo que el cliente ya compró. Va en la parte que cambia en cada
+ * mensaje (al final), para no romper el principio repetido que Google cobra
+ * más barato (T-208b). Las reglas de uso van pegadas al dato: sin ellas la
+ * IA tendía a recitar el historial o a dar por hecho que quiere lo mismo, y
+ * agregar al carrito algo que el cliente no pidió es una falla que bloquea
+ * el examen (docs/23 §6).
+ */
+function buildComprasAnterioresBlock(input: AgentTurnInput): string {
+  const compras = input.comprasAnteriores ?? [];
+  if (compras.length === 0) return "";
+  const lineas = compras.map((c) => {
+    const mas = c.masProductos > 0 ? ` y ${c.masProductos} producto(s) más` : "";
+    const entrega = c.modalidad ? ` (${c.modalidad})` : "";
+    const estado = c.sinConfirmar ? " [todavía en revisión de la tienda]" : "";
+    const nombre = c.cliente ? `, a nombre de ${c.cliente}` : "";
+    return `- ${c.fecha}${nombre}: ${c.productos.join(", ")}${mas}${entrega}${estado}`;
+  });
+  return `\n\nEste cliente ya le compró al negocio (de lo más reciente a lo más antiguo):\n${lineas.join("\n")}\nÚsalo para atenderlo como a alguien que vuelve: si pide algo parecido, puedes sugerirle la misma talla o preguntarle si quiere lo mismo de la otra vez. No le recites esta lista, no des por hecho que quiere repetir y nunca agregues nada al pedido sin que lo pida en este mensaje. Los precios y la disponibilidad de hoy son los del catálogo de arriba, no los de esas compras.`;
+}
+
+/**
  * Aviso destacado cuando la cita/pedido YA está confirmada. Sin esto la IA
  * no tiene forma de saberlo y vuelve a pedir datos o a re-confirmar algo
  * que el cliente ya cerró.
@@ -439,7 +460,7 @@ ${buildCatalogHeader(input)}
 ${buildLeyendaCatalogo(input)}
 ${buildCatalogBlock(input)}
 
-Datos que ya tienes de este cliente: ${buildDatosConocidos(input)}.${buildConfirmadoBlock(input)}${buildEsperandoAprobacionBlock(input)}${buildOffTopicNote(input)}`;
+Datos que ya tienes de este cliente: ${buildDatosConocidos(input)}.${buildComprasAnterioresBlock(input)}${buildConfirmadoBlock(input)}${buildEsperandoAprobacionBlock(input)}${buildOffTopicNote(input)}`;
   return `${fijo}
 
 ${delNegocio}

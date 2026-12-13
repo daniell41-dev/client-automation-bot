@@ -32,10 +32,12 @@ import {
   createMessageDedupeRepository,
   createPaymentGateway,
   createSessionRepository,
+  createTurnoRepository,
   createVentanaDuenaRepository,
   createWhatsAppUsageRepository,
 } from "@/core/storage/factory";
 import { ventanaAbierta } from "@/core/storage/ventana-duena-repository";
+import { armarTurno, medirUso } from "@/core/storage/turno-repository";
 import { createLLMProvider } from "@/core/ai/factory";
 import { consultarTopeIa } from "@/core/ia/tope";
 import { handleIncoming, handleOwnerApproval } from "@/core/handle";
@@ -240,7 +242,9 @@ export async function processWebhookPayload(payload: unknown): Promise<void> {
       if (tope.agotado) {
         console.warn(`[IA] ${business.slug}: tope del mes alcanzado (${tope.usadas}/${tope.tope}); responde sin IA`);
       }
-      const llm = tope.agotado ? null : createLLMProvider({ repo: usoIa, negocio: negocioUso });
+      // T-237: el gasto de IA de ESTE turno, para el registro (sigue sumando en uso_ia igual).
+      const medidor = medirUso(usoIa);
+      const llm = tope.agotado ? null : createLLMProvider({ repo: medidor.repo, negocio: negocioUso });
 
       const repo = createLeadRepository(business, resolved.negocioId);
       const sessionRepo = llm
@@ -367,7 +371,8 @@ export async function processWebhookPayload(payload: unknown): Promise<void> {
             })
           : channel;
 
-      const { messages: replies, consultasTienda } = await handleIncoming(
+      const inicioTurno = Date.now();
+      const resultado = await handleIncoming(
         message,
         business,
         repo,
@@ -383,6 +388,8 @@ export async function processWebhookPayload(payload: unknown): Promise<void> {
         paymentGateway,
         pedidos,
       );
+      const { messages: replies, consultasTienda } = resultado;
+      const msTurno = Date.now() - inicioTurno;
 
       // T-199b: lo que el asistente no supo responder queda en Preguntas del
       // portal. Si falla, solo se pierde la lista: la dueña ya recibió el aviso.
@@ -406,6 +413,24 @@ export async function processWebhookPayload(payload: unknown): Promise<void> {
         if (fotos.length > 0 && sessionRepo) {
           await anotarFotos(sessionRepo, message, fotos).catch((err: unknown) => console.error("[WhatsApp] no se pudo anotar las fotos enviadas:", err));
         }
+      }
+
+      // T-237: el registro del turno, DESPUÉS de mandar la respuesta: el
+      // cliente no espera por esta escritura. Solo con negocio en Supabase
+      // (la tabla pide su UUID), y si falla solo se pierde el registro.
+      if (resolved.negocioId) {
+        await createTurnoRepository()
+          .registrar(
+            armarTurno({
+              negocio: resolved.negocioId,
+              mensaje: message,
+              resultado,
+              modelo: llm?.model,
+              uso: medidor.total,
+              ms: msTurno,
+            }),
+          )
+          .catch((err: unknown) => console.error("[Turnos] no se pudo guardar el turno (¿falta la migración 0041?):", err));
       }
     }
   } catch (err) {

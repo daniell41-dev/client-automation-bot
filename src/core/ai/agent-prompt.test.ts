@@ -683,3 +683,24 @@ describe("buildAgentSystemPrompt — lo fijo primero (T-208b)", () => {
     expect(buildAgentSystemPrompt({ ...baseInput, tieneFotos: false })).not.toContain('"mostrar_foto"');
   });
 });
+
+describe("buildAgentSystemPrompt — compras anteriores (T-238)", () => {
+  it("sin compras no agrega nada", () => {
+    expect(buildAgentSystemPrompt(baseInput)).not.toContain("ya le compró al negocio");
+  });
+
+  it("lista lo que compró, con las reglas de uso pegadas, al final (después del catálogo)", () => {
+    const prompt = buildAgentSystemPrompt({
+      ...baseInput,
+      comprasAnteriores: [
+        { fecha: "13 nov 2026", productos: ["2 × Jean recto Ref R0002 · Talla 10"], masProductos: 2, modalidad: "Envío nacional", cliente: "Marta", sinConfirmar: false },
+        { fecha: "2 nov 2026", productos: ["1 × Uñas"], masProductos: 0, sinConfirmar: true },
+      ],
+    });
+    expect(prompt).toContain("- 13 nov 2026, a nombre de Marta: 2 × Jean recto Ref R0002 · Talla 10 y 2 producto(s) más (Envío nacional)");
+    expect(prompt).toContain("- 2 nov 2026: 1 × Uñas [todavía en revisión de la tienda]");
+    expect(prompt).toContain("nunca agregues nada al pedido sin que lo pida");
+    // Va en la parte que cambia por mensaje: después del catálogo, para no romper el caché (T-208b).
+    expect(prompt.indexOf("ya le compró al negocio")).toBeGreaterThan(prompt.indexOf('id="limpieza-facial"'));
+  });
+});

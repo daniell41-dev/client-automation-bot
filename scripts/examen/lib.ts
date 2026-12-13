@@ -87,6 +87,12 @@ export interface Caso {
    * si ya se hubieran vendido. Sin esto, el inventario arranca igual al Catálogo.
    */
   inventario?: Record<string, number>;
+  /**
+   * T-238: el cliente ya le compró a la tienda antes (pedidos entregados).
+   * Sin esto cada caso es un cliente nuevo y el examen no vería si la IA usa
+   * bien lo que compró (o si lo agrega al carrito sin que lo pida).
+   */
+  clienteQueVuelve?: { nombre?: string; compras: { servicioId: string; variante?: string; cantidad: number }[] };
   turnos: Turno[];
 }
 
@@ -240,6 +246,9 @@ export function revisarCasos(casos: Caso[], servicioIds: string[]): string[] {
     if (vistos.has(c.id)) errores.push(`caso repetido: ${c.id}`);
     vistos.add(c.id);
     if (c.turnos.length === 0) errores.push(`${c.id}: no tiene turnos`);
+    for (const compra of c.clienteQueVuelve?.compras ?? []) {
+      if (!servicioIds.includes(compra.servicioId)) errores.push(`${c.id}: compra de un producto inexistente ${compra.servicioId}`);
+    }
     for (const t of c.turnos) {
       for (const v of t.verificar ?? []) {
         const lineas = v.tipo === "carrito_sin" ? [v.linea] : v.tipo === "carrito_solo" ? v.permitidas : [];

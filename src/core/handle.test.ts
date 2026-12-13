@@ -981,7 +981,7 @@ describe("handleIncoming — modo agente", () => {
       acciones: [],
     }));
 
-    const { messages: replies, modo, motivoFallback } = await handleIncoming(
+    const { messages: replies, modo, motivoFallback, diagnostico } = await handleIncoming(
       msg("Hola"),
       configConPersona,
       repo,
@@ -995,6 +995,34 @@ describe("handleIncoming — modo agente", () => {
     expect(replies[0].text).toBe("¡Hola! ¿Qué servicio te interesa?");
     expect(modo).toBe("agente");
     expect(motivoFallback).toBeUndefined();
+    // T-237: el diagnóstico del agente llega hasta el canal, para el registro de turnos.
+    expect(diagnostico).toEqual({ acciones: [], bloqueos: [], reemplazada: false });
+  });
+
+  it("T-238: la IA ve lo que el cliente ya compró (y un pedido rechazado no cuenta)", async () => {
+    const repo = new InMemoryRepo();
+    const sessionRepo = new SessionMemoryRepository();
+    const pedidos = new SupabasePedidoRepository(makeFakeSupabaseDb());
+    const vistas: AgentTurnInput[] = [];
+    const { llm } = fakeAgentLLM(async (input) => {
+      vistas.push(input);
+      return { respuesta: "¡Hola de nuevo!", acciones: [] };
+    });
+    const turno = (texto: string) =>
+      handleIncoming(msg(texto), configConPersona, repo, new Date(), llm, sessionRepo, undefined, undefined, undefined, "neg-1", undefined, undefined, undefined, pedidos);
+
+    await turno("Hola");
+    // Primera vez: no hay compras.
+    expect(vistas[0].comprasAnteriores).toBeUndefined();
+
+    const leadId = repo.leads[0].id;
+    const base = { negocio: "neg-1", leadId, contacto: repo.leads[0].contact, total: 120000, moneda: "COP" };
+    await pedidos.crear({ ...base, estado: "entregado", items: [{ serviceId: "limpieza-facial", nombre: "Limpieza facial", cantidad: 1, precioUnitario: 120000 }] });
+    await pedidos.crear({ ...base, estado: "rechazado", items: [{ serviceId: "unas", nombre: "Uñas", cantidad: 1, precioUnitario: 60000 }] });
+
+    await turno("Quiero lo mismo de la otra vez");
+    expect(vistas[1].comprasAnteriores).toHaveLength(1);
+    expect(vistas[1].comprasAnteriores![0].productos).toEqual(["1 × Limpieza facial"]);
   });
 
   it("sin sessionRepo, no usa el agente (cae al motor determinista puro, sin reformular)", async () => {

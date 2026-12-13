@@ -8,6 +8,7 @@ import type { ConversationTurn, DiaAtencion, ModoItem, PersonaConfig, QuickRule 
 import type { AgentResponse } from "@/core/ai/agent-schema";
 import type { ImageDescription } from "@/core/ai/image-schema";
 import type { PaymentReceiptDescription } from "@/core/ai/payment-receipt-schema";
+import type { CompraAnterior } from "@/core/engine/compras-anteriores";
 
 export interface LLMContext {
   businessName: string;
@@ -195,6 +196,11 @@ export interface AgentTurnInput {
    */
   cerradoHasta?: string;
   lead: AgentLeadState;
+  /**
+   * T-238: lo que este cliente ya le compró al negocio (los últimos pedidos),
+   * para que lo atienda como a alguien que vuelve. Vacío o ausente si es nuevo.
+   */
+  comprasAnteriores?: CompraAnterior[];
   /**
    * T-121: el negocio tiene catálogo en PDF. El sistema lo manda solo cuando
    * el cliente lo pide; la IA tiene que saberlo para no decir que no hay.

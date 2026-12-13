@@ -6,6 +6,17 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+## [1.34.0] — 2026-12-13
+
+### Asistente
+- **La IA recuerda lo que el cliente ya compró (T-238).** El asistente solo recordaba los últimos 10 mensajes, que se borran a las 24 horas sin hablar: un cliente que volvía a la semana era un desconocido, aunque sus pedidos estaban guardados. Ahora la IA ve sus últimos 3 pedidos (sin los rechazados ni los vencidos): la fecha, a nombre de quién, los productos con su talla y cómo los recibió. Si pide "lo mismo de la otra vez", le dice qué llevó y en qué talla, con el precio y las unidades de hoy, y pregunta antes de anotarlo; si pregunta por otra cosa, no se le agrega lo de antes. Cuesta menos de 1 peso de IA por consulta y solo para clientes que ya compraron. El examen suma dos casos con un cliente que vuelve: 6 de 6 aprueban con la IA real.
+
+### Back office
+- **Back office → Respuestas: qué respondió el asistente en cada chat (T-237).** Cada mensaje que atiende el asistente por WhatsApp queda registrado: lo que escribió el cliente, lo que se le respondió, si respondió la IA o el motor guiado y por qué, las acciones que propuso la IA, si el filtro frenó un precio o un dato inventado, los tokens y la demora. Arriba, el resumen de los últimos 7 días; abajo, los últimos 100 mensajes, con el atajo "Solo los que tuvieron problemas", que es de donde salen los casos nuevos del examen. Se guarda 30 días, lo ve solo el administrador y no gasta IA extra. Necesita la migración `0041_turnos_ia.sql`.
+
+### Portal
+- **El número de avisos tiene que llevar el código del país (T-236).** En la prueba de Tienda virtual, el asistente tomó el nombre del perfil y el código, pero a la dueña no le llegó el aviso: su número estaba guardado como "3138306315", sin el 57, y Meta no entrega a un número sin código de país. El error quedaba en el servidor y nadie se enteraba; tampoco le llegaban los pedidos por aprobar ni los comprobantes. Ahora Configuración → Notificaciones no guarda un número sin código del país y lo dice ("57 en Colombia, 58 en Venezuela"); un número ya guardado así se marca en amarillo al abrir la pantalla, y en el Resumen el paso "WhatsApp para avisos" no aparece como hecho. No se completa solo porque no se sabe el país: Tienda virtual cobra en bolívares y su dueña tiene un celular colombiano.
+
 ## [1.33.0] — 2026-12-12
 
 ### Asistente
