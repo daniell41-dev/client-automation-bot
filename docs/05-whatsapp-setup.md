@@ -457,13 +457,34 @@ celular y el asistente responde por la API **en el mismo número**. Condiciones 
 - El **número de avisos** de la dueña (`Configuración → Aviso por WhatsApp`) tiene que
   seguir siendo **otro número** (su WhatsApp personal), no el del negocio.
 
-### Que el asistente no le conteste encima a la dueña (T-233)
+### Que el asistente no le conteste encima a la dueña (T-233, T-240)
 
 Cada mensaje que la dueña manda desde la app llega al webhook como un **eco**
-(`smb_message_echoes`). El asistente lo usa para **pausarse en ese chat por 12 horas**,
-igual que "Tomar chat" en Conversaciones del portal: la pausa se renueva con cada mensaje
-de ella y se puede devolver antes desde el portal. Lo que ella escribió queda en el
-historial de esa conversación.
+(`smb_message_echoes`). El asistente lo usa para **pausarse en ese chat** y guarda lo que
+ella escribió en el historial, marcado como suyo (`autor: "duena"`): la IA lo ve como
+dicho por una persona del negocio y respeta lo que ella prometió.
+
+**Cuándo vuelve a atender (T-240).** Escribir desde la app no dice cuándo terminó la
+dueña; lo único que se sabe es cuánto lleva sin escribir. Por eso:
+
+- Cada mensaje suyo pausa el chat por `relevoMinutos` (Portal → Configuración →
+  Asistente: 15 min, 30 min, 1 h, 2 h o 12 h; **1 h** por defecto) y la pausa se renueva
+  con cada mensaje. Lo que el cliente escriba mientras tanto se guarda sin respuesta.
+- Si la pausa vence y el último mensaje del chat es del cliente, el cron de cada 15 min
+  (`/api/cron/seguimientos`) le contesta por el mismo camino que un mensaje nuevo, con
+  todo lo que dejó en un solo mensaje y sin volver a saludar
+  (`src/core/engine/relevo.ts`). No contesta un cierre ("gracias", "ok", 👍), algo que
+  es solo una foto o un audio, ni algo de más de 2 horas después de vencer la pausa.
+- "Tomar chat" en el portal y "quiero hablar con una persona" siguen siendo la pausa
+  larga de **12 horas**: un eco nunca la acorta, y al vencer no se retoma sola.
+- Si la charla la empezó ella (alguien que nunca le escribió al asistente, como un
+  proveedor), la pausa es de 12 horas y el asistente no entra solo.
+- Si la dueña escribe mientras la IA está pensando la respuesta, esa respuesta no sale.
+
+Los mensajes automáticos de la app (bienvenida y ausencia) muy probablemente también
+llegan como eco, y Meta no los distingue: hay que **apagarlos** en la app (ver
+`24-alta-de-clientes.md` §8). Los mensajes que manda el asistente por la API no generan
+eco: Meta solo manda ecos de la app y de los dispositivos vinculados.
 
 Para que Meta mande los ecos: **App de Meta → WhatsApp → Configuración → Campos de
 webhook** → suscribir, además de `messages`:
@@ -525,4 +546,5 @@ negocio. **No** registra el número (`/register`): en coexistencia ya está regi
 5. En el portal del negocio: número de avisos = el WhatsApp **personal** de la dueña.
    Activar el asistente cuando ella esté lista (el negocio nace en pausa).
 6. Prueba: escribir desde otro celular (responde el asistente); la dueña contesta desde
-   la app y el cliente vuelve a escribir (el asistente ya no contesta: T-233).
+   la app y el cliente vuelve a escribir (el asistente ya no contesta: T-233; retoma
+   cuando ella lleva una hora sin escribir: T-240).

@@ -71,6 +71,7 @@ export default async function ConfiguracionPage({
       initialAvisos={config.avisos}
       catalogoPdf={config.catalogoPdf}
       initialSeguimientos={config.seguimientos}
+      initialRelevoMinutos={config.relevoMinutos}
       initialCatalogo={config.catalogo}
       initialModoVenta={modoDeVenta(config)}
       initialResumenDiario={config.resumenDiario}

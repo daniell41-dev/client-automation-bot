@@ -439,3 +439,14 @@ describe("T-235: datos después del pago por producto", () => {
     expect(parseBusinessConfig(conDatos([{ etiqueta: "X", pregunta: "X", codigo4: true, correo: true }]))).toBeNull();
   });
 });
+
+describe("parseBusinessConfig — relevoMinutos (T-240)", () => {
+  it("acepta los tiempos de la pantalla y la config sin el campo", () => {
+    expect(parseBusinessConfig({ ...esteticaBella, relevoMinutos: 30 })?.relevoMinutos).toBe(30);
+    expect(parseBusinessConfig(esteticaBella)?.relevoMinutos).toBeUndefined();
+  });
+
+  it("rechaza un tiempo que no está en la lista", () => {
+    expect(parseBusinessConfig({ ...esteticaBella, relevoMinutos: 5 })).toBeNull();
+  });
+});

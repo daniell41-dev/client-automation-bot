@@ -43,6 +43,8 @@ export interface LeadRow {
   no_contactar?: boolean | null;
   /** T-155 (migración 0033). */
   atencion_humana_desde?: string | null;
+  /** T-240 (migración 0042): fin de la pausa corta de cuando la dueña escribe desde la app. */
+  atencion_humana_hasta?: string | null;
   /** T-164 (migración 0035). */
   moneda_pago?: string | null;
   /** T-154 (migración 0037). */

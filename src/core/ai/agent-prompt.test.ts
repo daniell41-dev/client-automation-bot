@@ -230,6 +230,24 @@ describe("buildAgentUserMessage", () => {
   it("marca el inicio de conversación cuando no hay historial", () => {
     const msg = buildAgentUserMessage(baseInput);
     expect(msg).toContain("(inicio de conversación)");
+    // T-240: la nota de la dueña solo va cuando ella escribió.
+    expect(msg).not.toContain("persona del negocio");
+  });
+
+  it("T-240: lo que la dueña escribió desde la app va como de una persona del negocio, y lo que prometió vale", () => {
+    const msg = buildAgentUserMessage({
+      ...baseInput,
+      history: [
+        { role: "user", text: "¿Me hacen descuento?", timestamp: "" },
+        { role: "assistant", text: "Te lo dejo en 80 mil", timestamp: "", autor: "duena" },
+        { role: "user", text: "ok", timestamp: "" },
+      ],
+      message: "¿y llega mañana?",
+    });
+    expect(msg).toContain("Equipo de Estética Bella (persona): Te lo dejo en 80 mil");
+    expect(msg).not.toContain("Isabella: Te lo dejo en 80 mil");
+    expect(msg).toMatch(/Lo que prometió .* vale: no lo contradigas/);
+    expect(msg).toMatch(/no vuelvas a saludar/);
   });
 });
 

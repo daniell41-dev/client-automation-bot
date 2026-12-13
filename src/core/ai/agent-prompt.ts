@@ -476,20 +476,29 @@ Si no corresponde ninguna acción, "acciones" va vacío: [].`;
 
 /** Arma el mensaje de usuario: historial reciente + el mensaje actual del cliente. */
 export function buildAgentUserMessage(input: AgentTurnInput): string {
+  const recientes = input.history.slice(-10);
+  // T-240: lo que la dueña escribió desde la app WhatsApp Business va con su
+  // propio nombre. Si la IA lo leyera como suyo, podría contradecir un precio
+  // o una fecha que prometió una persona, o volver a saludar al retomar.
+  const equipo = `Equipo de ${input.businessName} (persona)`;
   const historyBlock =
-    input.history.length > 0
-      ? input.history
-          .slice(-10)
-          .map((t) => `${t.role === "user" ? "Cliente" : input.persona.name}: ${t.text}`)
+    recientes.length > 0
+      ? recientes
+          .map((t) => `${t.role === "user" ? "Cliente" : t.autor === "duena" ? equipo : input.persona.name}: ${t.text}`)
           .join("\n")
       : "(inicio de conversación)";
+  // Solo cuando aplica, y aquí y no en el prompt de sistema: así no se rompe el
+  // descuento por repetición del prompt (T-208b) en todos los demás chats.
+  const notaEquipo = recientes.some((t) => t.autor === "duena")
+    ? `\n\nLas líneas de «${equipo}» las escribió una persona del negocio desde su WhatsApp. Lo que prometió (precios, fechas, apartados, descuentos) vale: no lo contradigas ni lo repitas, no vuelvas a saludar y sigue desde ahí.`
+    : "";
 
   // T-203: WhatsApp dice a qué foto responde el cliente; sin esto, "talla 12
   // de esta" no tenía a qué referirse.
   const citada = input.fotoCitada
     ? `\n\nEl cliente responde citando la foto de: ${input.fotoCitada.nombre} (id="${input.fotoCitada.id}"). «Esta», «de esta» o «la de la foto» es ese producto.`
     : "";
-  return `Historial reciente:\n${historyBlock}${citada}\n\nMensaje actual del cliente: ${input.message}`;
+  return `Historial reciente:\n${historyBlock}${notaEquipo}${citada}\n\nMensaje actual del cliente: ${input.message}`;
 }
 
 /** Cuántos caracteres del texto crudo del modelo se conservan para loguear un fallo. */

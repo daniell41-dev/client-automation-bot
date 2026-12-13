@@ -122,6 +122,8 @@ const PATCH_KEYS = [
   "seguimientos",
   // Resumen del día por WhatsApp a la dueña (tarjeta de Notificaciones).
   "resumenDiario",
+  // T-240: cuándo retoma el asistente un chat que la dueña atendió desde la app.
+  "relevoMinutos",
 ] as const;
 
 /**
