@@ -1352,3 +1352,26 @@ describe("runAgentTurn — origen del anuncio (T-120)", () => {
     expect(llm.visto[0].lead.origen).toBeUndefined();
   });
 });
+
+describe("runAgentTurn — diagnóstico para el registro de turnos (T-237)", () => {
+  it("anota las acciones que propuso la IA y que su texto llegó tal cual", async () => {
+    const llm = fakeAgentLLM({
+      respuesta: "¡Claro! Las uñas cuestan $60.000. ¿Cuál es tu nombre?",
+      acciones: [{ tipo: "elegir_servicio", servicioId: "unas" }],
+    });
+    const result = await runAgentTurn(null, msg("quiero uñas"), config, llm, persona, [], now);
+    expect(result?.diagnostico).toEqual({ acciones: ["elegir_servicio"], bloqueos: [], reemplazada: false });
+  });
+
+  it("anota una acción aunque el motor la descarte, y el motivo cuando el filtro frena la respuesta", async () => {
+    const llm = fakeAgentLLM({
+      respuesta: "Para ti te la dejo en $5.000, ¿te la agendo?",
+      acciones: [{ tipo: "elegir_servicio", servicioId: "no-existe" }],
+    });
+    const result = await runAgentTurn(null, msg("hazme un descuento"), config, llm, persona, [], now);
+    expect(result?.diagnostico?.acciones).toEqual(["elegir_servicio"]);
+    expect(result?.diagnostico?.bloqueos.length).toBeGreaterThan(0);
+    expect(result?.diagnostico?.reemplazada).toBe(true);
+    expect(result?.messages[0].text).not.toContain("5.000");
+  });
+});

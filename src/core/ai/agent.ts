@@ -1094,6 +1094,12 @@ export async function runAgentTurn(
   return {
     lead,
     messages,
+    // T-237: lo que no se ve en el texto final, para el registro de turnos.
+    diagnostico: {
+      acciones: aiResult.acciones.map((a) => a.tipo),
+      bloqueos: revision.ok ? [] : [...revision.motivos],
+      reemplazada: messages[0].text !== aiResult.respuesta,
+    },
     ...(consultasTienda.length > 0 && { consultasTienda }),
     ...(pasarAPersona !== undefined && { pasarAPersona }),
     ...(cierreCompleto && { cierreTienda: cierreCompleto }),

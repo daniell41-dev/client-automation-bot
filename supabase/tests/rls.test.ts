@@ -105,6 +105,8 @@ describe.skipIf(!TEST_DATABASE_URL)("RLS: rubros, negocios y leads (supabase/mig
     await adminQuery(readSql(MIGRATIONS_DIR, "0008_leads_own_update.sql"));
     // T-127: solo depende de `negocios` y de `is_admin()` (0001).
     await adminQuery(readSql(MIGRATIONS_DIR, "0032_planes.sql"));
+    // T-237: solo depende de `negocios` y de `is_admin()` (0001).
+    await adminQuery(readSql(MIGRATIONS_DIR, "0041_turnos_ia.sql"));
     await adminQuery(readSql(__dirname, "01-grants.sql"));
 
     // Dos clientes; cada uno con SOLO su propio rubro asignado.
@@ -215,6 +217,35 @@ describe.skipIf(!TEST_DATABASE_URL)("RLS: rubros, negocios y leads (supabase/mig
       );
       expect(rows).toHaveLength(1);
       expect(rows[0].state).toBe("recurrente");
+    });
+  });
+
+  describe("registro de turnos (0041, T-237)", () => {
+    beforeAll(async () => {
+      await adminQuery(
+        `insert into public.turnos_ia (negocio_id, contacto, canal, mensaje, respuesta, modo)
+         select id, '5730000001', 'whatsapp', 'hola', 'buenas', 'agente' from public.negocios where slug = 'rls-negocio-a'`,
+      );
+    });
+
+    it("el admin ve los turnos", async () => {
+      const rows = await queryAs(ADMIN, "select contacto from public.turnos_ia");
+      expect(rows).toHaveLength(1);
+    });
+
+    it("la dueña NO ve los turnos de su propio negocio (son datos para revisar la IA, solo admin)", async () => {
+      expect(await queryAs(CLIENTE_A, "select id from public.turnos_ia")).toHaveLength(0);
+      expect(await queryAs(null, "select id from public.turnos_ia")).toHaveLength(0);
+    });
+
+    it("nadie escribe turnos con su sesión: solo el bot, con la service role", async () => {
+      await expect(
+        queryAs(
+          CLIENTE_A,
+          `insert into public.turnos_ia (negocio_id, contacto, canal, modo)
+           select id, '57', 'whatsapp', 'agente' from public.negocios where slug = 'rls-negocio-a'`,
+        ),
+      ).rejects.toThrow(/row-level security/i);
     });
   });
 

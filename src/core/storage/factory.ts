@@ -17,6 +17,9 @@ import type { VentanaDuenaRepository } from "@/core/storage/ventana-duena-reposi
 import type { PreguntaRepository } from "@/core/storage/pregunta-repository";
 import { MemoryPreguntaRepository } from "@/core/storage/adapters/pregunta-memory";
 import { SupabasePreguntaRepository } from "@/core/storage/adapters/supabase/preguntas";
+import type { TurnoRepository } from "@/core/storage/turno-repository";
+import { MemoryTurnoRepository } from "@/core/storage/adapters/turno-memory";
+import { SupabaseTurnoRepository } from "@/core/storage/adapters/supabase/turnos";
 import { MemoryVentanaDuenaRepository } from "@/core/storage/adapters/ventana-duena-memory";
 import { SupabaseVentanaDuenaRepository } from "@/core/storage/adapters/supabase/ventana-duena";
 import type { InventoryRepository } from "@/core/storage/inventory-repository";
@@ -180,6 +183,12 @@ export async function getWompiEventsSecret(negocioId: string | undefined): Promi
 export function createPreguntaRepository(): PreguntaRepository {
   const db = createSupabaseDb();
   return db ? new SupabasePreguntaRepository(db) : new MemoryPreguntaRepository();
+}
+
+/** T-237: registro de turnos del asistente — Supabase > memoria (desarrollo local). */
+export function createTurnoRepository(): TurnoRepository {
+  const db = createSupabaseDb();
+  return db ? new SupabaseTurnoRepository(db) : new MemoryTurnoRepository();
 }
 
 /** T-59: cuándo escribió la dueña — Supabase > memoria (desarrollo local). */

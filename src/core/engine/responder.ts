@@ -25,6 +25,7 @@ import type {
   Service,
 } from "@/core/types";
 import { render, type TemplateVars } from "@/core/engine/templating";
+import type { DiagnosticoTurno } from "@/core/storage/turno-repository";
 import {
   matchService,
   matchRule,
@@ -80,6 +81,8 @@ export interface RespondResult {
   cierreTienda?: DatosCierre;
   /** Mensajes a enviar al cliente, en orden. */
   messages: OutgoingMessage[];
+  /** T-237: qué propuso la IA y si el código cambió su respuesta (solo el modo agente). */
+  diagnostico?: DiagnosticoTurno;
   /**
    * `true` cuando el motor NO reconoció el mensaje (cayó al fallback, o no
    * matcheó ninguna modalidad de entrega). `handleIncoming` usa esta señal
