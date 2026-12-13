@@ -29,7 +29,7 @@ import { pausarSiCatalogoVacio, puedeActivarse, quitarProductos } from "@/core/c
 import { combinarCatalogo, MAX_FILAS_IMPORTACION } from "@/core/catalogo/importar";
 import { esMonedaPrincipal, monedasExtraDe } from "@/core/moneda";
 import { cambiarModoDeVenta } from "@/core/catalogo/modo-venta";
-import { limpiarTelefono } from "@/core/engine/telefono-duena";
+import { limpiarTelefono, tieneCodigoDePais } from "@/core/engine/telefono-duena";
 import { invalidateBusinessCache } from "@/businesses/business-cache";
 import { cerrarCitaCumplida } from "@/core/engine/appointment-lifecycle";
 import { fromRow, toRow } from "@/core/storage/adapters/supabase/leads";
@@ -195,6 +195,11 @@ export async function guardarConfigParcial(
   // T-173: el número de avisos se guarda solo con dígitos ("+57 300 111 2233"
   // → "573001112233"), que es como WhatsApp manda al remitente.
   if ("notifyPhoneNumber" in patch) merged.notifyPhoneNumber = limpiarTelefono(patch.notifyPhoneNumber as string | undefined);
+  // T-236: sin el código del país, Meta no entrega ningún aviso y la dueña no
+  // se entera (el error queda en el servidor). Mejor no guardar y decírselo.
+  if ("notifyPhoneNumber" in patch && merged.notifyPhoneNumber && !tieneCodigoDePais(merged.notifyPhoneNumber as string)) {
+    return { error: tt.numeroSinCodigoDePais };
+  }
 
   // T-163: las extras nunca repiten la principal (si la dueña cambió la
   // moneda principal a una que estaba marcada como extra, se saca de extras).

@@ -4,6 +4,7 @@
  */
 
 import { cuentasDeConfig } from "@/core/engine/datos-pago";
+import { tieneCodigoDePais } from "@/core/engine/telefono-duena";
 import { contarPorOrigen } from "@/core/engine/origen";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -109,7 +110,8 @@ export default async function ResumenPage({
     // T-42: sin su número, la dueña nunca se entera de un pedido; y si cobra
     // con comprobante, sin datos de pago el bot le pide plata al cliente sin
     // decirle a dónde mandarla.
-    { label: tt.checklist.whatsappAvisos, done: Boolean(config?.notifyPhoneNumber) },
+    // T-236: un número sin código del país no recibe nada: no cuenta como hecho.
+    { label: tt.checklist.whatsappAvisos, done: tieneCodigoDePais(config?.notifyPhoneNumber) },
     ...(config?.pagos?.requiereComprobante
       ? [{ label: tt.checklist.cuentas, done: cuentasDeConfig(config.pagos).length > 0 }]
       : []),

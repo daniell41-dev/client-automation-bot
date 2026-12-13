@@ -13,6 +13,7 @@ import type { FormEvent } from "react";
 import { Sparkles } from "lucide-react";
 import type { BotAIConfig, BusinessConfig, CuentaPago, DatoPostPago, PersonaConfig, TipoCuentaPago, Trato } from "@/core/types";
 import { cuentasDeConfig } from "@/core/engine/datos-pago";
+import { tieneCodigoDePais } from "@/core/engine/telefono-duena";
 import { personaSchema } from "@/core/config-schema";
 import {
   actualizarWhatsapp,
@@ -889,6 +890,10 @@ export function ConfiguracionEditor({
             placeholder={tc.notificaciones.numeroEjemplo}
           />
           <p className="mt-1.5 text-xs text-ink-soft">{tc.notificaciones.ayudaNumero}</p>
+          {/* T-236: el número ya guardado sin código del país se marca al abrir, no solo al guardar. */}
+          {notifyPhoneNumber.trim() && !tieneCodigoDePais(notifyPhoneNumber) && (
+            <p className="mt-1.5 rounded-[10px] bg-warn-bg px-3 py-2 text-xs text-warn-ink">{tc.notificaciones.faltaCodigoPais}</p>
+          )}
         </div>
         {/* Resumen del día al cierre (core/engine/ventas-del-dia.ts). */}
         <div className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-line p-3">
