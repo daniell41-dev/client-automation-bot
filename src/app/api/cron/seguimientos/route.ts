@@ -1,7 +1,8 @@
 /**
  * T-106: la llama un cron del VPS cada 15 minutos (ver docs/19-vps.md →
  * "Seguimiento automático"). Recorre los negocios con WhatsApp conectado y
- * los seguimientos encendidos, y manda los que tocan. Qué y cuándo lo decide
+ * los seguimientos encendidos, y manda los que tocan. T-240: en la misma
+ * corrida retoma los chats que la dueña dejó de atender desde la app. Qué y cuándo lo decide
  * `core/engine/seguimientos.ts`; esta ruta solo arma el canal y la base.
  *
  * Protegida con `CRON_SECRET` (cabecera `Authorization: Bearer …`): es
@@ -15,6 +16,11 @@ import { parseBusinessConfig } from "@/core/config-schema";
 import { WhatsAppChannel } from "@/core/channels/whatsapp/send";
 import { procesarSeguimientos } from "@/core/engine/seguimientos";
 import { procesarResumenDiario, type PedidoVenta } from "@/core/engine/ventas-del-dia";
+import { idDeRelevo, retomarChats } from "@/core/engine/relevo";
+import { olvidarPausaVencida } from "@/core/engine/atencion-humana";
+import { payloadDeTexto } from "@/core/channels/whatsapp/parse";
+// T-240: el mismo camino que un mensaje recién llegado, sin copiarlo aquí.
+import { processWebhookPayload } from "@/app/api/webhook/whatsapp/route";
 import { createSupabaseDb } from "@/core/storage/adapters/supabase/api";
 import {
   createLeadRepository,
@@ -85,12 +91,49 @@ export async function POST(request: Request): Promise<NextResponse> {
           }
         },
         guardar: async (lead) => {
+          // T-240: que este guardado no pise una pausa que la dueña haya puesto recién desde la app.
+          olvidarPausaVencida(lead, ahora);
           await repo.save(lead);
         },
       });
     } catch (err) {
       // Un negocio con un problema (config, base) no frena a los demás.
       console.error(`[Seguimientos] falló el negocio ${config.slug}:`, err);
+    }
+  }
+
+  // T-240: chats en los que la dueña escribió desde la app y después dejó de
+  // escribir, con el cliente esperando respuesta. Qué chats y con qué texto
+  // lo decide `core/engine/relevo.ts`; contestarle va por el mismo camino que
+  // un mensaje recién llegado. Va antes del resumen: es un cliente esperando.
+  let retomados = 0;
+  for (const fila of await db.listNegociosConWhatsapp()) {
+    const config = parseBusinessConfig(fila.config);
+    if (!config || config.botActivo === false || !fila.whatsapp_phone_number_id) continue;
+    const phoneNumberId = fila.whatsapp_phone_number_id;
+    try {
+      const repo = createLeadRepository(config, fila.id);
+      retomados += await retomarChats(
+        // Por ahora solo WhatsApp tiene ecos de la app (coexistencia).
+        (await repo.list(config.slug)).filter((l) => l.channel === "whatsapp"),
+        createSessionRepository(config, fila.id),
+        ahora,
+        async (lead, pendiente) => {
+          console.log(`[Relevo] ${config.slug}: la dueña dejó de escribir y el cliente esperaba; responde el asistente`);
+          await processWebhookPayload(
+            payloadDeTexto({
+              phoneNumberId,
+              from: lead.contact,
+              text: pendiente.texto,
+              timestamp: pendiente.timestamp,
+              messageId: idDeRelevo(lead, pendiente),
+            }),
+            { relevo: true },
+          );
+        },
+      );
+    } catch (err) {
+      console.error(`[Relevo] falló el negocio ${config.slug}:`, err);
     }
   }
 
@@ -134,5 +177,5 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
   }
 
-  return NextResponse.json({ ok: true, negocios, enviados, resumenes });
+  return NextResponse.json({ ok: true, negocios, enviados, retomados, resumenes });
 }

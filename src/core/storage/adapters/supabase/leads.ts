@@ -60,6 +60,11 @@ export function toRow(lead: Lead, negocioId: string | undefined): LeadRow {
     // nunca se manda null: si la dueña reactiva el asistente mientras llega
     // un mensaje, este guardado no debe volver a pausarlo ni despausarlo.
     ...(lead.atencionHumanaDesde && { atencion_humana_desde: lead.atencionHumanaDesde }),
+    // T-240 (migración 0042): mismo criterio. Nunca se manda null: una fecha
+    // vieja que queda en la base no molesta (`finDeLaPausa` ignora un `hasta`
+    // anterior al `desde`), y así un despliegue antes de la migración solo
+    // falla en el chat que la dueña atiende desde la app, no en todos.
+    ...(lead.atencionHumanaHasta && { atencion_humana_hasta: lead.atencionHumanaHasta }),
     // T-164 (migración 0035): se manda solo si el lead la tocó. `null` borra
     // la moneda del pedido anterior; un lead que nunca eligió no manda el
     // campo, así un deploy antes de la migración no rompe a los demás negocios.
@@ -95,6 +100,7 @@ export function fromRow(row: LeadRow): Lead {
     origen: leerOrigen(row.origen),
     ...(row.no_contactar && { noContactar: true }),
     ...(row.atencion_humana_desde && { atencionHumanaDesde: row.atencion_humana_desde }),
+    ...(row.atencion_humana_hasta && { atencionHumanaHasta: row.atencion_humana_hasta }),
     ...(row.moneda_pago && { monedaPago: row.moneda_pago }),
     ...(row.datos_post_pago && { datosPostPago: row.datos_post_pago }),
   };

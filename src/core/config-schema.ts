@@ -9,6 +9,7 @@
 import { z } from "zod";
 import type { BusinessConfig } from "@/core/types";
 import { OPCIONES_PRIMERO_MIN, OPCIONES_SEGUNDO_MIN } from "@/core/engine/seguimientos-opciones";
+import { OPCIONES_RELEVO_MIN } from "@/core/engine/relevo-opciones";
 import { MONEDAS_EXTRA } from "@/core/moneda";
 
 /**
@@ -315,6 +316,11 @@ export const businessConfigSchema = z.object({
   timezone: z.string().optional(),
   direccion: z.string().optional(),
   botActivo: z.boolean().optional(),
+  // T-240: solo las opciones de la pantalla (ver `relevo-opciones.ts`).
+  relevoMinutos: z
+    .number()
+    .refine((n) => (OPCIONES_RELEVO_MIN as readonly number[]).includes(n), "Tiempo no permitido.")
+    .optional(),
   // T-20: `.catch(undefined)` en vez de invalidar el config entero — un
   // horario mal formado (o en el formato viejo de texto libre, pre-T-20)
   // nunca debe tumbar al negocio al registry estático. Sin horarios

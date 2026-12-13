@@ -24,7 +24,9 @@ export async function cambiarAtencionHumana(
   const supabase = await createUserClient();
   const { data, error } = await supabase
     .from("leads")
-    .update({ atencion_humana_desde: tomar ? new Date().toISOString() : null })
+    // T-240: `hasta` siempre a null. Al tomar el chat, la pausa es la larga
+    // (12 h), aunque hubiera una corta de la app; al devolverlo, no queda nada.
+    .update({ atencion_humana_desde: tomar ? new Date().toISOString() : null, atencion_humana_hasta: null })
     .eq("business_slug", slug)
     .eq("contact", contacto)
     .select("id");

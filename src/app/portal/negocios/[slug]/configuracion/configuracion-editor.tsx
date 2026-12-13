@@ -35,6 +35,7 @@ import {
   SEGUIMIENTO_PRIMERO_DEFAULT,
   SEGUIMIENTO_SEGUNDO_DEFAULT,
 } from "@/core/engine/seguimientos";
+import { OPCIONES_RELEVO_MIN, RELEVO_MIN_DEFAULT } from "@/core/engine/relevo-opciones";
 import { Card, Pill, Segmented, Toggle } from "@/components/ui";
 import { formato, textos } from "@/textos";
 import { avisoArchivoPesado, MAX_CATALOGO_PDF_BYTES, MAX_QR_BYTES, motivoArchivoMuyGrande } from "@/lib/archivo-subida";
@@ -267,6 +268,7 @@ export function ConfiguracionEditor({
   initialAvisos,
   catalogoPdf,
   initialSeguimientos,
+  initialRelevoMinutos,
   initialCatalogo,
   initialModoVenta,
   initialResumenDiario,
@@ -296,6 +298,8 @@ export function ConfiguracionEditor({
   /** T-121: se guarda aparte (sube un archivo), igual que el QR. */
   catalogoPdf: BusinessConfig["catalogoPdf"];
   initialSeguimientos: BusinessConfig["seguimientos"];
+  /** T-240: minutos sin que la dueña escriba desde la app hasta que el asistente retoma. */
+  initialRelevoMinutos: BusinessConfig["relevoMinutos"];
   initialCatalogo: BusinessConfig["catalogo"];
   /** T-167: si sus productos se venden o se agendan. */
   initialModoVenta: "pedido" | "cita";
@@ -346,6 +350,7 @@ export function ConfiguracionEditor({
     segundoMinutos: initialSeguimientos?.segundoMinutos ?? 1200,
     diasSinEnvio: initialSeguimientos?.diasSinEnvio ?? [],
   });
+  const [relevoMinutos, setRelevoMinutos] = useState<number>(initialRelevoMinutos ?? RELEVO_MIN_DEFAULT);
   const [direccion, setDireccion] = useState(direccionInicial);
   const [moneda, setMoneda] = useState<MonedaPrincipal>(esMonedaPrincipal(monedaInicial) ? monedaInicial : "COP");
   const [monedasExtra, setMonedasExtra] = useState<string[]>(monedasExtraIniciales);
@@ -417,6 +422,7 @@ export function ConfiguracionEditor({
       diasSinEnvio: seguimientos.diasSinEnvio.length ? seguimientos.diasSinEnvio : undefined,
     },
     personas: { ...personas, whatsapp: nuevaPersona },
+    relevoMinutos,
     ai,
     pagos: {
       ...initialPagos,
@@ -1274,6 +1280,23 @@ export function ConfiguracionEditor({
               className="max-w-sm"
             />
             <p className="mt-2 text-xs text-ink-soft">{trato === "tu" ? tc.asistente.ayudaTratoTu : tc.asistente.ayudaTratoUsted}</p>
+          </div>
+          {/* T-240: cuándo retoma el asistente un chat que usted atendió desde la app. */}
+          <div className="max-w-sm">
+            <label className={labelCls} htmlFor="relevo-min">{tc.asistente.relevo}</label>
+            <select
+              id="relevo-min"
+              className={inputCls}
+              value={relevoMinutos}
+              onChange={(e) => setRelevoMinutos(Number(e.target.value))}
+            >
+              {OPCIONES_RELEVO_MIN.map((m) => (
+                <option key={m} value={m}>
+                  {formato(tc.asistente.relevoOpcion, { tiempo: textoTiempo(m) })}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1.5 text-xs text-ink-soft">{tc.asistente.ayudaRelevo}</p>
           </div>
 
           {/* Cerebro con IA + conocimiento del negocio (T-17) */}

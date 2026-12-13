@@ -20,7 +20,8 @@ export interface Chat {
   contact: string;
   channel?: string;
   updatedAt: string;
-  history: { role: "user" | "assistant"; text: string; timestamp?: string }[];
+  /** T-240: `autor: "duena"` = lo escribió ella desde la app WhatsApp Business. */
+  history: { role: "user" | "assistant"; text: string; timestamp?: string; autor?: "duena" }[];
   /** T-155: la dueña atiende este chat (el asistente no responde). */
   atencionHumana?: boolean;
 }
@@ -202,6 +203,9 @@ export function ConversacionesInbox({
                         : "rounded-bl-[3px] bg-white"
                     }`}
                   >
+                    {t.autor === "duena" && (
+                      <span className="mb-0.5 block text-[10px] font-semibold text-ink-soft">{tt.desdeSuApp}</span>
+                    )}
                     {t.text}
                     {t.timestamp && (
                       <span className="mt-0.5 block text-right text-[10px] text-ink-soft">

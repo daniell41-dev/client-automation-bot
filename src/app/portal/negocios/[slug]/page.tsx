@@ -78,7 +78,7 @@ export default async function ResumenPage({
     // T-155: consulta aparte, como la de anuncios: sin la migración 0033 falla solo esta.
     supabase
       .from("leads")
-      .select("business_slug, contact, name, atencion_humana_desde")
+      .select("business_slug, contact, name, atencion_humana_desde, atencion_humana_hasta")
       .eq("business_slug", slug)
       .gte("atencion_humana_desde", inicioPausasVigentes(new Date())),
   ]);

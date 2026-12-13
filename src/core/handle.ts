@@ -37,7 +37,7 @@ import type { PaymentReceiptDescription } from "@/core/ai/payment-receipt-schema
 import type { CalendarApi } from "@/core/storage/adapters/google/calendar";
 import { createLead, interpretableOptions, respond } from "@/core/engine/responder";
 import { calcularSeñalesPago, type Señal } from "@/core/engine/señales-pago";
-import { enAtencionHumana, mensajeAlCliente, pideHablarConPersona, textoAvisoDuena } from "@/core/engine/atencion-humana";
+import { enAtencionHumana, mensajeAlCliente, olvidarPausaVencida, pideHablarConPersona, textoAvisoDuena } from "@/core/engine/atencion-humana";
 import {
   cuentasDeConfig,
   destinosDePago,
@@ -675,6 +675,9 @@ export async function handleIncoming(
     }
     return { messages: [], modo: "guiado" };
   }
+  // T-240: sin pausa vigente, las fechas viejas no deben volver a la base con
+  // el guardado de este turno (ver `olvidarPausaVencida`).
+  olvidarPausaVencida(existing, now);
 
   // T-155: pide hablar con una persona. Solo si hay a quién avisarle: sin
   // número de Notificaciones, callarse dejaría al cliente sin nadie.
