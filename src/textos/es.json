@@ -1085,6 +1085,7 @@
       "yaConectado": "Este negocio ya tiene el número {numero}. Conectar otro lo reemplaza.",
       "cancelado": "Se cerró la ventana de Meta antes de terminar. No se conectó nada.",
       "sinCodigo": "Meta no devolvió el permiso. Intente de nuevo.",
+      "sinCuenta": "Meta dio el permiso pero no avisó qué número se conectó. Suele pasar al elegir \"Continuar con opciones anteriores\". Vuelva a pulsar Conectar con Meta y, en la ventana de Meta, elija \"Editar configuración\".",
       "errorMeta": "Meta avisó un error: {detalle}",
       "conectado": "Listo: el número {numero} quedó conectado a este negocio.",
       "avisos": "Para revisar:",

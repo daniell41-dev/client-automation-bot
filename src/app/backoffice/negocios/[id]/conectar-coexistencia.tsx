@@ -21,6 +21,16 @@ import { formato, textos } from "@/textos";
 
 const tt = textos.backoffice.coexistencia;
 
+/**
+ * Cuánto esperar la cuenta de WhatsApp después de que Meta ya devolvió el
+ * código. Pasa en la vida real: si en la ventana de Meta se elige
+ * "Continuar con opciones anteriores", Meta cierra devolviendo el código pero
+ * nunca manda el evento FINISH con la cuenta, y el botón quedaba bloqueado
+ * para siempre. 20 s sobra: cuando el flujo termina bien, el FINISH llega
+ * antes o a la vez que el código.
+ */
+const ESPERA_CUENTA_MS = 20_000;
+
 interface FacebookSdk {
   init(opciones: { appId: string; autoLogAppEvents: boolean; xfbml: boolean; version: string }): void;
   login(
@@ -60,14 +70,21 @@ export function ConectarCoexistencia({
   const codigo = useRef<string | null>(null);
   const cuenta = useRef<{ wabaId: string; phoneNumberId?: string } | null>(null);
   const enviado = useRef(false);
+  const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cancelarEspera = useCallback(() => {
+    if (espera.current) clearTimeout(espera.current);
+    espera.current = null;
+  }, []);
 
   const terminarSiHayTodo = useCallback(async () => {
     if (enviado.current || !codigo.current || !cuenta.current) return;
     enviado.current = true;
+    cancelarEspera();
     setEstado({ tipo: "conectando" });
     const r = await conectarWhatsappCoexistencia({ negocioId, codigo: codigo.current, ...cuenta.current });
     setEstado("error" in r ? { tipo: "error", mensaje: r.error } : { tipo: "ok", mensaje: r.ok, avisos: r.avisos });
-  }, [negocioId]);
+  }, [negocioId, cancelarEspera]);
 
   useEffect(() => {
     const escuchar = (evento: MessageEvent) => {
@@ -83,8 +100,11 @@ export function ConectarCoexistencia({
       }
     };
     window.addEventListener("message", escuchar);
-    return () => window.removeEventListener("message", escuchar);
-  }, [terminarSiHayTodo]);
+    return () => {
+      window.removeEventListener("message", escuchar);
+      cancelarEspera();
+    };
+  }, [terminarSiHayTodo, cancelarEspera]);
 
   if (!appId || !configId) {
     return <p className="text-sm text-ink-mid">{tt.faltaConfig}</p>;
@@ -92,6 +112,7 @@ export function ConectarCoexistencia({
 
   const abrirMeta = () => {
     if (!window.FB) return;
+    cancelarEspera();
     codigo.current = null;
     cuenta.current = null;
     enviado.current = false;
@@ -107,6 +128,13 @@ export function ConectarCoexistencia({
           return;
         }
         codigo.current = c;
+        if (!cuenta.current) {
+          // Se desbloquea el botón con un mensaje que dice qué hacer. Si el
+          // FINISH llega tarde, terminarSiHayTodo igual completa la conexión.
+          espera.current = setTimeout(() => {
+            if (!enviado.current && !cuenta.current) setEstado({ tipo: "error", mensaje: tt.sinCuenta });
+          }, ESPERA_CUENTA_MS);
+        }
         void terminarSiHayTodo();
       },
       {
