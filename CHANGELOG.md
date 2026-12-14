@@ -6,6 +6,9 @@ números: [versionado semántico](https://semver.org/lang/es/) (ver
 
 ## [Sin publicar]
 
+### Back office
+- **"Conectar con Meta" ya no se queda bloqueado.** Si en la ventana de Meta se elegía "Continuar con opciones anteriores", Meta devolvía el permiso pero no avisaba qué número se conectó, y el botón quedaba deshabilitado sin mensaje hasta recargar la página. Ahora, si a los 20 segundos no llegó el número, el botón se desbloquea y explica qué hacer: volver a conectar y elegir "Editar configuración". Si el aviso de Meta llega tarde, la conexión se completa igual.
+
 ## [1.35.0] — 2026-12-13
 
 ### Asistente
