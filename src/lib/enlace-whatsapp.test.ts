@@ -46,11 +46,20 @@ describe("enlaceWhatsApp (T-80)", () => {
 
   // T-192: la demo pública se apagó (la IA se paga por consulta); sin número
   // el botón se queda en la portada en vez de llevar a una página que ya no existe.
-  it("sin número, o con uno que no es colombiano, se queda en la portada", () => {
+  it("sin número, o sin el código del país, se queda en la portada", () => {
     expect(enlaceWhatsApp("hero", undefined)).toBe("/");
     expect(enlaceWhatsApp("hero", "")).toBe("/");
+    expect(enlaceWhatsApp("hero", "+57")).toBe("/");
     expect(enlaceWhatsApp("cierre", "3001234567")).toBe("/"); // falta el 57
     expect(enlaceWhatsApp("cierre", "5730012345")).toBe("/"); // incompleto
+    expect(enlaceWhatsApp("cierre", "04125550101")).toBe("/"); // 0 de llamada nacional
+  });
+
+  // Antes solo valía 57 + 10 dígitos: con el número de ventas de otro país,
+  // todos los botones de la landing llevaban a la portada sin ningún aviso.
+  it("acepta el número de ventas de otro país, con su código", () => {
+    expect(enlaceWhatsApp("hero", "+58 412 555 0101")).toContain("wa.me/584125550101?");
+    expect(enlaceWhatsApp("barra-movil", "+1 (305) 555-0101")).toContain("wa.me/13055550101?");
   });
 });
 

@@ -9,6 +9,7 @@
  * `landing-config.ts`), así se testea sin tocar variables de entorno.
  */
 
+import { limpiarTelefono, tieneCodigoDePais } from "@/core/engine/telefono-duena";
 import { textos } from "@/textos";
 
 // T-138: los textos viven en es.json; las claves de origen ("barra-movil") se
@@ -40,21 +41,26 @@ export const ETIQUETAS_WHATSAPP: Record<OrigenWhatsApp, string> = {
   comprobante: tw.etiquetas.comprobante,
 };
 
-/** Sin número válido el botón no puede quedar muerto: la demo es lo siguiente mejor. */
-// T-192: antes llevaba a /demo; con la demo apagada, al inicio de la página.
+/**
+ * Sin número válido el botón no puede quedar muerto ni abrir un chat ajeno.
+ * T-192: antes llevaba a /demo; con la demo apagada, al inicio de la página.
+ */
 const SIN_NUMERO = "/";
 
-/** Número colombiano en formato internacional, sin "+": 57 + 10 dígitos. */
-const NUMERO_COLOMBIA = /^57\d{10}$/;
-
 /**
- * `https://wa.me/<número>?text=<mensaje>` para el botón `origen`, o `/demo`
- * si el número no está configurado o no tiene la forma 57XXXXXXXXXX (un
- * número mal escrito abriría un chat con otra persona).
+ * `https://wa.me/<número>?text=<mensaje>` para el botón `origen`, o `/` si el
+ * número no está configurado o no trae el código del país.
+ *
+ * Antes solo se aceptaba 57 + 10 dígitos: con un número de ventas de otro país
+ * (p. ej. uno venezolano, 58…) todos los botones de la landing llevaban al
+ * inicio sin ningún aviso y nadie podía escribir. Ahora vale cualquier número
+ * completo, con el mismo criterio que el número de avisos de la dueña (T-236).
+ * Sin código del país sigue sin valer: wa.me no adivina el país y
+ * "3001234567" abriría el chat de otra persona o ninguno.
  */
 export function enlaceWhatsApp(origen: OrigenWhatsApp, numero: string | undefined): string {
-  const limpio = (numero ?? "").replace(/\D/g, "");
-  if (!NUMERO_COLOMBIA.test(limpio)) return SIN_NUMERO;
+  const limpio = limpiarTelefono(numero);
+  if (!limpio || !tieneCodigoDePais(limpio)) return SIN_NUMERO;
   return `https://wa.me/${limpio}?text=${encodeURIComponent(MENSAJES_WHATSAPP[origen])}`;
 }
 
