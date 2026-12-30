@@ -62,6 +62,26 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL }}
 
+      - name: Revisar el WhatsApp de ventas de la landing
+        run: |
+          # Sin este secreto, o sin el código del país, la compilación no falla
+          # pero todos los botones de WhatsApp de la landing llevan al inicio de
+          # la página y ningún cliente puede escribir. Pasó en producción
+          # (dic-2026) sin que nadie se enterara. No se vuelve obligatorio para
+          # no frenar un despliegue urgente: queda el aviso en el resumen.
+          digitos="${NEXT_PUBLIC_WHATSAPP_VENTAS//[^0-9]/}"
+          if [ -z "$digitos" ]; then
+            msg="Falta el secreto NEXT_PUBLIC_WHATSAPP_VENTAS: los botones de WhatsApp de la landing no abren el chat."
+          elif ! [[ "$digitos" =~ ^[1-9][0-9]{10,14}$ ]]; then
+            msg="NEXT_PUBLIC_WHATSAPP_VENTAS no trae el código del país (p. ej. 573001234567): los botones de WhatsApp de la landing no abren el chat."
+          else
+            echo "WhatsApp de ventas configurado (termina en ${digitos: -4})."; exit 0
+          fi
+          echo "::warning::$msg"
+          echo "### ⚠️ $msg" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          NEXT_PUBLIC_WHATSAPP_VENTAS: ${{ secrets.NEXT_PUBLIC_WHATSAPP_VENTAS }}
+
       - uses: actions/checkout@v4
         with:
           ref: refs/tags/${{ env.VERSION }}
@@ -80,7 +100,8 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL }}
           # T-80: opcionales a propósito (no están en la verificación de arriba):
-          # sin ellos la landing funciona igual, con los botones hacia /demo.
+          # sin ellos la landing compila igual, pero los botones de WhatsApp
+          # llevan al inicio (el paso "Revisar el WhatsApp de ventas" lo avisa).
           NEXT_PUBLIC_WHATSAPP_VENTAS: ${{ secrets.NEXT_PUBLIC_WHATSAPP_VENTAS }}
           NEXT_PUBLIC_INSTAGRAM: ${{ secrets.NEXT_PUBLIC_INSTAGRAM }}
 
