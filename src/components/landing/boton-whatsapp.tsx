@@ -3,8 +3,9 @@
  * chat de lucide y la palabra "WhatsApp" escrita, no el logo de WhatsApp (es
  * marca de Meta y no se puede usar sin permiso).
  *
- * Sin número configurado, `enlaceWhatsApp` devuelve /demo: el botón sigue
- * llevando a algún lado útil en vez de abrir un chat roto.
+ * Sin número configurado (o sin código del país), `enlaceWhatsApp` devuelve
+ * "/": el botón no abre un chat roto, pero tampoco lleva a WhatsApp. Por eso el
+ * despliegue avisa si falta `NEXT_PUBLIC_WHATSAPP_VENTAS` (deploy.yml).
  */
 
 import Link from "next/link";
